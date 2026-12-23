@@ -1,0 +1,16 @@
+{
+  "name": "mondrava",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node build.ts"
+  },
+  "devDependencies": {
+    "nostalgist": "0.23.0",
+    "romdev-toolchain-m68k-gcc": "0.4.3",
+    "romdev-xgm2": "0.2.2"
+  }
+}

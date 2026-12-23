@@ -1,0 +1,82 @@
+#title Catch the Coins
+#platform megadrive
+
+; ---- FM voices:  ALG FB, then AR DR SR RR SL TL KS ML DT SSG per operator
+@1 fm ; bright lead
+   4   5
+  31  10   2   5   3  30   0   2   3   0
+  28   6   1   7   1   0   0   1   3   0
+  31  10   2   5   3  36   0   1   7   0
+  28   6   1   7   1   4   0   1   7   0
+@2 fm ; punchy bass
+   3   3
+  31  12   6   6   2  32   0   1   0   0
+  31  12   4   6   3  34   0   1   0   0
+  31  14   4   7   3  36   0   2   0   0
+  31   8   2  10   2   0   0   1   0   0
+@3 fm ; electric piano chords
+   4   3
+  31  12   4   6   4  34   0   4   0   0
+  31  10   5   8   3   3   0   1   0   0
+  31  12   4   6   4  38   0   1   3   0
+  31  10   5   8   3   5   0   1   3   0
+
+; ---- PSG envelopes
+@10 psg 15 14 13>7:10 6>0:8       ; arpeggio pluck
+@11 psg 9 11 13 / 13 12>0:10     ; soft harmony
+@40 psg 15>0:4                   ; closed hat
+@42 psg 15>10:4 9>0:12           ; open hat
+
+; ---- samples
+@20 pcm "kick.wav"
+@21 pcm "snare.wav"
+*20 @20c    ; drum a = kick
+*21 @21c    ; drum b = snare
+*40 @40o9b  ; hat a = closed
+*41 @42o9b  ; hat b = open
+
+; Every track has a one-bar pickup before L: mmlc drops a loop point at time zero.
+
+; ---- melody, 4 beats per bar
+; F G Em Am | F G C C
+*50 l8 o5 a4.g8a8>c8<r8g8 | ^4d4r8d8e8g8 | e4.d8e8g8r8b8 | ^4a4r4a8b8
+*51 l8 o5 >c4.<b8>c8e8r8d8 | ^4<b4r8g8a8b8 | >c4.<g8e8g8r8>c8 | ^2r4<e8g8
+; F G C C, higher ending
+*52 l8 o5 >c4.<b8>c8e8r8f8 | ^4d4r8<b8>c8d8 | e4.c8<g8>c8r8e8 | ^2r2
+; Am Em F C | Dm Am Bb G
+*53 l8 o5 >c2<b4a4 | b4.g4.e4 | a2g4f4 | g4.e4.g4
+*54 l8 o5 f4a4>d4c4 | c4.<a4.e4 | b-4>d4f4d4 | d4.<b4.g4
+; last time round: F G C, then the turnaround
+*55 l8 o5 >c4.<b8>c8e8r8f8 | ^4d4r8<b8>c8d8 | >c4.<g8e8g8>c8e8
+
+; ---- bass riff on F, transposed to each root
+*60 o3 f8.f16>f8<f8r8f8>c8f8
+*61 _0*60 _2*60 _-1*60 _4*60
+*62 _0*60 _2*60 _-5*60 _-5*60
+*63 _4*60 _-1*60 _0*60 _-5*60
+*64 _-3*60 _4*60 _-7*60 _2*60
+
+; ---- arpeggios
+*70 o5 [f16a16>c16<a16]4 [g16b16>d16<b16]4 [e16g16b16g16]4 [a16>c16e16c16<]4
+*71 o5 [f16a16>c16<a16]4 [g16b16>d16<b16]4 [g16>c16e16c16<]8
+*72 o5 [a16>c16e16c16<]4 [e16g16b16g16]4 [f16a16>c16<a16]4 [g16>c16e16c16<]4
+*73 o5 [f16a16>d16<a16]4 [a16>c16e16c16<]4 [f16b-16>d16<b-16]4 [g16b16>d16<b16]4
+
+ABCDEFGHJ t150
+
+A    @1 v12 p3 r1 L *50*51 *50*52 *53*54 *50*55 o6 c2r4<e8g8
+B    @1 v9 p1 r1 L r8. *50*51 *50*52 *53*54 *50*55 o6 c2r4<e16
+C    @2 v14 p3 r1 L *61*62 *61*62 *63*64 *61*62
+
+D    @3 v11 p2 Q6 r1 L o4 [[r8a8]4 [r8b8]4 [r8g8]4 [r8a8]4  [r8a8]4 [r8b8]4 [r8g8]8]2
+     [r8a8]4 [r8g8]4 [r8a8]4 [r8g8]4  [r8a8]4 [r8a8]4 [r8b-8]4 [r8b8]4
+     [r8a8]4 [r8b8]4 [r8g8]4 [r8a8]4  [r8a8]4 [r8b8]4 [r8g8]8
+E    @3 v11 p1 Q6 r1 L o5 [[r8e8]4 [r8d8]4 [r8d8]4 [r8c8]4  [r8e8]4 [r8d8]4 [r8e8]8]2
+     [r8e8]4 [r8d8]4 [r8c8]4 [r8e8]4  [r8f8]4 [r8e8]4 [r8f8]4 [r8d8]4
+     [r8e8]4 [r8d8]4 [r8d8]4 [r8c8]4  [r8e8]4 [r8d8]4 [r8e8]8
+
+F    D20 b8b16b16b8b8a8b16b16b16b16b16b16 L [[a4b8a4a8b4]7 a4b8a8b8b16b16b8b16b16]4
+
+G    @10 v14 r1 L *70*71 *70*71 *72*73 *70*71
+H    @11 v14 r1 L r1 [r1]15 o4 >c1 <b1 >c1 <g1 >d1 c1 d1 <b1 [r1]8
+J    D40 'mode 1' v14 r1 L [[a16a16b8]3 a16a16a16a16]32
