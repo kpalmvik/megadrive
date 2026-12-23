@@ -38,7 +38,7 @@ A frame is about 128,000 CPU cycles at 60 Hz. Go over and the game doesn't get s
 
 What follows from this:
 
-- **Redraw text only when it changes.** Mondrava redraws its score every frame, and that is more than half of all the work it does.
+- **Redraw text only when it changes.** Mondrava used to redraw its score every frame, and that was about 70% of all the work it did. Redrawing it only on a catch cut an ordinary frame from 9% to under 3%. The frame with the catch still costs about 12%.
 - **Spread out animations.** Forty sprites that changed frame together peaked at 108% and dropped frames. With their timers offset they peaked at 43%.
 - **Don't compare everything with everything.** Test the player against enemies and bullets against enemies, or divide the screen into zones.
 - **Reuse a fixed set of objects.** Create them at the start instead of allocating during play.

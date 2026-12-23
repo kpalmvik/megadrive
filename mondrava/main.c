@@ -89,6 +89,16 @@ static const u32 fruitTiles[FRUIT_COUNT][8] = {
     }
 };
 
+// Turning a number into text is slow here, because every digit takes a division.
+// The VDP keeps showing the same tiles until we replace them, so call this only
+// when the score has changed, not every frame.
+static void drawScore(u16 score)
+{
+    char text[16];
+    sprintf(text, "SCORE %u  ", score);
+    VDP_drawText(text, 1, 1);
+}
+
 // SGDK sets up the console and then calls main. "hard" says whether the console
 // was just switched on (TRUE) or only reset (FALSE). We don't need to know.
 int main(bool hard)
@@ -97,7 +107,6 @@ int main(bool hard)
     s16 x = 152, fruitX = 240, fruitY = 0;
     u16 fruit = 0;   // which of the fruitTiles is falling
     u16 score = 0;
-    char text[16];
 
     // ---- Setup, runs once ----
 
@@ -130,6 +139,7 @@ int main(bool hard)
 
     // Text is made of tiles too, one per letter, so this is also a tile position.
     VDP_drawText("CATCH THE FRUIT", 12, 2);
+    drawScore(score);
 
     probeMagic = 0x4D444F4B;   // "MDOK" in ASCII: tells the test that setup worked
 
@@ -155,6 +165,7 @@ int main(bool hard)
         if (fruitY >= GROUND_Y - 8 && abs(fruitX - x) < 8)
         {
             score++;
+            drawScore(score);
             // The sound goes on sample channel 2, so it mixes with the music.
             XGM2_playPCM(sfx_catch, sizeof(sfx_catch), SOUND_PCM_CH2);
             fruitY = 0;
@@ -181,9 +192,6 @@ int main(bool hard)
 
         // Ask for the 2 sprites to be sent to the VDP at the next safe moment.
         VDP_updateSprites(2, DMA_QUEUE);
-
-        sprintf(text, "SCORE %u  ", score);
-        VDP_drawText(text, 1, 1);
 
         probePlayerX = x;
         probeScore = score;
