@@ -34,6 +34,34 @@ There is no test, lint or CI setup yet. Don't report a change as tested because 
 - **Sound:** you can't hear it. Record each channel with `tools/record_music.py`, see "Measuring the music" in the README. Measure levels and pitches, say that you did, and leave taste to the owner.
 - **Feel:** also the owner's call.
 
+## Screenshot in the README
+
+Every commit that changes how a game looks must also update its screenshot, in the same commit. The README shows only the current look, and git history keeps the old ones.
+
+1. Run `npm run build`, so the ROM matches the code you are committing.
+2. Capture the ROM with the script below, overwriting `<game>/screenshot.png`. Don't add dated or numbered copies.
+3. Look at the picture. It should show the game being played, with the change visible. If not, adjust the frames and buttons.
+4. Check that the README shows the picture right after the paragraph that introduces the game, and that its alt text still describes it. Add it if it's missing: `![What the picture shows](mondrava/screenshot.png)`.
+
+Install the emulator packages in a temporary folder, as described in [the design guide](docs/designing-a-game.md#measuring-in-node). Save this there as `screenshot.mjs` and run `node screenshot.mjs /path/to/mondrava.bin /path/to/screenshot.png`:
+
+```js
+import { readFileSync, writeFileSync } from "node:fs";
+import { LibretroHost } from "romdev-core-host";
+import { core } from "romdev-core-gpgx";
+
+const [rom, output] = process.argv.slice(2);
+const host = new LibretroHost({ log() {} });
+await host.loadCore(core.jsPath, core.wasmPath);
+await host.loadMedia({ platform: "genesis", bytes: readFileSync(rom), name: "game.md" });
+host.stepFrames(120);
+host.setInput({ ports: [{ right: true }] });
+host.stepFrames(30);
+writeFileSync(output, Buffer.from(host.screenshot().pngBase64, "base64"));
+```
+
+The same ROM, frames and buttons give the same file, byte for byte. If the file doesn't change, either the look didn't change or the picture misses it.
+
 ## Traps
 
 ### SGDK
