@@ -38,6 +38,14 @@ _Static_assert(BOOST_FULL % BOOST_DRAIN_PER_FRAME == 0, "The boost only ends if 
 #define BAR_TILES 10
 #define BAR_PIXELS (BAR_TILES * BLOCK_SIZE)
 
+// The VDP can scroll a background in 20 columns, each two tiles wide.
+#define SCROLL_COLUMNS 20
+#define SCROLL_COLUMN_TILES 2
+#define BACKGROUND_ROWS 32
+#define STARS_PER_COLUMN 3
+
+enum { FAR, MIDDLE, NEAR, STAR_DISTANCE_COUNT };
+
 enum { CHERRY, BANANA, ORANGE, GRAPES, STRAWBERRY, FRUIT_COUNT };
 
 // The sound driver can mix three samples, one per channel, with the music. The
@@ -52,6 +60,7 @@ enum { PLAYER_SPRITE, FRUIT_SPRITE, SPRITE_COUNT };
 #define FRUIT_TILES (PLAYER_TILE + 1)
 #define BAR_FILL_TILES (FRUIT_TILES + FRUIT_COUNT)
 #define BAR_FILL_LEVELS (BLOCK_SIZE + 1)
+#define STAR_TILES (BAR_FILL_TILES + BAR_FILL_LEVELS)
 
 // A palette has 16 colours, and a pixel is a number from 0 to F that picks one of
 // them. In sprites, 0 means transparent.
@@ -68,6 +77,7 @@ enum
     COLOR_LIGHT_PURPLE = 0x9,
     COLOR_BROWN = 0xA,
     COLOR_DARK_GREY = 0xB,
+    COLOR_GREY = 0xC,
     COLOR_SGDK_FONT = 0xF
 };
 
@@ -163,6 +173,39 @@ static const u32 barFillRows[BAR_FILL_LEVELS] = {
     0x33333333
 };
 
+static const u32 starTiles[STAR_DISTANCE_COUNT][8] = {
+    [FAR] = {
+        0x00000000,
+        0x00000000,
+        0x0B000000,
+        0x00000000,
+        0x00000000,
+        0x00000000,
+        0x00000000,
+        0x00000000
+    },
+    [MIDDLE] = {
+        0x00000000,
+        0x00C00000,
+        0x00000000,
+        0x00000000,
+        0x00000000,
+        0x00000000,
+        0x00000000,
+        0x00000000
+    },
+    [NEAR] = {
+        0x00000000,
+        0x00000000,
+        0x000B0000,
+        0x00B4B000,
+        0x000B0000,
+        0x00000000,
+        0x00000000,
+        0x00000000
+    }
+};
+
 // The console only has 8 levels each of red, green and blue, so these ordinary RGB
 // values are rounded to the nearest colour it can show.
 static void loadColors(void)
@@ -178,6 +221,7 @@ static void loadColors(void)
     PAL_setColor(COLOR_LIGHT_PURPLE, RGB24_TO_VDPCOLOR(0xD090FF));
     PAL_setColor(COLOR_BROWN, RGB24_TO_VDPCOLOR(0xA06020));
     PAL_setColor(COLOR_DARK_GREY, RGB24_TO_VDPCOLOR(0x404040));
+    PAL_setColor(COLOR_GREY, RGB24_TO_VDPCOLOR(0x808080));
     PAL_setColor(COLOR_SGDK_FONT, RGB24_TO_VDPCOLOR(0xFFFFFF));
 }
 
@@ -198,6 +242,7 @@ static void loadTiles(void)
     VDP_loadTileData(playerTile, PLAYER_TILE, 1, DMA);
     VDP_loadTileData(fruitTiles[0], FRUIT_TILES, FRUIT_COUNT, DMA);
     loadBarFillTiles();
+    VDP_loadTileData(starTiles[0], STAR_TILES, STAR_DISTANCE_COUNT, DMA);
 }
 
 // Turning a number into text is slow here, because every digit takes a division.
@@ -306,6 +351,11 @@ static void updateBoostBar(Boost* boost)
     drawBoostBar(barPixels);
 }
 
+static u16 randomBelow(u16 limit)
+{
+    return random() % limit;
+}
+
 // ---- Fruit ----
 
 typedef struct
@@ -331,16 +381,73 @@ static void returnToTop(Fruit* fruit)
     fruit->y = 0;
 }
 
-static u16 randomBelow(u16 limit)
-{
-    return random() % limit;
-}
-
 static void dropNewFruit(Fruit* fruit)
 {
     returnToTop(fruit);
     fruit->x = randomBelow(RIGHTMOST_X);
     fruit->kind = randomBelow(FRUIT_COUNT);
+}
+
+// ---- Stars ----
+
+// The stars never move on their background, layer B. The VDP moves the background
+// instead, and columns that move at different speeds look like they are at
+// different distances.
+static const u8 columnDistances[SCROLL_COLUMNS] = {
+    FAR, MIDDLE, FAR, NEAR, MIDDLE, FAR, FAR, MIDDLE, NEAR, FAR,
+    MIDDLE, FAR, NEAR, FAR, MIDDLE, MIDDLE, FAR, NEAR, FAR, MIDDLE
+};
+
+// Scrolling only works in whole pixels, and one pixel per frame is too fast for
+// stars. So we count in 1/256 pixels and send only the top 8 bits, the whole pixels.
+// A background is 256 pixels high and repeats, so when the 16-bit number overflows
+// back to 0, the picture is the same and nothing jumps.
+#define SUBPIXELS 256
+static const u16 driftSpeeds[STAR_DISTANCE_COUNT] = {
+    [FAR] = SUBPIXELS / 8,
+    [MIDDLE] = SUBPIXELS / 4,
+    [NEAR] = SUBPIXELS / 2
+};
+
+typedef struct
+{
+    u16 drift[STAR_DISTANCE_COUNT];
+} Stars;
+
+// The VDP can mirror a tile as it draws it. That gives each star four possible places
+// inside its tile without any extra graphics.
+static void drawStar(u16 scrollColumn)
+{
+    u16 column = scrollColumn * SCROLL_COLUMN_TILES + randomBelow(SCROLL_COLUMN_TILES);
+    u16 row = randomBelow(BACKGROUND_ROWS);
+    bool flipV = randomBelow(2);
+    bool flipH = randomBelow(2);
+    u16 tile = STAR_TILES + columnDistances[scrollColumn];
+    VDP_setTileMapXY(BG_B, TILE_ATTR_FULL(PAL0, FALSE, flipV, flipH, tile), column, row);
+}
+
+// Layer A gets scroll columns too, but SGDK has set them all to 0 and we never change
+// them, so the text stays where it is.
+static void setUpStars(void)
+{
+    VDP_setScrollingMode(HSCROLL_PLANE, VSCROLL_COLUMN);
+    for (u16 column = 0; column < SCROLL_COLUMNS; column++)
+        for (u16 i = 0; i < STARS_PER_COLUMN; i++) drawStar(column);
+}
+
+static void moveStars(Stars* stars)
+{
+    for (u16 distance = 0; distance < STAR_DISTANCE_COUNT; distance++)
+        stars->drift[distance] += driftSpeeds[distance];
+
+    // The scroll value says which line of the background is at the top of the screen,
+    // so the stars move down when it gets smaller.
+    s16 scroll[SCROLL_COLUMNS];
+    for (u16 column = 0; column < SCROLL_COLUMNS; column++)
+        scroll[column] = -(stars->drift[columnDistances[column]] / SUBPIXELS);
+    // The VDP gets the values at the next vertical blank, when this function has
+    // returned and its variables are gone. That's why SGDK has to copy them.
+    VDP_setVerticalScrollTile(BG_B, 0, scroll, SCROLL_COLUMNS, DMA_QUEUE_COPY);
 }
 
 // ---- The game ----
@@ -351,10 +458,12 @@ int main(bool justSwitchedOn)
     s16 playerX = 152;
     Fruit fruit = { .x = 240, .y = 0, .kind = CHERRY };
     Boost boost = { .charge = BOOST_FULL, .active = FALSE, .barPixels = BAR_PIXELS };
+    Stars stars = { .drift = { 0 } };
     u16 score = 0;
 
     loadColors();
     loadTiles();
+    setUpStars();
 
     VDP_drawText("CATCH THE FRUIT", 12, 2);
     drawScore(score);
@@ -385,6 +494,8 @@ int main(bool justSwitchedOn)
 
         updateBoost(&boost);
         updateBoostBar(&boost);
+
+        moveStars(&stars);
 
         placeSprite(PLAYER_SPRITE, playerX, PLAYER_Y, PLAYER_TILE);
         placeSprite(FRUIT_SPRITE, fruit.x, fruit.y, FRUIT_TILES + fruit.kind);

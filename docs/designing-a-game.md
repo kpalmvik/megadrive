@@ -29,6 +29,7 @@ A frame is about 128,000 CPU cycles at 60 Hz. Go over and the game doesn't get s
 | Scroll both planes | 0.5% |
 | Cycle 8 palette colours | 2% |
 | Scroll one plane in 28 separate rows | 3% |
+| Scroll one plane in 20 separate columns, at three speeds | 3% |
 | Scroll one plane in 224 separate lines | 12% |
 | `sprintf` and draw a score, 1 digit / 5 digits | 4.5% / 11% |
 | 80 moving sprites, set directly with `VDP_setSpriteFull` | 33% |
