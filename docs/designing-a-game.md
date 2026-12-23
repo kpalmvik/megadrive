@@ -11,7 +11,7 @@ The build was made for one small game. A bigger one needs some of this fixed bef
 | Gap | Consequence |
 |---|---|
 | No image import | `SPRITE`, `IMAGE`, `TILESET`, `MAP` and `PALETTE` resources don't work. SGDK's own converter, `rescomp`, needs Java. Until there is a converter, art is hex digits in C |
-| `build.ts` compiles only `main.c` | Other `.c` files are ignored |
+| `build.ts` compiles only `main.c` | Other `.c` files are ignored. See [when to add one](structuring-code.md#when-to-make-a-module) |
 | `resources.h` contains the data itself, not just declarations | Including it from two `.c` files fails with "multiple definition" |
 | Compiler warnings are only shown when the build fails | `s16 q = 70000` builds without a word. Print `result.log` when in doubt |
 | The ROM header is fixed | The game is called "SAMPLE PROGRAM" and claims to be 1 MB |

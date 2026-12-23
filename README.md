@@ -50,6 +50,8 @@ In the browser page, the controller's buttons are on these keys:
 | [build.ts](mondrava/build.ts) | Turns all of this into the ROM and the page |
 | [music.ts](mondrava/music.ts) | Compiles `theme.mml` to `theme.vgm` |
 
+[Structuring the code](docs/structuring-code.md) explains when to split `main.c` or refactor it, and what that costs on this console.
+
 ### Changing the music
 
 `npm run build` reads `theme.vgm`, not `theme.mml`. After editing the tune, run both of these from `mondrava/`, then commit both files:

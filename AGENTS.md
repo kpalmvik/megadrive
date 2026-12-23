@@ -4,6 +4,8 @@ Mega Drive games in C on SGDK, one folder per game. [README.md](README.md) expla
 
 **Planning a new game or a large feature?** Read [docs/designing-a-game.md](docs/designing-a-game.md) first. It has the console's limits, measured costs, what the build can't do yet and what makes a game feel good.
 
+**Refactoring, or adding a file or module?** Follow "Structure" below. [docs/structuring-code.md](docs/structuring-code.md) has the reasons and the measurements.
+
 The owner is here to learn how the console works. Explain hardware concepts when they come up, and prefer code that shows what the machine does over code that hides it.
 
 ## Commands
@@ -25,9 +27,19 @@ There is no test, lint or CI setup yet. Don't report a change as tested because 
 - `res/*.wav` come from `python3 res/make_samples.py`, and `res/theme.vgm` from `res/theme.mml`. Commit source and output together.
 - Editing `theme.mml` alone changes nothing in the game. See "Changing the music" in the README.
 
+## Structure
+
+- **A commit changes either structure or behaviour, never both.** Tidy first when it makes your change easier. Otherwise leave it and tell the owner.
+- **Prove that a structural change changed nothing.** Use the ROM hash, or a replay if the hash differs. Check that the replay reaches the code you moved.
+- **Names say what the game does, comments say what the console does.** Extract a `static` function when its name can replace a comment. In the same file it costs nothing measurable.
+- **Start in `main.c`.** Make a module when something has its own state and rules and the rest only asks it a few questions, not because the file is long.
+- **Loop inside the module.** The compiler can't inline across files, so one call per object is expensive and one call for all of them isn't.
+- **Keep tile, palette, sprite and sample channel numbers in one place.** Modules share the hardware even when their code is separate.
+- **Don't try to enable LTO.** This toolchain silently ignores `-flto`.
+
 ## Checking a change
 
-- **Refactoring, renaming or comments:** builds are reproducible, so compare `shasum mondrava.bin` before and after. The same hash means the same game. The exception is recompiled music: `mmlc` embeds its own build time, so another build of it changes a few bytes of the ROM.
+- **Refactoring, renaming or comments:** builds are reproducible, so compare `shasum mondrava.bin` before and after. The same hash means the same game. A different hash after extracting functions isn't necessarily wrong, but needs [a replay](docs/structuring-code.md#proving-that-nothing-changed). The exception is recompiled music: `mmlc` embeds its own build time, so another build of it changes a few bytes of the ROM.
 - **Behaviour:** run `mondrava.html` in headless Chrome, press real keys and look at screenshots.
 - **Speed:** measure it in Node, as described in [the design guide](docs/designing-a-game.md#measuring-in-node). Look at the worst frame. `SYS_getCPULoad()` misses work done during the vertical blank.
 - **Game state:** `main.c` copies it into the `probe*` variables, which exist only for tests. Keep them, and keep `probeMagic`.
@@ -98,6 +110,6 @@ The same ROM, frames and buttons give the same file, byte for byte. If the file 
 ## Conventions
 
 - Name files inside a game by role (`theme.mml`, `sfx_catch`), not after the game. Titles and themes change.
-- `main.c` is commented more heavily than usual on purpose: it's a learning text. Keep the comments accurate when the code changes.
+- `main.c` is commented more heavily than usual on purpose: it's a learning text about the console. Keep the comments accurate when the code changes, and use names rather than comments for what the game does.
 - npm versions are pinned exactly, and the emulator download is pinned by checksum. Update them deliberately.
 - Update the README and this file when something here stops being true.
