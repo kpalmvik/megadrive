@@ -40,7 +40,7 @@ There is no test, lint or CI setup yet. Don't report a change as tested because 
 - The bundled version is 2.12, and its API has changed over time. Don't trust memory. Check the headers in `node_modules/romdev-toolchain-m68k-gcc/share/genesis/lib/sgdk/include/`, with the source next to them in `src/`.
 - Don't build with Homebrew's `m68k-elf-gcc`. Version 16 miscompiles SGDK's Z80 driver upload and corrupts the sound driver.
 - Our tiles start at `TILE_USER_INDEX`. Lower numbers belong to SGDK.
-- `int` is 32 bits, and dividing 32-bit numbers is about four times slower than `u16 / u16`. Cast literals: `(u16)50000 / x`.
+- `int` is 32 bits, and dividing 32-bit numbers is about four times slower than `u16 / u16`. That includes `50000 / x`, even with the literal cast to `u16`. Use `divu()` and `modu()` when the quotient fits in 16 bits.
 - `fix16` only holds values within ±512. Use `fix32` for positions in a scrolling level.
 - `random()` is a fixed sequence. It only varies between plays because SGDK reseeds it when a button is pressed, so a test without input always sees the same fruit.
 

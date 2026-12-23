@@ -45,7 +45,7 @@ What follows from this:
 
 ### Arithmetic
 
-- **`int` is 32 bits, but the CPU divides 32 by 16.** `u16 / u16` takes about 150 cycles. `50000 / u16` takes over 600, because the literal is an `int`. Cast it, or use `divu()`. `% 10` on a `u32` takes about 870.
+- **Divide with `u16` variables, or with `divu()` and `modu()`.** The CPU can only divide a 32-bit number by a 16-bit one, and `int` is 32 bits here. Two `u16` variables take about 170 cycles, but `50000 / x` takes 640, and casting the literal to `u16` doesn't help. `divu(50000, x)` takes 260. On a `u32`, `% 10` takes 890 and `modu(value, 10)` 140. Both helpers only work when the quotient fits in 16 bits.
 - **Avoid floating point.** It's all software: roughly 1,300 cycles to add and 2,400 to multiply.
 - **`fix16` only reaches ±512.** It has 10 integer bits, so it can't hold a position in a level wider than that. Use `fix32` for world positions and `fix16` for speeds.
 - **Prefer powers of two** for sizes, speeds and tables, so that divisions become shifts.
