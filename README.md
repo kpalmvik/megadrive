@@ -25,8 +25,6 @@ The first build after `npm ci` also downloads the browser emulator, so it needs 
 
 The left and right arrow keys move the block. Missing a fruit costs nothing: the same one falls again.
 
-Button B, which is the Z key, gives a boost: double speed for one second. The bar at the top right drains while it lasts and then takes 10 seconds to fill up. You can boost again when it's full.
-
 In the browser page, the controller's buttons are on these keys:
 
 | Mega Drive | Keyboard |
