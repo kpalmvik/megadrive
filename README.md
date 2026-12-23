@@ -61,7 +61,7 @@ Commit both files. Commit `ca87769` of ctrmml is known to work.
 - **A tile is just numbers.** Each pixel is one hex digit, so a row of eight fits in one `u32`, and you can see the shape in the source. One digit also means at most 16 colours, and in sprites colour 0 is transparent.
 - **Everything follows the screen.** Each frame, the game reads the controller, updates, describes the next picture and waits for the screen to finish. Speeds are counted per frame, so the game runs slower on 50 Hz European consoles.
 - **There are two processors.** The 68000 runs the game, while the Z80 plays the music almost for free.
-- **The limits shape the design.** There is 64 KB of RAM and no floating point hardware. The screen shows at most 80 sprites, 20 on any one line, and only about 7 KB of graphics can be sent per frame.
+- **The limits shape the design.** There is 64 KB of RAM and no floating point hardware. The screen shows at most 80 sprites, 20 on any one line, and only about 7 KB of graphics can be sent per frame. [Designing a game](docs/designing-a-game.md) has the full list, with measured costs.
 
 ### The tools
 
@@ -80,7 +80,8 @@ Commit both files. Commit `ca87769` of ctrmml is known to work.
 
 - It has only run in one emulator, Genesis Plus GX. It's untested in others and on real hardware.
 - There are no automated tests in the repo. Earlier test scripts were throwaway.
-- The build can't import images yet, only music and WAV files.
+- The build can't import images yet, only music and WAV files. It also compiles only `main.c`.
+- The score is redrawn every frame, which is more than half of the game's work. Redrawing it only when it changes cut the work from 8% of a frame to 3%.
 - A fruit can still be caught while it sinks into the ground, because the game only checks that it has fallen far enough.
 - The song is still titled "Catch the Coins", from when the fruit were coins.
 

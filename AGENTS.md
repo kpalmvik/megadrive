@@ -2,6 +2,8 @@
 
 Mega Drive games in C on SGDK, one folder per game. [README.md](README.md) explains what the project is, how to build it and what we have learnt. This file covers what to watch out for when changing it.
 
+**Planning a new game or a large feature?** Read [docs/designing-a-game.md](docs/designing-a-game.md) first. It has the console's limits, measured costs, what the build can't do yet and what makes a game feel good.
+
 The owner is here to learn how the console works. Explain hardware concepts when they come up, and prefer code that shows what the machine does over code that hides it.
 
 ## Commands
@@ -26,6 +28,7 @@ There is no test, lint or CI setup yet. Don't report a change as tested because 
 
 - **Refactoring, renaming or comments:** builds are reproducible, so compare `shasum mondrava.bin` before and after. The same hash means the same game. The exception is recompiled music: `mmlc` embeds its own build time, so another build of it changes a few bytes of the ROM.
 - **Behaviour:** run `mondrava.html` in headless Chrome, press real keys and look at screenshots.
+- **Speed:** measure it in Node, as described in [the design guide](docs/designing-a-game.md#measuring-in-node). Look at the worst frame. `SYS_getCPULoad()` misses work done during the vertical blank.
 - **Game state:** `main.c` copies it into the `probe*` variables, which exist only for tests. Keep them, and keep `probeMagic`.
 - **Sound:** you can't hear it. Measure levels and pitches, say that you did, and leave taste to the owner.
 - **Feel:** also the owner's call.
@@ -37,10 +40,14 @@ There is no test, lint or CI setup yet. Don't report a change as tested because 
 - The bundled version is 2.12, and its API has changed over time. Don't trust memory. Check the headers in `node_modules/romdev-toolchain-m68k-gcc/share/genesis/lib/sgdk/include/`, with the source next to them in `src/`.
 - Don't build with Homebrew's `m68k-elf-gcc`. Version 16 miscompiles SGDK's Z80 driver upload and corrupts the sound driver.
 - Our tiles start at `TILE_USER_INDEX`. Lower numbers belong to SGDK.
+- `int` is 32 bits, and dividing 32-bit numbers is about four times slower than `u16 / u16`. Cast literals: `(u16)50000 / x`.
+- `fix16` only holds values within ±512. Use `fix32` for positions in a scrolling level.
 - `random()` is a fixed sequence. It only varies between plays because SGDK reseeds it when a button is pressed, so a test without input always sees the same fruit.
 
 ### Resources and sound
 
+- `build.ts` compiles only `main.c`, and `resources.h` can only be included from one `.c` file, because it contains the data itself.
+- The build hides compiler warnings unless it fails. Print `result.log` in `buildRom` to see them.
 - `build.ts` has its own small `resources.res` parser that supports only `XGM2` and `WAV`. SGDK's `SPRITE`, `IMAGE` and other types fail until someone adds them.
 - WAV files must be 16-bit mono at 13300 Hz.
 - The drums play on PCM channel 1, so sound effects use channel 2 or 3.
