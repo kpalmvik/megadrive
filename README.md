@@ -23,7 +23,7 @@ The build takes a couple of seconds and makes two files:
 
 The first build after `npm ci` also downloads the browser emulator, so it needs a connection.
 
-The left and right arrow keys move the block. Z, which is the console's B button, doubles its speed for a second. The boost then takes ten seconds to refill, and it only starts from a full bar. Missing a fruit costs nothing: the same one falls again.
+The left and right arrow keys move the block. Missing a fruit costs nothing: the same one falls again.
 
 Button B, which is the Z key, gives a boost: double speed for one second. The bar at the top right drains while it lasts and then takes 10 seconds to fill up. You can boost again when it's full.
 
