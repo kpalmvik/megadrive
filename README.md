@@ -4,6 +4,8 @@ Small games for the Sega Mega Drive (Genesis), written in C with an AI coding ag
 
 So far there is one: **[Mondrava](mondrava/)**, a working title. You move a block sideways and catch falling fruit, to a soundtrack played by the console's own sound chips.
 
+![A blue block at the bottom of a black screen and an orange falling towards it, with the score, the title and a half-empty boost bar at the top](mondrava/screenshot.png)
+
 ## Build and play
 
 You need Node 24 or later and `unzip`. The compiler and the Mega Drive library come from npm, so there is no separate toolchain to install.
@@ -21,7 +23,19 @@ The build takes a couple of seconds and makes two files:
 
 The first build after `npm ci` also downloads the browser emulator, so it needs a connection.
 
-The left and right arrow keys move the block. Missing a fruit costs nothing: the same one falls again.
+The left and right arrow keys move the block. Z, which is the console's B button, doubles its speed for a second. The boost then takes ten seconds to refill, and it only starts from a full bar. Missing a fruit costs nothing: the same one falls again.
+
+Button B, which is the Z key, gives a boost: double speed for one second. The bar at the top right drains while it lasts and then takes 10 seconds to fill up. You can boost again when it's full.
+
+In the browser page, the controller's buttons are on these keys:
+
+| Mega Drive | Keyboard |
+|---|---|
+| D-pad | Arrow keys |
+| A | A |
+| B | Z |
+| C | X |
+| Start | Enter |
 
 ## How it fits together
 
