@@ -220,15 +220,138 @@ static void drawBoostBar(u16 filledPixels)
     }
 }
 
+// Sprites are small images that can be at any pixel position. This only updates a
+// list in our own memory, so nothing changes on screen yet.
+static void placeSprite(u16 sprite, s16 x, s16 y, u16 tile)
+{
+    bool inFrontOfBackground = TRUE;
+    VDP_setSprite(sprite, x, y, SPRITE_SIZE(1, 1), TILE_ATTR_FULL(PAL0, inFrontOfBackground, FALSE, FALSE, tile));
+}
+
+// The VDP finds sprites by following links from one to the next, starting at
+// sprite 0. A link back to 0 ends the list. It's sent to the VDP at the next
+// vertical blank.
+static void sendSprites(void)
+{
+    VDP_setSpriteLink(PLAYER_SPRITE, FRUIT_SPRITE);
+    VDP_setSpriteLink(FRUIT_SPRITE, 0);
+    VDP_updateSprites(SPRITE_COUNT, DMA_QUEUE);
+}
+
+// ---- Sound ----
+
+static void playCatchSound(void)
+{
+    XGM2_playPCM((const u8*) sfx_catch, sizeof(sfx_catch), CATCH_CHANNEL);
+}
+
+static void playBoostSound(void)
+{
+    XGM2_playPCM((const u8*) sfx_boost, sizeof(sfx_boost), BOOST_CHANNEL);
+}
+
+// ---- Player ----
+
+// The controller arrives as one number, with a bit for each button.
+static bool isPressed(u16 joy, u16 button)
+{
+    return (joy & button) != 0;
+}
+
+static s16 movePlayer(s16 x, u16 joy, s16 speed)
+{
+    if (isPressed(joy, BUTTON_LEFT)) x -= speed;
+    if (isPressed(joy, BUTTON_RIGHT)) x += speed;
+    return clamp(x, 0, RIGHTMOST_X);
+}
+
+// ---- Boost ----
+
+typedef struct
+{
+    u16 charge;
+    bool active;
+    u16 barPixels;
+} Boost;
+
+static bool canStartBoost(const Boost* boost)
+{
+    return boost->charge == BOOST_FULL;
+}
+
+static void startBoost(Boost* boost)
+{
+    boost->active = TRUE;
+    playBoostSound();
+}
+
+static void updateBoost(Boost* boost)
+{
+    if (boost->active)
+    {
+        boost->charge -= BOOST_DRAIN_PER_FRAME;
+        if (boost->charge == 0) boost->active = FALSE;
+    }
+    else if (boost->charge < BOOST_FULL) boost->charge += BOOST_REFILL_PER_FRAME;
+}
+
+// The bar has fewer pixels than the boost has charge, so most frames while refilling
+// there is nothing to redraw. divu is a fast division for results that fit in 16
+// bits.
+static void updateBoostBar(Boost* boost)
+{
+    u16 barPixels = divu(boost->charge * BAR_PIXELS, BOOST_FULL);
+    if (barPixels == boost->barPixels) return;
+    boost->barPixels = barPixels;
+    drawBoostBar(barPixels);
+}
+
+// ---- Fruit ----
+
+typedef struct
+{
+    s16 x, y;
+    u16 kind;
+} Fruit;
+
+static bool isCaught(const Fruit* fruit, s16 playerX)
+{
+    bool hasFallenToPlayer = fruit->y >= PLAYER_Y - BLOCK_SIZE;
+    bool overlapsSideways = abs(fruit->x - playerX) < BLOCK_SIZE;
+    return hasFallenToPlayer && overlapsSideways;
+}
+
+static bool isBelowScreen(const Fruit* fruit)
+{
+    return fruit->y > SCREEN_HEIGHT;
+}
+
+static void returnToTop(Fruit* fruit)
+{
+    fruit->y = 0;
+}
+
+static u16 randomBelow(u16 limit)
+{
+    return random() % limit;
+}
+
+static void dropNewFruit(Fruit* fruit)
+{
+    returnToTop(fruit);
+    fruit->x = randomBelow(RIGHTMOST_X);
+    fruit->kind = randomBelow(FRUIT_COUNT);
+}
+
+// ---- The game ----
+
 // SGDK sets up the console and then calls main.
 int main(bool justSwitchedOn)
 {
-    s16 x = 152, fruitX = 240, fruitY = 0;
-    u16 fruit = CHERRY;
+    s16 playerX = 152;
+    Fruit fruit = { .x = 240, .y = 0, .kind = CHERRY };
+    Boost boost = { .charge = BOOST_FULL, .active = FALSE, .barPixels = BAR_PIXELS };
     u16 score = 0;
-    u16 boost = BOOST_FULL;
-    bool boosting = FALSE;
-    u16 barPixels = BAR_PIXELS;
 
     loadColors();
     loadTiles();
@@ -236,99 +359,46 @@ int main(bool justSwitchedOn)
     VDP_drawText("CATCH THE FRUIT", 12, 2);
     drawScore(score);
     VDP_drawText("BOOST", BAR_COLUMN, BAR_ROW - 1);
-    drawBoostBar(barPixels);
+    drawBoostBar(boost.barPixels);
 
     probeMagic = PROBE_SETUP_DONE;
 
     // The Z80 plays and loops the music with no more help from us.
     XGM2_play(music_theme);
 
-    // ---- The game loop ----
-    // Each time round is one frame: 60 per second, or 50 on European consoles,
-    // where the whole game therefore runs slower.
     while (TRUE)
     {
-        // 1. Read the controller. Each button is one bit in "joy", and "&" picks
-        //    out the bit we're asking about.
         u16 joy = JOY_readJoypad(JOY_1);
-        // A boost needs a full tank, and once started it runs until it's empty.
-        if ((joy & BUTTON_B) && boost == BOOST_FULL)
-        {
-            boosting = TRUE;
-            // The sound lasts as long as the boost at 60 frames per second. It has
-            // sample channel 3 to itself, so catching a fruit doesn't cut it off.
-            XGM2_playPCM((const u8*) sfx_boost, sizeof(sfx_boost), BOOST_CHANNEL);
-        }
-        s16 speed = boosting ? PLAYER_BOOST_SPEED : PLAYER_SPEED;
-        if (joy & BUTTON_LEFT) x -= speed;
-        if (joy & BUTTON_RIGHT) x += speed;
-        // Stay on screen. 312 is the 320 pixel wide screen minus the 8 pixel
-        // wide block.
-        if (x < 0) x = 0;
-        if (x > RIGHTMOST_X) x = RIGHTMOST_X;
 
-        // 2. Update the game. The fruit is caught if it has fallen to the
-        //    player's height and they are less than 8 pixels apart sideways,
-        //    meaning they overlap.
-        fruitY += FALL_SPEED;
-        if (fruitY >= PLAYER_Y - BLOCK_SIZE && abs(fruitX - x) < BLOCK_SIZE)
+        if (isPressed(joy, BUTTON_B) && canStartBoost(&boost)) startBoost(&boost);
+        playerX = movePlayer(playerX, joy, boost.active ? PLAYER_BOOST_SPEED : PLAYER_SPEED);
+
+        fruit.y += FALL_SPEED;
+        if (isCaught(&fruit, playerX))
         {
             score++;
             drawScore(score);
-            // The sound goes on sample channel 2, so it mixes with the music.
-            XGM2_playPCM(sfx_catch, sizeof(sfx_catch), CATCH_CHANNEL);
-            fruitY = 0;
-            // "% 312" keeps the remainder, giving a random spot from 0 to 311.
-            fruitX = random() % RIGHTMOST_X;
-            fruit = random() % FRUIT_COUNT;
+            playCatchSound();
+            dropNewFruit(&fruit);
         }
-        // Missed: the same fruit falls again in the same place, with no penalty.
-        else if (fruitY > SCREEN_HEIGHT) fruitY = 0;
+        else if (isBelowScreen(&fruit)) returnToTop(&fruit);
 
-        if (boosting)
-        {
-            boost -= BOOST_DRAIN_PER_FRAME;
-            if (boost == 0) boosting = FALSE;
-        }
-        else if (boost < BOOST_FULL) boost++;
+        updateBoost(&boost);
+        updateBoostBar(&boost);
 
-        // The bar has fewer pixels than the tank has units, so most frames while
-        // refilling there is nothing to redraw. divu is a fast division for
-        // results that fit in 16 bits.
-        u16 newBarPixels = divu(boost * (BAR_PIXELS), BOOST_FULL);
-        if (newBarPixels != barPixels)
-        {
-            barPixels = newBarPixels;
-            drawBoostBar(barPixels);
-        }
+        placeSprite(PLAYER_SPRITE, playerX, PLAYER_Y, PLAYER_TILE);
+        placeSprite(FRUIT_SPRITE, fruit.x, fruit.y, FRUIT_TILES + fruit.kind);
+        sendSprites();
 
-        // 3. Describe the new picture. Sprites are small images that can be at
-        //    any pixel position, on top of the backgrounds. This only updates a
-        //    list in our own memory, so nothing changes on screen yet.
-        //    SPRITE_SIZE counts tiles. The 1 after PAL0 is high priority, which
-        //    puts the sprite in front of the background tiles.
-        VDP_setSprite(PLAYER_SPRITE, x, PLAYER_Y, SPRITE_SIZE(1, 1), TILE_ATTR_FULL(PAL0, 1, 0, 0, PLAYER_TILE));
-        //    Which fruit we see is only a matter of which tile number we ask for.
-        VDP_setSprite(FRUIT_SPRITE, fruitX, fruitY, SPRITE_SIZE(1, 1), TILE_ATTR_FULL(PAL0, 1, 0, 0, FRUIT_TILES + fruit));
-
-        // The VDP finds sprites by following links from one to the next, starting
-        // at sprite 0. So: 0 leads to 1, and a link to 0 means "end of list".
-        VDP_setSpriteLink(PLAYER_SPRITE, FRUIT_SPRITE);
-        VDP_setSpriteLink(FRUIT_SPRITE, 0);
-
-        // Ask for the 2 sprites to be sent to the VDP at the next safe moment.
-        VDP_updateSprites(SPRITE_COUNT, DMA_QUEUE);
-
-        probePlayerX = x;
+        probePlayerX = playerX;
         probeScore = score;
-        probeBoost = boost;
+        probeBoost = boost.charge;
         probeFrame++;
 
-        // 4. Wait until the VDP has finished drawing the current picture. In the
-        //    short pause before the next one (the "vertical blank"), SGDK sends
-        //    what we queued and reads the controller. This wait is also what
-        //    keeps the game at a steady speed.
+        // Wait until the VDP has finished drawing the current picture. In the short
+        // pause before the next one (the "vertical blank"), SGDK sends what we
+        // queued and reads the controller. This wait is also what keeps the game at
+        // a steady speed.
         SYS_doVBlankProcess();
     }
-    return 0;   // never reached: a console game has nothing to return to
 }
