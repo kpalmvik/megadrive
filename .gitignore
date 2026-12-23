@@ -1,0 +1,27 @@
+# macOS
+.DS_Store
+._*
+
+# Node
+node_modules/
+*.log
+__pycache__/
+
+# ROMs and pages built from <project>/. Binaries deeper down, like res/*.bin, are source assets.
+/*/*.bin
+/coins/coins.html
+*.gen
+*.smd
+
+# SGDK / m68k-elf toolchain
+out/
+*.o
+*.elf
+*.lst
+*.map
+
+# Emulator saves and save states
+*.srm
+*.state
+*.state[0-9]
+*.gs[0-9x]
