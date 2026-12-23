@@ -209,7 +209,13 @@ int main(bool hard)
         //    out the bit we're asking about.
         u16 joy = JOY_readJoypad(JOY_1);
         // A boost needs a full tank, and once started it runs until it's empty.
-        if ((joy & BUTTON_B) && boost == BOOST_FULL) boosting = TRUE;
+        if ((joy & BUTTON_B) && boost == BOOST_FULL)
+        {
+            boosting = TRUE;
+            // The sound lasts as long as the boost at 60 frames per second. It has
+            // sample channel 3 to itself, so catching a fruit doesn't cut it off.
+            XGM2_playPCM((const u8*) sfx_boost, sizeof(sfx_boost), SOUND_PCM_CH3);
+        }
         s16 speed = boosting ? BOOST_SPEED : SPEED;
         if (joy & BUTTON_LEFT) x -= speed;
         if (joy & BUTTON_RIGHT) x += speed;

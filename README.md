@@ -44,7 +44,7 @@ In the browser page, the controller's buttons are on these keys:
 | [main.c](mondrava/main.c) | The whole game, graphics included. It's annotated, so start here |
 | [res/theme.mml](mondrava/res/theme.mml) | The music as text: notes, instruments and drum patterns |
 | [res/theme.vgm](mondrava/res/theme.vgm) | The same music compiled to sound chip commands |
-| [res/make_samples.py](mondrava/res/make_samples.py) | Generates the drum and catch sounds as WAV files |
+| [res/make_samples.py](mondrava/res/make_samples.py) | Generates the drum, catch and boost sounds as WAV files |
 | [res/resources.res](mondrava/res/resources.res) | Lists which sounds go into the ROM, and their names in C |
 | [page.html](mondrava/page.html) | Template for the browser page |
 | [build.ts](mondrava/build.ts) | Turns all of this into the ROM and the page |
