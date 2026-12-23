@@ -26,6 +26,28 @@ def catch(t):
     tone = math.sin(2 * math.pi * f * t) + 0.3 * math.sin(4 * math.pi * f * t)
     return tone * (math.exp(-9 * (t - start)) if start else 1)
 
+def drop(t, low, sweep, speed):
+    return math.sin(2 * math.pi * (low * t + sweep / speed * (1 - math.exp(-speed * t))))
+
+def tom_high(t):
+    return drop(t, 130, 110, 22) * math.exp(-11 * t) + 0.3 * rng.uniform(-1, 1) * math.exp(-120 * t)
+
+def tom_low(t):
+    return drop(t, 82, 80, 20) * math.exp(-9 * t) + 0.3 * rng.uniform(-1, 1) * math.exp(-120 * t)
+
+def taiko(t):
+    skin = drop(t, 58, 70, 24) + 0.45 * drop(t, 97, 60, 24) * math.exp(-6 * t)
+    return skin * math.exp(-6 * t) + 0.5 * rng.uniform(-1, 1) * math.exp(-70 * t)
+
+def snare_big(t):
+    body = math.sin(2 * math.pi * 175 * t) + 0.6 * math.sin(2 * math.pi * 262 * t)
+    room = 0.45 * math.exp(-4 * t)
+    return 0.8 * body * math.exp(-22 * t) + rng.uniform(-1, 1) * (0.7 * math.exp(-24 * t) + room)
+
 save("kick.wav", 0.20, kick, 1.0)
 save("snare.wav", 0.18, snare, 0.95)
 save("catch.wav", 0.42, catch, 0.55)
+save("tom_high.wav", 0.24, tom_high, 1.0)
+save("tom_low.wav", 0.30, tom_low, 1.0)
+save("taiko.wav", 0.45, taiko, 1.0)
+save("snare_big.wav", 0.26, snare_big, 1.0)

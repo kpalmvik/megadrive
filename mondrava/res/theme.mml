@@ -1,6 +1,14 @@
 #title Catch the Coins
 #platform megadrive
 
+; Intro (4 bars, once), then a 48-bar loop:
+;   A   8  the tune, light                     C major
+;   A'  8  harmony in thirds, galloping bass
+;   B   8  bridge
+;   C   8  half-time breakdown, builds up to...
+;   A"  8  the tune a whole tone higher        D major
+;   D   8  climax, then Bb C leads back to the F that starts A
+
 ; ---- FM voices:  ALG FB, then AR DR SR RR SL TL KS ML DT SSG per operator
 @1 fm ; bright lead
    4   5
@@ -20,22 +28,47 @@
   31  10   5   8   3   3   0   1   0   0
   31  12   4   6   4  38   0   1   3   0
   31  10   5   8   3   5   0   1   3   0
+@4 fm ; brass: the modulators fade in slower than the carriers, so notes open up
+   4   5
+  17   8   0   7   2  24   0   1   3   0
+  24   6   0   9   1   0   0   1   3   0
+  16   8   0   7   2  28   0   1   7   0
+  23   6   0   9   1   2   0   1   7   0
+@5 fm ; strings
+   4   4
+  14   6   0   5   2  32   0   1   3   0
+  13   4   0   6   1   2   0   1   3   0
+  13   6   0   5   2  36   0   2   7   0
+  12   4   0   6   1   4   0   1   7   0
+
+@M1 0:18 | V0:0.18:3             ; vibrato, only on notes held longer than 18 frames
 
 ; ---- PSG envelopes
 @10 psg 15 14 13>7:10 6>0:8       ; arpeggio pluck
 @11 psg 9 11 13 / 13 12>0:10     ; soft harmony
 @40 psg 15>0:4                   ; closed hat
 @42 psg 15>10:4 9>0:12           ; open hat
+@43 psg 15:3 14>0:42             ; crash cymbal
 
 ; ---- samples
 @20 pcm "kick.wav"
 @21 pcm "snare.wav"
+@22 pcm "tom_high.wav"
+@23 pcm "tom_low.wav"
+@24 pcm "taiko.wav"
+@25 pcm "snare_big.wav"
 *20 @20c    ; drum a = kick
 *21 @21c    ; drum b = snare
+*22 @22c    ; drum c = high tom
+*23 @23c    ; drum d = low tom
+*24 @24c    ; drum e = taiko
+*25 @25c    ; drum f = big snare
 *40 @40o9b  ; hat a = closed
 *41 @42o9b  ; hat b = open
+*42 @43o9b  ; hat c = crash
 
-; Every track has a one-bar pickup before L: mmlc drops a loop point at time zero.
+; Every track plays the intro before L: mmlc drops a loop point at time zero.
+; D major parts reuse the C major macros, transposed with _2.
 
 ; ---- melody, 4 beats per bar
 ; F G Em Am | F G C C
@@ -46,37 +79,101 @@
 ; Am Em F C | Dm Am Bb G
 *53 l8 o5 >c2<b4a4 | b4.g4.e4 | a2g4f4 | g4.e4.g4
 *54 l8 o5 f4a4>d4c4 | c4.<a4.e4 | b-4>d4f4d4 | d4.<b4.g4
-; last time round: F G C, then the turnaround
-*55 l8 o5 >c4.<b8>c8e8r8f8 | ^4d4r8<b8>c8d8 | >c4.<g8e8g8>c8e8
+; breakdown: Am F C G | Dm Bb C A
+*55 l8 o4 e2.a4 | >c2.<a4 | >c2<g4>c4 | d2.<b4
+*56 l8 o5 d2f4e4 | f2d4f4 | g2e4g4 | a2r4f+8a8
+; climax: F G Em Am | F G, then Bb C at sounding pitch
+*57 l8 o6 c4.<b8>c8e8r8g8 | ^4d4r8d8e8f8 | e4.<b8>e8g8r8e8 | ^4c4r4<a8b8
+*58 l8 o6 c4.<b8>c8e8r8f8 | ^4d4r8<b8>c8d8
+*59 l8 o6 f2d4f4 | g4.e8c8<g8e8g8
 
-; ---- bass riff on F, transposed to each root
+; ---- second voice, mostly a third below the melody. Same order as above
+*150 l8 o5 f4.e8f8a8r8d8 | ^4<b4r8b8>c8d8 | <b4.a8b8>e8r8g8 | ^4e4r4f8g8
+*151 l8 o5 a4.g8a8>c8r8<b8 | ^4g4r8d8f8g8 | g4.e8c8e8r8g8 | ^2r4c8e8
+*152 l8 o5 a4.g8a8>c8r8d8 | ^4<b4r8g8a8b8 | >c4.<g8e8g8r8>c8 | ^2r2
+*153 l8 o5 a2g4e4 | g4.e4.<b4 | >f2e4c4 | e4.c4.e4
+*154 l8 o5 d4f4a4a4 | a4.e4.c4 | f4b-4>d4<b-4 | b4.g4.d4
+*157 l8 o5 a4.g8a8>c8r8d8 | ^4<b4r8b8>c8d8 | <b4.g8b8>e8r8c8 | ^4<a4r4f8g8
+*158 l8 o5 a4.g8a8>c8r8d8 | ^4<b4r8g8a8b8
+*159 l8 o6 d2<b-4>d4 | e4.c8<g8e8c8e8
+
+; ---- bass riffs on F, transposed to each root
 *60 o3 f8.f16>f8<f8r8f8>c8f8
 *61 _0*60 _2*60 _-1*60 _4*60
 *62 _0*60 _2*60 _-5*60 _-5*60
 *63 _4*60 _-1*60 _0*60 _-5*60
 *64 _-3*60 _4*60 _-7*60 _2*60
+*65 o3 [f8f16f16]3 >f8c16<f16
+*66 _0*65 _2*65 _-1*65 _4*65
+*67 _0*65 _2*65 _-5*65 _-5*65
+*68 _2*65 _4*65 _1*65 _-6*65
+*69 _2*65 _4*65 _-3*65 _-3*65
+*90 o3 f2^8f8>c8f8
+*91 o3 [f8]8
 
 ; ---- arpeggios
 *70 o5 [f16a16>c16<a16]4 [g16b16>d16<b16]4 [e16g16b16g16]4 [a16>c16e16c16<]4
 *71 o5 [f16a16>c16<a16]4 [g16b16>d16<b16]4 [g16>c16e16c16<]8
 *72 o5 [a16>c16e16c16<]4 [e16g16b16g16]4 [f16a16>c16<a16]4 [g16>c16e16c16<]4
 *73 o5 [f16a16>d16<a16]4 [a16>c16e16c16<]4 [f16b-16>d16<b-16]4 [g16b16>d16<b16]4
+*74 o5 [a16>c16e16c16<]4 [f16a16>c16<a16]4 [g16>c16e16c16<]4 [g16b16>d16<b16]4
+*75 o5 [f16a16>d16<a16]4 [f16b-16>d16<b-16]4 [g16>c16e16c16<]4 [a16>c+16e16c+16<]4
+*76 o5 [f16a16>c16<a16]4 [g16b16>d16<b16]4
+*77 o5 [f16b-16>d16<b-16]4 [g16>c16e16c16<]4
+*78 o5 [a16>c16e16c16<]4 [f16a16>c16<a16]4 [f16a16>d16<a16]4 [g+16b16>e16<b16]4
+
+; ---- brass chords in a 3+3+2 rhythm, low and high note
+*80 o4 a4.a4.a4 b4.b4.b4 g4.g4.g4 a4.a4.a4
+*81 o4 a4.a4.a4 b4.b4.b4 [g4.g4.g4]2
+*82 o4 a4.a4.a4 b4.b4.b4
+*83 o4 b-4.b-4.b-4 >c4.c4.c4
+*180 o5 c4.c4.c4 d4.d4.d4 <b4.b4.b4> c4.c4.c4
+*181 o5 c4.c4.c4 d4.d4.d4 [e4.e4.e4]2
+*182 o5 c4.c4.c4 d4.d4.d4
+*183 o5 d4.d4.d4 e4.e4.e4
+
+; ---- drum bars. Each needs its own D: letters are resolved per track, not by the caller
+*100 D20 a4b8a4a8b4                                ; groove
+*101 D20 a4b8a8b8b16b16b8b16b16                    ; groove, ending in a fill
+*102 D20 a8a16a16f8a16a16a8a16a16f8a16a16          ; double kick
+*103 D20 f8f16f16c16c16c16c16d16d16d16d16e8f8      ; down the toms
+*104 D20 e4e8e8f4r8e8                              ; half-time
+*105 D20 [f8]8
+*106 D20 [f16]8 c16c16c16c16d16d16d16d16
+; hats: a plain bar, and one that opens with a crash
+*110 D40 [a16a16b8]3 a16a16a16a16
+*111 D40 c4.a16a16 a16a16b8 a16a16a16a16
 
 ABCDEFGHJ t150
 
-A    @1 v12 p3 r1 L *50*51 *50*52 *53*54 *50*55 o6 c2r4<e8g8
-B    @1 v9 p1 r1 L r8. *50*51 *50*52 *53*54 *50*55 o6 c2r4<e16
-C    @2 v14 p3 r1 L *61*62 *61*62 *63*64 *61*62
+;            intro                                        loop
+A    @4 v13 p3 o4 a4.e8a4b4 >c4.<a8>c4d4 d4.<a8>d4f4 e2r4e8g+8
+     L _0 M1 @1 v12 *50*51 *50*52 *53*54  @4 v13 *55*56  @1 v13 _2*50*51 *57*58 _0*59
+B    @4 v11 p3 o3 a4.e8a4b4 >c4.<a8>c4d4 d4.<a8>d4f4 e2r2
+     L _0 @1 v9 p1 r8.*50 l8 o5 >c4.<b8>c8e8r8d8 ^4<b4r8g8a8b8 >c4.<g8e8g8r8>c8 ^2r4r16
+     v10 *150*152 *153*154  p3 r1r1r1r1 v9 *56  @4 v11 _2*150*151 *157*158 _0*159
+C    @2 v14 p3 _4*90 _0*90 _-3*91 _-1*65
+     L *61*62 *66*67 *63*64  _4*90 _0*90 _-5*90 _2*90 _-3*91 _-7*91 _-5*65 _4*65
+     *68*69 *68 _2*65 _4*65 _5*65 _-5*65
 
-D    @3 v11 p2 Q6 r1 L o4 [[r8a8]4 [r8b8]4 [r8g8]4 [r8a8]4  [r8a8]4 [r8b8]4 [r8g8]8]2
+D    @4 v11 p2 o4 a4.a4.a4 a4.a4.a4 a4.a4.a4 g+2^8r8r4
+     L _0 @3 v11 Q6 o4 [[r8a8]4 [r8b8]4 [r8g8]4 [r8a8]4  [r8a8]4 [r8b8]4 [r8g8]8]2
      [r8a8]4 [r8g8]4 [r8a8]4 [r8g8]4  [r8a8]4 [r8a8]4 [r8b-8]4 [r8b8]4
-     [r8a8]4 [r8b8]4 [r8g8]4 [r8a8]4  [r8a8]4 [r8b8]4 [r8g8]8
-E    @3 v11 p1 Q6 r1 L o5 [[r8e8]4 [r8d8]4 [r8d8]4 [r8c8]4  [r8e8]4 [r8d8]4 [r8e8]8]2
+     @5 v12 Q8 a1 a1 g1 b1 a1 b-1 >c1 c+1<
+     @4 v11 Q7 _2*80*81 *80*82 _0*83 Q8
+E    @4 v11 p1 o5 c4.c4.c4 c4.c4.c4 d4.d4.d4 <b2^8r8r4
+     L _0 @3 v11 Q6 o5 [[r8e8]4 [r8d8]4 [r8d8]4 [r8c8]4  [r8e8]4 [r8d8]4 [r8e8]8]2
      [r8e8]4 [r8d8]4 [r8c8]4 [r8e8]4  [r8f8]4 [r8e8]4 [r8f8]4 [r8d8]4
-     [r8e8]4 [r8d8]4 [r8d8]4 [r8c8]4  [r8e8]4 [r8d8]4 [r8e8]8
+     @5 v12 Q8 c1 c1 e1 d1 f1 d1 e1 e1
+     @4 v11 Q7 _2*180*181 *180*182 _0*183 Q8
 
-F    D20 b8b16b16b8b8a8b16b16b16b16b16b16 L [[a4b8a4a8b4]7 a4b8a8b8b16b16b8b16b16]4
+F    D20 e4r8e8e4e8e8 e4r8e8e4e8e8 e4e8e8e4e8e8 *103
+     L [*100]7 *101 [*100]7 *103 [*100]7 *101  [*104]6 *105*106
+     [*102]7 *103 [*102]6 *102 *103
 
-G    @10 v14 r1 L *70*71 *70*71 *72*73 *70*71
-H    @11 v14 r1 L r1 [r1]15 o4 >c1 <b1 >c1 <g1 >d1 c1 d1 <b1 [r1]8
-J    D40 'mode 1' v14 r1 L [[a16a16b8]3 a16a16a16a16]32
+G    @10 v14 *78 L _0 *70*71 *70*71 *72*73  *74*75  _2*70*71 *70*76 _0*77
+H    @11 v14 o4 e1 f1 f1 e1
+     L _0 [r1]8  o4 c1 d1 e1 e1 c1 d1 e1 g1  >c1 <b1 >c1 <g1 >d1 c1 d1 <b1  [r1]8
+     _2 >c1 d1 <b1 >c1 c1 d1 e1 e1  c1 d1 <b1 >c1 c1 d1 _0 d1 e1<
+J    D40 'mode 1' v14 c1 c1 c1 r1
+     L [*111 [*110]7]3  c1 r1 c1 r1 c1 r1 [a8]8 [a16]16  [*111*110*111*110]2 [*111]8
