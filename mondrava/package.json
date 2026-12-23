@@ -6,7 +6,8 @@
     "node": ">=24"
   },
   "scripts": {
-    "build": "node build.ts"
+    "build": "node build.ts",
+    "music": "node music.ts"
   },
   "devDependencies": {
     "nostalgist": "0.23.0",

@@ -13,6 +13,7 @@ Run these in the game's folder, such as `mondrava/`:
 ```sh
 npm ci          # once, and after dependency changes
 npm run build   # writes mondrava.bin and mondrava.html
+npm run music   # compiles res/theme.mml to res/theme.vgm, run it before build
 ```
 
 There is no test, lint or CI setup yet. Don't report a change as tested because it builds.
@@ -30,7 +31,7 @@ There is no test, lint or CI setup yet. Don't report a change as tested because 
 - **Behaviour:** run `mondrava.html` in headless Chrome, press real keys and look at screenshots.
 - **Speed:** measure it in Node, as described in [the design guide](docs/designing-a-game.md#measuring-in-node). Look at the worst frame. `SYS_getCPULoad()` misses work done during the vertical blank.
 - **Game state:** `main.c` copies it into the `probe*` variables, which exist only for tests. Keep them, and keep `probeMagic`.
-- **Sound:** you can't hear it. Measure levels and pitches, say that you did, and leave taste to the owner.
+- **Sound:** you can't hear it. Record each channel with `tools/record_music.py`, see "Measuring the music" in the README. Measure levels and pitches, say that you did, and leave taste to the owner.
 - **Feel:** also the owner's call.
 
 ## Traps
@@ -51,7 +52,9 @@ There is no test, lint or CI setup yet. Don't report a change as tested because 
 - `build.ts` has its own small `resources.res` parser that supports only `XGM2` and `WAV`. SGDK's `SPRITE`, `IMAGE` and other types fail until someone adds them.
 - WAV files must be 16-bit mono at 13300 Hz.
 - The drums play on PCM channel 1, so sound effects use channel 2 or 3.
-- In MML, `mmlc` drops a loop point at time zero, and the music then stops after one pass. That's why every track has a one-bar pickup before `L`.
+- In MML, `mmlc` drops a loop point at time zero, and the music then stops after one pass. That's why every track plays the intro before `L`.
+- Drum letters in MML are resolved per track. A macro with drums needs its own `D20` or `D40`, even if the track calling it has one.
+- On the FM channels, MML `o5 a` is A4, 440 Hz: octaves are one lower than the number suggests.
 
 ### Browser page
 

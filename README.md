@@ -34,24 +34,30 @@ The left and right arrow keys move the block. Missing a fruit costs nothing: the
 | [res/resources.res](mondrava/res/resources.res) | Lists which sounds go into the ROM, and their names in C |
 | [page.html](mondrava/page.html) | Template for the browser page |
 | [build.ts](mondrava/build.ts) | Turns all of this into the ROM and the page |
+| [music.ts](mondrava/music.ts) | Compiles `theme.mml` to `theme.vgm` |
 
 ### Changing the music
 
-`npm run build` reads `theme.vgm`, not `theme.mml`. After editing the tune, compile it with [ctrmml](https://github.com/superctr/ctrmml), which isn't on npm and has to be built once:
+`npm run build` reads `theme.vgm`, not `theme.mml`. After editing the tune, run both of these from `mondrava/`, then commit both files:
 
 ```sh
-git clone https://github.com/superctr/ctrmml.git
-cd ctrmml && make mmlc
-```
-
-Then, from `mondrava/`:
-
-```sh
-path/to/ctrmml/mmlc -o res/theme.vgm res/theme.mml
+npm run music   # compiles theme.mml to theme.vgm
 npm run build
 ```
 
-Commit both files. Commit `ca87769` of ctrmml is known to work.
+The first `npm run music` downloads and builds the compiler, [ctrmml](https://github.com/superctr/ctrmml), so it needs a connection, `git`, `make` and a C++ compiler. Its [MML reference](https://github.com/superctr/ctrmml/blob/master/mml_ref.md) explains the notation.
+
+### Measuring the music
+
+[tools/record_music.py](tools/record_music.py) plays a ROM in a native Genesis Plus GX and records every sound channel to its own WAV file. It prints how loud each one is, whether it clips and whether the loop repeats cleanly. It needs only Python and the emulator core. On a Mac with Apple silicon:
+
+```sh
+curl -LO https://buildbot.libretro.com/nightly/apple/osx/arm64/latest/genesis_plus_gx_libretro.dylib.zip
+unzip genesis_plus_gx_libretro.dylib.zip
+python3 tools/record_music.py ./genesis_plus_gx_libretro.dylib mondrava/mondrava.bin mondrava/res/theme.vgm recordings
+```
+
+Keep the core and the recordings outside the repo, or delete them afterwards.
 
 ## What we have learnt
 
@@ -62,6 +68,8 @@ Commit both files. Commit `ca87769` of ctrmml is known to work.
 - **Everything follows the screen.** Each frame, the game reads the controller, updates, describes the next picture and waits for the screen to finish. Speeds are counted per frame, so the game runs slower on 50 Hz European consoles.
 - **There are two processors.** The 68000 runs the game, while the Z80 plays the music almost for free.
 - **The limits shape the design.** There is 64 KB of RAM and no floating point hardware. The screen shows at most 80 sprites, 20 on any one line, and only about 7 KB of graphics can be sent per frame. [Designing a game](docs/designing-a-game.md) has the full list, with measured costs.
+
+- **Epic is arrangement, not more channels.** The theme already used every channel we can, so it grows by changing what they play: a quiet breakdown, a key change and denser drums. Drum samples share one channel, so each hit cuts off the last. The crash cymbal is therefore noise from the PSG chip, which can ring while the drums play.
 
 ### The tools
 
