@@ -9,7 +9,7 @@
 #include "resources.h"    // generated from resources.res: music_theme, sfx_catch
 
 // The screen is 320x224 pixels. (0, 0) is the top left and y grows downwards.
-#define GROUND_Y 200      // top of the player's block
+#define PLAYER_Y 200      // top of the player's block
 #define SPEED 2           // pixels per frame, so about 120 pixels per second
 
 // Copies of the game state for the automated test, which reads them straight
@@ -132,12 +132,9 @@ int main(bool hard)
     // The fruits go right after the block, one tile number each.
     VDP_loadTileData(fruitTiles[0], TILE_USER_INDEX + 1, FRUIT_COUNT, DMA);
 
-    // Draw the ground on background layer B: 40 tiles wide and 2 high, starting
-    // at column 0, row 26. Backgrounds are grids of tiles, so these positions
-    // count tiles, not pixels: row 26 is pixel 208, right below the player.
-    VDP_fillTileMapRect(BG_B, TILE_ATTR_FULL(PAL0, 0, 0, 0, TILE_USER_INDEX), 0, 26, 40, 2);
-
-    // Text is made of tiles too, one per letter, so this is also a tile position.
+    // Text is drawn on a background layer, with one tile per letter. Backgrounds
+    // are grids of tiles, so these positions count tiles, not pixels: column 12,
+    // row 2 is pixel (96, 16).
     VDP_drawText("CATCH THE FRUIT", 12, 2);
     drawScore(score);
 
@@ -162,7 +159,7 @@ int main(bool hard)
         //    player's height and they are less than 8 pixels apart sideways,
         //    meaning they overlap.
         fruitY += 2;
-        if (fruitY >= GROUND_Y - 8 && abs(fruitX - x) < 8)
+        if (fruitY >= PLAYER_Y - 8 && abs(fruitX - x) < 8)
         {
             score++;
             drawScore(score);
@@ -181,7 +178,7 @@ int main(bool hard)
         //    list in our own memory, so nothing changes on screen yet.
         //    SPRITE_SIZE counts tiles. The 1 after PAL0 is high priority, which
         //    puts the sprite in front of the background tiles.
-        VDP_setSprite(0, x, GROUND_Y, SPRITE_SIZE(1, 1), TILE_ATTR_FULL(PAL0, 1, 0, 0, TILE_USER_INDEX));
+        VDP_setSprite(0, x, PLAYER_Y, SPRITE_SIZE(1, 1), TILE_ATTR_FULL(PAL0, 1, 0, 0, TILE_USER_INDEX));
         //    Which fruit we see is only a matter of which tile number we ask for.
         VDP_setSprite(1, fruitX, fruitY, SPRITE_SIZE(1, 1), TILE_ATTR_FULL(PAL0, 1, 0, 0, TILE_USER_INDEX + 1 + fruit));
 

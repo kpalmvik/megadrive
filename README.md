@@ -89,7 +89,7 @@ Keep the core and the recordings outside the repo, or delete them afterwards.
 - It has only run in one emulator, Genesis Plus GX. It's untested in others and on real hardware.
 - There are no automated tests in the repo. Earlier test scripts were throwaway.
 - The build can't import images yet, only music and WAV files. It also compiles only `main.c`.
-- A fruit can still be caught while it sinks into the ground, because the game only checks that it has fallen far enough.
+- A fruit can still be caught after it has dropped below the player, because the game only checks that it has fallen far enough.
 - The song is still titled "Catch the Coins", from when the fruit were coins.
 
 ## Before sharing a build
