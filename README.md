@@ -1,0 +1,89 @@
+# Mega Drive games
+
+Small games for the Sega Mega Drive (Genesis), written in C with an AI coding agent. The point is to learn how the console works, not only to end up with games.
+
+So far there is one: **[Mondrava](mondrava/)**, a working title. You move a block sideways and catch falling fruit, to a soundtrack played by the console's own sound chips.
+
+## Build and play
+
+You need Node 24 or later and `unzip`. The compiler and the Mega Drive library come from npm, so there is no separate toolchain to install.
+
+```sh
+cd mondrava
+npm ci
+npm run build
+```
+
+The build takes a couple of seconds and makes two files:
+
+- `mondrava.html`: the game and an emulator in one page. Open it in a browser and click Play. It works offline.
+- `mondrava.bin`: the ROM, for any other Mega Drive emulator.
+
+The first build after `npm ci` also downloads the browser emulator, so it needs a connection.
+
+The left and right arrow keys move the block. Missing a fruit costs nothing: the same one falls again.
+
+## How it fits together
+
+| File in `mondrava/` | What it is |
+|---|---|
+| [main.c](mondrava/main.c) | The whole game, graphics included. It's annotated, so start here |
+| [res/theme.mml](mondrava/res/theme.mml) | The music as text: notes, instruments and drum patterns |
+| [res/theme.vgm](mondrava/res/theme.vgm) | The same music compiled to sound chip commands |
+| [res/make_samples.py](mondrava/res/make_samples.py) | Generates the drum and catch sounds as WAV files |
+| [res/resources.res](mondrava/res/resources.res) | Lists which sounds go into the ROM, and their names in C |
+| [page.html](mondrava/page.html) | Template for the browser page |
+| [build.ts](mondrava/build.ts) | Turns all of this into the ROM and the page |
+
+### Changing the music
+
+`npm run build` reads `theme.vgm`, not `theme.mml`. After editing the tune, compile it with [ctrmml](https://github.com/superctr/ctrmml), which isn't on npm and has to be built once:
+
+```sh
+git clone https://github.com/superctr/ctrmml.git
+cd ctrmml && make mmlc
+```
+
+Then, from `mondrava/`:
+
+```sh
+path/to/ctrmml/mmlc -o res/theme.vgm res/theme.mml
+npm run build
+```
+
+Commit both files. Commit `ca87769` of ctrmml is known to work.
+
+## What we have learnt
+
+### The console
+
+- **You never draw pixels.** You give the video chip (VDP) a set of 8x8 tiles and tell it which tile goes where. Swapping the fruit only means changing a tile number.
+- **A tile is just numbers.** Each pixel is one hex digit, so a row of eight fits in one `u32`, and you can see the shape in the source. One digit also means at most 16 colours, and in sprites colour 0 is transparent.
+- **Everything follows the screen.** Each frame, the game reads the controller, updates, describes the next picture and waits for the screen to finish. Speeds are counted per frame, so the game runs slower on 50 Hz European consoles.
+- **There are two processors.** The 68000 runs the game, while the Z80 plays the music almost for free.
+- **The limits shape the design.** There is 64 KB of RAM and no floating point hardware. The screen shows at most 80 sprites, 20 on any one line, and only about 7 KB of graphics can be sent per frame.
+
+### The tools
+
+- **[SGDK](https://github.com/Stephane-D/SGDK) does the heavy lifting.** It handles startup, controllers, text and the sound driver. When we counted the first version with music, only about a quarter of the used ROM was our own code and sound.
+- **A new compiler can break old code.** Homebrew's GCC 16 miscompiled a loop in SGDK, so the sound driver landed one byte off in the Z80's memory. The npm build uses GCC 14.2, which doesn't have the problem.
+- **[romdev](https://github.com/monteslu/romdev) replaced a hand-built toolchain.** It packages GCC and SGDK for npm. It's young and mostly one person's work, but the game is ordinary SGDK code, so only the build step depends on it.
+- **The browser page is for quick checks.** Browsers can add input and sound delay, so judge game feel in a native emulator.
+
+### Working with an AI agent
+
+- **Text formats work well.** Music as MML and tiles as hex digits can be written, reviewed and diffed like code.
+- **An agent can measure but not judge.** Recording each sound channel revealed a muddy bass and nearly inaudible hi-hats. Whether the tune is any good still takes a human.
+- **"It builds" isn't "it's good".** A game made with [Drive16](https://github.com/chrissotraidis/drive16), an AI game builder, was judged ["essentially an Atari game"](https://github.com/chrissotraidis/drive16/blob/main/docs/2026-07-17-genesis-feel-gap.md): jerky movement, no sound effects, single-image sprites, the default font and a background that never scrolls. Mondrava has smooth movement and sound, but still fails the last three.
+
+## Known gaps
+
+- It has only run in one emulator, Genesis Plus GX. It's untested in others and on real hardware.
+- There are no automated tests in the repo. Earlier test scripts were throwaway.
+- The build can't import images yet, only music and WAV files.
+- A fruit can still be caught while it sinks into the ground, because the game only checks that it has fallen far enough.
+- The song is still titled "Catch the Coins", from when the fruit were coins.
+
+## Before sharing a build
+
+The emulator inside `mondrava.html` has a non-commercial licence. Check the [Genesis Plus GX](https://github.com/ekeeke/Genesis-Plus-GX) terms before publishing the page. The ROM doesn't contain the emulator.
