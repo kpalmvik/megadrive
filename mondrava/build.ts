@@ -43,9 +43,11 @@ async function resourcesHeader() {
 }
 
 async function buildRom() {
+  const header = await resourcesHeader();
+  await writeFile(path("resources.h"), header);
   const result = await buildGenesisC({
     sources: { "main.c": await readFile(path("main.c"), "utf8") },
-    headers: { "resources.h": await resourcesHeader() },
+    headers: { "resources.h": header },
   });
   if (!result.ok || !result.binary) {
     const errors = result.log.split("\n\nAnalyzing compilation unit")[0];

@@ -13,6 +13,9 @@ __pycache__/
 *.gen
 *.smd
 
+# C headers generated from <project>/res/resources.res
+/*/resources.h
+
 # SGDK / m68k-elf toolchain
 out/
 *.o
