@@ -1,4 +1,4 @@
-// CATCH THE FRUIT, annotated.
+// MONDRAVA, annotated.
 //
 // The console has two processors. This file runs on the main one, a 68000.
 // The music plays on the other, a Z80, using a sound program from SGDK.
@@ -459,7 +459,6 @@ static void playGame(Stars* stars)
     Boost boost = { .charge = BOOST_FULL, .active = FALSE, .barPixels = BAR_PIXELS };
     u16 score = 0;
 
-    VDP_drawText("CATCH THE FRUIT", 12, 2);
     drawScore(score);
     VDP_drawText("BOOST", BAR_COLUMN, BAR_ROW - 1);
     drawBoostBar(boost.barPixels);

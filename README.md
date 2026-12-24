@@ -4,7 +4,7 @@ Small games for the Sega Mega Drive (Genesis), written in C with an AI coding ag
 
 So far there is one: **[Mondrava](mondrava/)**, a working title. You move a block sideways and catch falling fruit, to a soundtrack played by the console's own sound chips.
 
-![A blue block at the bottom of a starry night sky and a banana falling towards it, with the score, the title and a half-empty boost bar at the top](mondrava/screenshot.png)
+![A blue block at the bottom of a starry night sky and a bunch of grapes falling towards it, with the score and a half-empty boost bar at the top](mondrava/screenshot.png)
 
 ## Build and play
 

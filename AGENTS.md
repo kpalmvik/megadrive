@@ -66,9 +66,14 @@ const [rom, output] = process.argv.slice(2);
 const host = new LibretroHost({ log() {} });
 await host.loadCore(core.jsPath, core.wasmPath);
 await host.loadMedia({ platform: "genesis", bytes: readFileSync(rom), name: "game.md" });
-host.stepFrames(120);
-host.setInput({ ports: [{ right: true }] });
-host.stepFrames(30);
+const play = (frames, buttons = {}) => {
+  host.setInput({ ports: [buttons] });
+  host.stepFrames(frames);
+};
+play(30);
+play(44, { right: true });
+play(90);
+play(30, { left: true, b: true });
 writeFileSync(output, Buffer.from(host.screenshot().pngBase64, "base64"));
 ```
 
