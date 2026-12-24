@@ -17,6 +17,7 @@
 #define BLOCK_SIZE 8
 #define RIGHTMOST_X (SCREEN_WIDTH - BLOCK_SIZE)
 #define PLAYER_Y 200
+#define JUST_ABOVE_SCREEN (-BLOCK_SIZE)
 
 // The game moves once per frame, so speeds are in pixels per frame and times are
 // counted in frames. European consoles only show 50 frames per second, and the
@@ -55,6 +56,16 @@ _Static_assert(BOOST_FULL % BOOST_DRAIN_PER_FRAME == 0, "The boost only ends if 
 #define PRESS_START_COLUMN 14
 #define PRESS_START_ROW 18
 #define PRESS_START_BLINK_FRAMES 32
+
+#define CHARGING_COLUMN 16
+#define CHARGING_ROW 13
+
+// The Z80 counts music frames, always 60 per second, so this is right on 50 Hz
+// consoles too. It has to match the part before the loop in theme.mml.
+#define THEME_INTRO_BARS 4
+#define THEME_BEATS_PER_BAR 4
+#define THEME_FRAMES_PER_BEAT 24
+#define THEME_INTRO_FRAMES (THEME_INTRO_BARS * THEME_BEATS_PER_BAR * THEME_FRAMES_PER_BEAT)
 
 enum { FAR, MIDDLE, NEAR, STAR_DISTANCE_COUNT };
 
@@ -357,6 +368,19 @@ static void playBoostSound(void)
     XGM2_playPCM((const u8*) sfx_boost, sizeof(sfx_boost), BOOST_CHANNEL);
 }
 
+static bool isThemeIntroOver(void)
+{
+    return XGM2_getElapsed() >= THEME_INTRO_FRAMES;
+}
+
+// XGM2_play only leaves a message for the Z80. Until the Z80 has read it, its clock
+// still shows how long the title music has played, which can be longer than the intro.
+static void startTheme(void)
+{
+    XGM2_play(music_theme);
+    while (isThemeIntroOver()) SYS_doVBlankProcess();
+}
+
 // ---- Player ----
 
 // The controller arrives as one number, with a bit for each button.
@@ -627,18 +651,30 @@ static void showTitleScreen(Stars* stars)
 
 // ---- The game ----
 
+static void showCharging(void)
+{
+    VDP_drawText("CHARGING", CHARGING_COLUMN, CHARGING_ROW);
+}
+
+static void hideCharging(void)
+{
+    VDP_clearText(CHARGING_COLUMN, CHARGING_ROW, strlen("CHARGING"));
+}
+
 static void playGame(Stars* stars)
 {
     s16 playerX = 152;
-    Fruit fruit = { .x = 240, .y = 0, .kind = CHERRY };
+    Fruit fruit = { .x = 240, .y = JUST_ABOVE_SCREEN, .kind = CHERRY };
     Boost boost = { .charge = BOOST_FULL, .active = FALSE, .barPixels = BAR_PIXELS };
     u16 score = 0;
+    bool charging = TRUE;
 
     drawScore(score);
     VDP_drawText("BOOST", BAR_COLUMN, BAR_ROW - 1);
     drawBoostBar(boost.barPixels);
 
-    XGM2_play(music_theme);
+    showCharging();
+    startTheme();
 
     while (TRUE)
     {
@@ -647,7 +683,13 @@ static void playGame(Stars* stars)
         if (isPressed(joy, BUTTON_B) && canStartBoost(&boost)) startBoost(&boost);
         playerX = movePlayer(playerX, joy, boost.active ? PLAYER_BOOST_SPEED : PLAYER_SPEED);
 
-        fruit.y += FALL_SPEED;
+        if (charging && isThemeIntroOver())
+        {
+            charging = FALSE;
+            hideCharging();
+        }
+
+        if (!charging) fruit.y += FALL_SPEED;
         if (isCaught(&fruit, playerX))
         {
             score++;

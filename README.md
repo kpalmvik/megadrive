@@ -4,7 +4,7 @@ Small games for the Sega Mega Drive (Genesis), written in C with an AI coding ag
 
 So far there is one: **[Mondrava](mondrava/)**, a working title. You move a block sideways and catch falling fruit, to a soundtrack played by the console's own sound chips.
 
-![A blue block at the bottom of a starry night sky and a strawberry falling towards it, with the score and a half-empty boost bar at the top](mondrava/screenshot.png)
+![A blue block at the bottom of a starry night sky with the word CHARGING in the middle, and the score and a half-empty boost bar at the top](mondrava/screenshot.png)
 
 ## Build and play
 
@@ -23,7 +23,7 @@ The build takes a couple of seconds and makes two files:
 
 The first build after `npm ci` also downloads the browser emulator, so it needs a connection.
 
-Press Start, which is the Enter key, to leave the title screen. The left and right arrow keys move the block. Missing a fruit costs nothing: the same one falls again.
+Press Start, which is the Enter key, to leave the title screen. The left and right arrow keys move the block. The screen says CHARGING during the music's intro, and the first fruit falls when the tune starts. Missing a fruit costs nothing: the same one falls again.
 
 Button B, which is the Z key, gives a boost: double speed for one second. The bar at the top right drains while it lasts and then takes 10 seconds to fill up. You can boost again when it's full.
 
@@ -89,6 +89,7 @@ Keep the core and the recordings outside the repo, or delete them afterwards.
 - **A tile is just numbers.** Each pixel is one hex digit, so a row of eight fits in one `u32`, and you can see the shape in the source. One digit also means at most 16 colours, and in sprites colour 0 is transparent.
 - **Everything follows the screen.** Each frame, the game reads the controller, updates, describes the next picture and waits for the screen to finish. Speeds are counted per frame, so the game runs slower on 50 Hz European consoles.
 - **There are two processors.** The 68000 runs the game, while the Z80 plays the music almost for free.
+- **The music can be the clock.** The Z80 counts the frames it has played, so the first fruit falls on the tune's first beat, at 50 Hz too. But starting a tune only leaves the Z80 a message, and until it's read, the clock still shows the previous tune's time.
 - **The limits shape the design.** There is 64 KB of RAM and no floating point hardware. The screen shows at most 80 sprites, 20 on any one line, and only about 7 KB of graphics can be sent per frame. [Designing a game](docs/designing-a-game.md) has the full list, with measured costs.
 
 - **Two tunes can be one story.** The title music ends on E major, which wants to move to A minor, and the game's theme starts there. Pressing Start gives the answer the title was waiting for.
