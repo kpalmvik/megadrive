@@ -452,25 +452,17 @@ static void moveStars(Stars* stars)
 
 // ---- The game ----
 
-// SGDK sets up the console and then calls main.
-int main(bool justSwitchedOn)
+static void playGame(Stars* stars)
 {
     s16 playerX = 152;
     Fruit fruit = { .x = 240, .y = 0, .kind = CHERRY };
     Boost boost = { .charge = BOOST_FULL, .active = FALSE, .barPixels = BAR_PIXELS };
-    Stars stars = { .drift = { 0 } };
     u16 score = 0;
-
-    loadColors();
-    loadTiles();
-    setUpStars();
 
     VDP_drawText("CATCH THE FRUIT", 12, 2);
     drawScore(score);
     VDP_drawText("BOOST", BAR_COLUMN, BAR_ROW - 1);
     drawBoostBar(boost.barPixels);
-
-    probeMagic = PROBE_SETUP_DONE;
 
     // The Z80 plays and loops the music with no more help from us.
     XGM2_play(music_theme);
@@ -495,7 +487,7 @@ int main(bool justSwitchedOn)
         updateBoost(&boost);
         updateBoostBar(&boost);
 
-        moveStars(&stars);
+        moveStars(stars);
 
         placeSprite(PLAYER_SPRITE, playerX, PLAYER_Y, PLAYER_TILE);
         placeSprite(FRUIT_SPRITE, fruit.x, fruit.y, FRUIT_TILES + fruit.kind);
@@ -512,4 +504,18 @@ int main(bool justSwitchedOn)
         // a steady speed.
         SYS_doVBlankProcess();
     }
+}
+
+// SGDK sets up the console and then calls main.
+int main(bool justSwitchedOn)
+{
+    Stars stars = { .drift = { 0 } };
+
+    loadColors();
+    loadTiles();
+    setUpStars();
+
+    probeMagic = PROBE_SETUP_DONE;
+
+    playGame(&stars);
 }
