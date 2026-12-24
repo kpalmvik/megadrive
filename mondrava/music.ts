@@ -28,9 +28,12 @@ async function musicCompiler() {
 }
 
 try {
+  const tune = process.argv[2];
+  if (!tune || !existsSync(path(`res/${tune}.mml`)))
+    throw new Error("Say which tune to compile, by its file name in res/: npm run music title");
   const compiler = await musicCompiler();
-  execFileSync(compiler, ["-o", path("res/theme.vgm"), path("res/theme.mml")], { stdio: ["ignore", "ignore", "inherit"] });
-  console.log("Wrote res/theme.vgm. Run npm run build to put it in the game");
+  execFileSync(compiler, ["-o", path(`res/${tune}.vgm`), path(`res/${tune}.mml`)], { stdio: ["ignore", "ignore", "inherit"] });
+  console.log(`Wrote res/${tune}.vgm. Run npm run build to put it in the game`);
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
   process.exitCode = 1;

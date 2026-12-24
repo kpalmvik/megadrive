@@ -1,0 +1,79 @@
+#title Mondrava
+#platform megadrive
+
+; One bar of intro, then a 16-bar loop in A minor. It asks and never answers:
+;   1-8    piano and strings, with openings of the game's tune that break off
+;   9-16   the arpeggio joins and the tune climbs, but stops on E major
+; The game's own theme starts in A minor, so pressing Start gives the answer.
+
+; ---- FM voices, as in theme.mml:  ALG FB, then AR DR SR RR SL TL KS ML DT SSG per operator
+@1 fm ; soft lead: the theme's lead with darker modulators and a slower attack
+   4   3
+  20  10   2   5   3  40   0   2   3   0
+  18   6   1   6   1   0   0   1   3   0
+  20  10   2   5   3  46   0   1   7   0
+  18   6   1   6   1   4   0   1   7   0
+@2 fm ; round bass
+   4   2
+  28  10   3   5   3  38   0   1   0   0
+  26   6   2   7   2   0   0   1   0   0
+  28  10   3   5   3  44   0   1   0   0
+  26   6   2   7   2   6   0   1   0   0
+@3 fm ; electric piano
+   4   3
+  31  12   4   6   4  34   0   4   0   0
+  31  10   5   5   3   3   0   1   0   0
+  31  12   4   6   4  38   0   1   3   0
+  31  10   5   5   3   5   0   1   3   0
+@5 fm ; strings
+   4   4
+  11   6   0   4   2  36   0   1   3   0
+  10   4   0   5   1   2   0   1   3   0
+  10   6   0   4   2  40   0   2   7   0
+   9   4   0   5   1   4   0   1   7   0
+
+@M1 0:24 | V0:0.15:4             ; vibrato, only on notes held longer than 24 frames
+
+; ---- PSG envelope
+@10 psg 15 14 13>7:10 6>0:12      ; arpeggio pluck
+
+; ---- piano, one bar per chord
+*50 o4 a8>e8a8>c8<r2              ; Am
+*51 o4 f8>c8f8a8r2                ; F
+*52 o4 c8g8>c8e8r2                ; C
+*53 o4 g8>d8g8b8r2                ; G
+*54 o4 d8a8>d8f8r2                ; Dm
+*55 o4 e8b8>e8g+8r2               ; E
+*56 o4 e8b8>e8a8r2                ; E with the third held back
+
+; ---- melody: the first notes of the theme's phrases
+*60 o5 a4.g8a8>c8<r4 | r1         ; phrase 1, breaks off
+*61 o5 e4.d8e8g8r4 | r1           ; phrase 2, breaks off
+*62 o5 >c4.<b8>c8e8r4 | r1        ; phrase 3, breaks off
+*63 o5 a4.g8a8>c8r8d8 | ^2<b4r4   ; phrase 1 again, going further
+*64 o5 a2.b4 | b1                 ; stops on the fifth of E
+
+; ---- arpeggio
+*70 o5 [a16>c16e16c16<]4          ; Am
+*71 o5 [f16a16>c16<a16]4          ; F
+*72 o5 [d16f16a16f16]4            ; Dm
+*73 o5 [g16b16>d16<b16]4          ; G
+*74 o5 [e16a16b16a16]4            ; E with the third held back
+*75 o5 [e16g+16b16g+16]4          ; E
+
+ABCDEGH t88
+
+;            intro    loop: Am Am F F | C G Dm E | Am Am F F | Dm G E4 E
+A    @3 v12 p3 *50  L *50*50*51*51  *52*53*54*55  *50*50*51*51  *54*53*56*55
+; the piano's echo, three eighths late and off to one side
+B    @3 v8 p1 r4. o4 a8>e8a8>c8<r8  L
+     r4.o4a8>e8a8>c8<r8 r4.o4a8>e8a8>c8<r8 r4.o4f8>c8f8a8r8 r4.o4f8>c8f8a8r8
+     r4.o4c8g8>c8e8r8 r4.o4g8>d8g8b8r8 r4.o4d8a8>d8f8r8 r4.o4e8b8>e8g+8r8
+     r4.o4a8>e8a8>c8<r8 r4.o4a8>e8a8>c8<r8 r4.o4f8>c8f8a8r8 r4.o4f8>c8f8a8r8
+     r4.o4d8a8>d8f8r8 r4.o4g8>d8g8b8r8 r4.o4e8b8>e8a8r8 r4.o4e8b8>e8g+8r8
+C    @1 v11 p3 r1 L M1 r1r1 *60 r1r1 *61  r1r1 *62 *63 *64
+D    @5 v10 p2 r1 L o4 a1^1 a1^1 g1 g1 a1 g+1  a1^1 a1^1 a1 b1 a1 g+1
+E    @2 v12 p3 r1 L o3 a1^1 f1^1 c1 <g1> d1 e1  a1^1 f1^1 d1 <g1> e1^1
+
+G    @10 v12 r1 L [r1]8 *70*70*71*71 *72*73*74*75
+H    @10 v8 r1 L [r1]8 r8. *70*70*71*71 *72*73*74 o5 [e16g+16b16g+16]3 e16

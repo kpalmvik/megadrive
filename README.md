@@ -4,7 +4,7 @@ Small games for the Sega Mega Drive (Genesis), written in C with an AI coding ag
 
 So far there is one: **[Mondrava](mondrava/)**, a working title. You move a block sideways and catch falling fruit, to a soundtrack played by the console's own sound chips.
 
-![A blue block at the bottom of a starry night sky and a banana falling towards it, with the score and a half-empty boost bar at the top](mondrava/screenshot.png)
+![A blue block at the bottom of a starry night sky and a strawberry falling towards it, with the score and a half-empty boost bar at the top](mondrava/screenshot.png)
 
 ## Build and play
 
@@ -44,22 +44,22 @@ In the browser page, the controller's buttons are on these keys:
 | [main.c](mondrava/main.c) | The whole game, with all graphics except the title's letters. It's annotated, so start here |
 | [letters.h](mondrava/letters.h) | The title's letters as hex digits, 32x32 pixels each |
 | [res/make_letters.py](mondrava/res/make_letters.py) | Draws those letters from a list of corners |
-| [res/theme.mml](mondrava/res/theme.mml) | The music as text: notes, instruments and drum patterns |
-| [res/theme.vgm](mondrava/res/theme.vgm) | The same music compiled to sound chip commands |
+| [res/title.mml](mondrava/res/title.mml), [res/theme.mml](mondrava/res/theme.mml) | The music for the title screen and the game as text: notes, instruments and drum patterns |
+| [res/title.vgm](mondrava/res/title.vgm), [res/theme.vgm](mondrava/res/theme.vgm) | The same music compiled to sound chip commands |
 | [res/make_samples.py](mondrava/res/make_samples.py) | Generates the drum, catch and boost sounds as WAV files |
 | [res/resources.res](mondrava/res/resources.res) | Lists which sounds go into the ROM, and their names in C |
 | [page.html](mondrava/page.html) | Template for the browser page |
 | [build.ts](mondrava/build.ts) | Turns all of this into the ROM and the page |
-| [music.ts](mondrava/music.ts) | Compiles `theme.mml` to `theme.vgm` |
+| [music.ts](mondrava/music.ts) | Compiles an `.mml` tune to `.vgm` |
 
 [Structuring the code](docs/structuring-code.md) explains when to split `main.c` or refactor it, and what that costs on this console.
 
 ### Changing the music
 
-`npm run build` reads `theme.vgm`, not `theme.mml`. After editing the tune, run both of these from `mondrava/`, then commit both files:
+`npm run build` reads the `.vgm` files, not the `.mml` ones. After editing a tune, run both of these from `mondrava/`, then commit both of its files:
 
 ```sh
-npm run music   # compiles theme.mml to theme.vgm
+npm run music title   # compiles res/title.mml to res/title.vgm. Use theme for the game's music
 npm run build
 ```
 
@@ -72,8 +72,10 @@ The first `npm run music` downloads and builds the compiler, [ctrmml](https://gi
 ```sh
 curl -LO https://buildbot.libretro.com/nightly/apple/osx/arm64/latest/genesis_plus_gx_libretro.dylib.zip
 unzip genesis_plus_gx_libretro.dylib.zip
-python3 tools/record_music.py ./genesis_plus_gx_libretro.dylib mondrava/mondrava.bin mondrava/res/theme.vgm recordings
+python3 tools/record_music.py ./genesis_plus_gx_libretro.dylib mondrava/mondrava.bin mondrava/res/title.vgm recordings
 ```
+
+That records the title music. For the game's music, add `--press-start` after the script's name and use `theme.vgm`.
 
 Keep the core and the recordings outside the repo, or delete them afterwards.
 
@@ -89,6 +91,7 @@ Keep the core and the recordings outside the repo, or delete them afterwards.
 - **There are two processors.** The 68000 runs the game, while the Z80 plays the music almost for free.
 - **The limits shape the design.** There is 64 KB of RAM and no floating point hardware. The screen shows at most 80 sprites, 20 on any one line, and only about 7 KB of graphics can be sent per frame. [Designing a game](docs/designing-a-game.md) has the full list, with measured costs.
 
+- **Two tunes can be one story.** The title music ends on E major, which wants to move to A minor, and the game's theme starts there. Pressing Start gives the answer the title was waiting for.
 - **Epic is arrangement, not more channels.** The theme already used every channel we can, so it grows by changing what they play: a quiet breakdown, a key change and denser drums. Drum samples share one channel, so each hit cuts off the last. The crash cymbal is therefore noise from the PSG chip, which can ring while the drums play.
 
 ### The tools

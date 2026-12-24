@@ -597,13 +597,6 @@ static void updateTitle(u32 frame)
     VDP_updateSprites(TITLE_LENGTH, DMA_QUEUE);
 }
 
-// Without this, the letters would stay on screen, frozen, while the game's music loads.
-static void hideTitleLetters(void)
-{
-    VDP_updateSprites(0, DMA_QUEUE);
-    SYS_doVBlankProcess();
-}
-
 static void hidePressStart(void)
 {
     VDP_clearText(PRESS_START_COLUMN, PRESS_START_ROW, strlen("PRESS START"));
@@ -619,6 +612,9 @@ static void blinkPressStart(u32 frame)
 
 static void showTitleScreen(Stars* stars)
 {
+    // The Z80 plays and loops the music with no more help from us.
+    XGM2_play(music_title);
+
     for (u32 frame = 0; !isPressed(JOY_readJoypad(JOY_1), BUTTON_START); frame++)
     {
         updateTitle(frame);
@@ -627,7 +623,6 @@ static void showTitleScreen(Stars* stars)
         SYS_doVBlankProcess();
     }
     hidePressStart();
-    hideTitleLetters();
 }
 
 // ---- The game ----
@@ -643,7 +638,6 @@ static void playGame(Stars* stars)
     VDP_drawText("BOOST", BAR_COLUMN, BAR_ROW - 1);
     drawBoostBar(boost.barPixels);
 
-    // The Z80 plays and loops the music with no more help from us.
     XGM2_play(music_theme);
 
     while (TRUE)
