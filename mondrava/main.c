@@ -9,6 +9,7 @@
 
 #include <genesis.h>
 #include "resources.h"
+#include "letters.h"
 
 // Pixel positions start in the top left corner, and y grows downwards.
 #define SCREEN_WIDTH 320
@@ -44,6 +45,17 @@ _Static_assert(BOOST_FULL % BOOST_DRAIN_PER_FRAME == 0, "The boost only ends if 
 #define BACKGROUND_ROWS 32
 #define STARS_PER_COLUMN 3
 
+#define LETTER_SIZE 32
+#define LETTER_SIDE_TILES (LETTER_SIZE / BLOCK_SIZE)
+#define TILES_PER_LETTER (LETTER_SIDE_TILES * LETTER_SIDE_TILES)
+
+#define TITLE_LENGTH 8
+#define TITLE_X ((SCREEN_WIDTH - TITLE_LENGTH * LETTER_SIZE) / 2)
+#define TITLE_Y 72
+#define PRESS_START_COLUMN 14
+#define PRESS_START_ROW 18
+#define PRESS_START_BLINK_FRAMES 32
+
 enum { FAR, MIDDLE, NEAR, STAR_DISTANCE_COUNT };
 
 enum { CHERRY, BANANA, ORANGE, GRAPES, STRAWBERRY, FRUIT_COUNT };
@@ -61,6 +73,12 @@ enum { PLAYER_SPRITE, FRUIT_SPRITE, SPRITE_COUNT };
 #define BAR_FILL_TILES (FRUIT_TILES + FRUIT_COUNT)
 #define BAR_FILL_LEVELS (BLOCK_SIZE + 1)
 #define STAR_TILES (BAR_FILL_TILES + BAR_FILL_LEVELS)
+#define LETTER_TILES (STAR_TILES + STAR_DISTANCE_COUNT)
+
+// The VDP has four palettes. The game uses the first, and the title the others.
+#define STILL_LETTER_PALETTE PAL1
+#define EVEN_LETTER_GLINT_PALETTE PAL2
+#define ODD_LETTER_GLINT_PALETTE PAL3
 
 // A palette has 16 colours, and a pixel is a number from 0 to F that picks one of
 // them. In sprites, 0 means transparent.
@@ -225,6 +243,35 @@ static void loadColors(void)
     PAL_setColor(COLOR_SGDK_FONT, RGB24_TO_VDPCOLOR(0xFFFFFF));
 }
 
+static const u16 letterStripeColors[LETTER_STRIPES] = {
+    RGB24_TO_VDPCOLOR(0x6D24B6),
+    RGB24_TO_VDPCOLOR(0x9224B6),
+    RGB24_TO_VDPCOLOR(0xB624B6),
+    RGB24_TO_VDPCOLOR(0xDB2492),
+    RGB24_TO_VDPCOLOR(0xFF246D),
+    RGB24_TO_VDPCOLOR(0xFF2449),
+    RGB24_TO_VDPCOLOR(0xFF4924),
+    RGB24_TO_VDPCOLOR(0xFF6D00),
+    RGB24_TO_VDPCOLOR(0xFF9200),
+    RGB24_TO_VDPCOLOR(0xFFB600),
+    RGB24_TO_VDPCOLOR(0xFFDB24),
+    RGB24_TO_VDPCOLOR(0xFFFF6D)
+};
+
+static u16 paletteColor(u16 palette, u16 color)
+{
+    return palette * 16 + color;
+}
+
+static void loadLetterColors(void)
+{
+    for (u16 palette = PAL1; palette <= PAL3; palette++)
+    {
+        PAL_setColor(paletteColor(palette, LETTER_OUTLINE_COLOR), RGB24_TO_VDPCOLOR(0xDBDBFF));
+        PAL_setColors(paletteColor(palette, LETTER_FIRST_STRIPE_COLOR), letterStripeColors, LETTER_STRIPES, CPU);
+    }
+}
+
 static void loadBarFillTiles(void)
 {
     for (u16 level = 0; level < BAR_FILL_LEVELS; level++)
@@ -232,6 +279,20 @@ static void loadBarFillTiles(void)
         u32 tile[8];
         for (u16 row = 0; row < 8; row++) tile[row] = barFillRows[level];
         VDP_loadTileData(tile, BAR_FILL_TILES + level, 1, DMA);
+    }
+}
+
+// A sprite can be up to 4x4 tiles, but the VDP takes them column by column, not row by
+// row like the pictures in letters.h.
+static void loadLetterTiles(void)
+{
+    for (u16 letter = 0; letter < LETTER_COUNT; letter++)
+    {
+        u32 tiles[LETTER_SIDE_TILES][LETTER_SIDE_TILES][8];
+        for (u16 y = 0; y < LETTER_SIZE; y++)
+            for (u16 column = 0; column < LETTER_SIDE_TILES; column++)
+                tiles[column][y / 8][y % 8] = letterPictures[letter][y][column];
+        VDP_loadTileData(tiles[0][0], LETTER_TILES + letter * TILES_PER_LETTER, TILES_PER_LETTER, DMA);
     }
 }
 
@@ -243,6 +304,7 @@ static void loadTiles(void)
     VDP_loadTileData(fruitTiles[0], FRUIT_TILES, FRUIT_COUNT, DMA);
     loadBarFillTiles();
     VDP_loadTileData(starTiles[0], STAR_TILES, STAR_DISTANCE_COUNT, DMA);
+    loadLetterTiles();
 }
 
 // Turning a number into text is slow here, because every digit takes a division.
@@ -450,6 +512,124 @@ static void moveStars(Stars* stars)
     VDP_setVerticalScrollTile(BG_B, 0, scroll, SCROLL_COLUMNS, DMA_QUEUE_COPY);
 }
 
+// ---- Title screen ----
+
+static const u8 titleLetters[TITLE_LENGTH] = {
+    LETTER_M, LETTER_O, LETTER_N, LETTER_D, LETTER_R, LETTER_A, LETTER_V, LETTER_A
+};
+
+// Letters land one after another, slowing down on the way. The distance left is the
+// square of the time left, as for a ball thrown upwards seen in reverse.
+#define DROP_FRAMES 32
+#define DROP_DELAY_PER_LETTER 6
+#define TITLE_LANDED_FRAME (DROP_FRAMES + TITLE_LENGTH * DROP_DELAY_PER_LETTER)
+
+static s16 heightAboveLanding(u16 letter, u32 frame)
+{
+    u32 landingFrame = DROP_FRAMES + letter * DROP_DELAY_PER_LETTER;
+    if (frame >= landingFrame) return 0;
+    u16 framesLeft = min(landingFrame - frame, DROP_FRAMES);
+    return framesLeft * framesLeft / 8;
+}
+
+// The console can't calculate a sine, so SGDK looks it up in a table with one value
+// per degree. The answer is between -1 and 1, stored as a whole number of 1/64ths.
+#define WAVE_PIXELS 4
+#define WAVE_DEGREES_PER_FRAME 3
+#define WAVE_DEGREES_PER_LETTER 45
+
+static s16 waveOffset(u16 letter, u32 frame)
+{
+    u16 degrees = (frame * WAVE_DEGREES_PER_FRAME + letter * WAVE_DEGREES_PER_LETTER) % 360;
+    return F16_toRoundedInt(F16_sin(FIX16(degrees)) * WAVE_PIXELS);
+}
+
+// The glint is a few white stripes that sweep across the title. No pixel changes, only
+// the colours that the stripes stand for.
+#define GLINT_STRIPES 3
+#define GLINT_INTERVAL_FRAMES 240
+#define STRIPES_BETWEEN_LETTERS (LETTER_SIZE / LETTER_STRIPE_WIDTH)
+
+// Letters with the same palette always look the same, so only those the glint is
+// passing get a palette that changes. It can pass two at once, one even and one odd.
+_Static_assert(LETTER_STRIPES + GLINT_STRIPES <= 2 * STRIPES_BETWEEN_LETTERS, "The glint must never pass two even or two odd letters at once");
+
+static bool isGlintPassing(s16 firstGlintStripe)
+{
+    return firstGlintStripe > -GLINT_STRIPES && firstGlintStripe < LETTER_STRIPES;
+}
+
+static void setGlintColors(u16 palette, s16 firstGlintStripe)
+{
+    u16 colors[LETTER_STRIPES];
+    for (s16 stripe = 0; stripe < LETTER_STRIPES; stripe++)
+    {
+        bool isLit = stripe >= firstGlintStripe && stripe < firstGlintStripe + GLINT_STRIPES;
+        colors[stripe] = isLit ? RGB24_TO_VDPCOLOR(0xFFFFFF) : letterStripeColors[stripe];
+    }
+    // Changing colours while the screen is being drawn leaves stray dots on it, so they
+    // wait for the vertical blank.
+    PAL_setColors(paletteColor(palette, LETTER_FIRST_STRIPE_COLOR), colors, LETTER_STRIPES, DMA_QUEUE_COPY);
+}
+
+static u16 updateLetterPalette(u16 letter, u32 frame)
+{
+    s16 glintInTitle = frame % GLINT_INTERVAL_FRAMES - GLINT_STRIPES;
+    s16 glintInLetter = glintInTitle - letter * STRIPES_BETWEEN_LETTERS;
+    if (frame < TITLE_LANDED_FRAME || !isGlintPassing(glintInLetter)) return STILL_LETTER_PALETTE;
+
+    u16 palette = letter % 2 == 0 ? EVEN_LETTER_GLINT_PALETTE : ODD_LETTER_GLINT_PALETTE;
+    setGlintColors(palette, glintInLetter);
+    return palette;
+}
+
+static void updateTitle(u32 frame)
+{
+    for (u16 letter = 0; letter < TITLE_LENGTH; letter++)
+    {
+        s16 x = TITLE_X + letter * LETTER_SIZE;
+        s16 y = TITLE_Y - heightAboveLanding(letter, frame) + waveOffset(letter, frame);
+        u16 tile = LETTER_TILES + titleLetters[letter] * TILES_PER_LETTER;
+        u16 palette = updateLetterPalette(letter, frame);
+        bool isLast = letter == TITLE_LENGTH - 1;
+        VDP_setSpriteFull(letter, x, y, SPRITE_SIZE(LETTER_SIDE_TILES, LETTER_SIDE_TILES), TILE_ATTR_FULL(palette, TRUE, FALSE, FALSE, tile), isLast ? 0 : letter + 1);
+    }
+    VDP_updateSprites(TITLE_LENGTH, DMA_QUEUE);
+}
+
+// Without this, the letters would stay on screen, frozen, while the game's music loads.
+static void hideTitleLetters(void)
+{
+    VDP_updateSprites(0, DMA_QUEUE);
+    SYS_doVBlankProcess();
+}
+
+static void hidePressStart(void)
+{
+    VDP_clearText(PRESS_START_COLUMN, PRESS_START_ROW, strlen("PRESS START"));
+}
+
+static void blinkPressStart(u32 frame)
+{
+    if (frame < TITLE_LANDED_FRAME) return;
+    u16 blinkFrame = (frame - TITLE_LANDED_FRAME) % (2 * PRESS_START_BLINK_FRAMES);
+    if (blinkFrame == 0) VDP_drawText("PRESS START", PRESS_START_COLUMN, PRESS_START_ROW);
+    if (blinkFrame == PRESS_START_BLINK_FRAMES) hidePressStart();
+}
+
+static void showTitleScreen(Stars* stars)
+{
+    for (u32 frame = 0; !isPressed(JOY_readJoypad(JOY_1), BUTTON_START); frame++)
+    {
+        updateTitle(frame);
+        blinkPressStart(frame);
+        moveStars(stars);
+        SYS_doVBlankProcess();
+    }
+    hidePressStart();
+    hideTitleLetters();
+}
+
 // ---- The game ----
 
 static void playGame(Stars* stars)
@@ -511,10 +691,12 @@ int main(bool justSwitchedOn)
     Stars stars = { .drift = { 0 } };
 
     loadColors();
+    loadLetterColors();
     loadTiles();
     setUpStars();
 
     probeMagic = PROBE_SETUP_DONE;
 
+    showTitleScreen(&stars);
     playGame(&stars);
 }

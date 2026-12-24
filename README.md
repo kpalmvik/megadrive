@@ -4,7 +4,7 @@ Small games for the Sega Mega Drive (Genesis), written in C with an AI coding ag
 
 So far there is one: **[Mondrava](mondrava/)**, a working title. You move a block sideways and catch falling fruit, to a soundtrack played by the console's own sound chips.
 
-![A blue block at the bottom of a starry night sky and a bunch of grapes falling towards it, with the score and a half-empty boost bar at the top](mondrava/screenshot.png)
+![A blue block at the bottom of a starry night sky and a banana falling towards it, with the score and a half-empty boost bar at the top](mondrava/screenshot.png)
 
 ## Build and play
 
@@ -23,7 +23,7 @@ The build takes a couple of seconds and makes two files:
 
 The first build after `npm ci` also downloads the browser emulator, so it needs a connection.
 
-The left and right arrow keys move the block. Missing a fruit costs nothing: the same one falls again.
+Press Start, which is the Enter key, to leave the title screen. The left and right arrow keys move the block. Missing a fruit costs nothing: the same one falls again.
 
 Button B, which is the Z key, gives a boost: double speed for one second. The bar at the top right drains while it lasts and then takes 10 seconds to fill up. You can boost again when it's full.
 
@@ -41,7 +41,9 @@ In the browser page, the controller's buttons are on these keys:
 
 | File in `mondrava/` | What it is |
 |---|---|
-| [main.c](mondrava/main.c) | The whole game, graphics included. It's annotated, so start here |
+| [main.c](mondrava/main.c) | The whole game, with all graphics except the title's letters. It's annotated, so start here |
+| [letters.h](mondrava/letters.h) | The title's letters as hex digits, 32x32 pixels each |
+| [res/make_letters.py](mondrava/res/make_letters.py) | Draws those letters from a list of corners |
 | [res/theme.mml](mondrava/res/theme.mml) | The music as text: notes, instruments and drum patterns |
 | [res/theme.vgm](mondrava/res/theme.vgm) | The same music compiled to sound chip commands |
 | [res/make_samples.py](mondrava/res/make_samples.py) | Generates the drum, catch and boost sounds as WAV files |
@@ -81,6 +83,7 @@ Keep the core and the recordings outside the repo, or delete them afterwards.
 
 - **You never draw pixels.** You give the video chip (VDP) a set of 8x8 tiles and tell it which tile goes where. Swapping the fruit only means changing a tile number.
 - **A moving background is just a few numbers.** The stars are drawn once. After that, the game only tells the VDP how far to shift each of 20 columns. Columns at different speeds look like different distances.
+- **Things can move without changing a pixel.** The glint across the title only changes colours. The letters are drawn in stripes, and each stripe turns white in turn. Every sprite uses one palette, so the letters the glint is passing switch to one of their own.
 - **A tile is just numbers.** Each pixel is one hex digit, so a row of eight fits in one `u32`, and you can see the shape in the source. One digit also means at most 16 colours, and in sprites colour 0 is transparent.
 - **Everything follows the screen.** Each frame, the game reads the controller, updates, describes the next picture and waits for the screen to finish. Speeds are counted per frame, so the game runs slower on 50 Hz European consoles.
 - **There are two processors.** The 68000 runs the game, while the Z80 plays the music almost for free.
@@ -99,7 +102,7 @@ Keep the core and the recordings outside the repo, or delete them afterwards.
 
 - **Text formats work well.** Music as MML and tiles as hex digits can be written, reviewed and diffed like code.
 - **An agent can measure but not judge.** Recording each sound channel revealed a muddy bass and nearly inaudible hi-hats. Whether the tune is any good still takes a human.
-- **"It builds" isn't "it's good".** A game made with [Drive16](https://github.com/chrissotraidis/drive16), an AI game builder, was judged ["essentially an Atari game"](https://github.com/chrissotraidis/drive16/blob/main/docs/2026-07-17-genesis-feel-gap.md): jerky movement, no sound effects, single-image sprites, the default font and a background that never scrolls. Mondrava now has smooth movement, sound and a drifting background, but still fails on images and font.
+- **"It builds" isn't "it's good".** A game made with [Drive16](https://github.com/chrissotraidis/drive16), an AI game builder, was judged ["essentially an Atari game"](https://github.com/chrissotraidis/drive16/blob/main/docs/2026-07-17-genesis-feel-gap.md): jerky movement, no sound effects, single-image sprites, the default font and a background that never scrolls. Mondrava now has smooth movement, sound, a drifting background and its own title lettering, but still fails on images and uses the default font during play.
 
 ## Known gaps
 
