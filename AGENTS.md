@@ -80,11 +80,11 @@ play(440);
 play(26, { left: true });
 play(65);
 play(57, { right: true });
-play(108);
+play(108, { b: true });
 play(75, { left: true });
 play(32, { right: true });
 play(37);
-play(28, { left: true, b: true });
+play(28, { left: true });
 play(12, { right: true });
 capture("screenshot.png");
 ```

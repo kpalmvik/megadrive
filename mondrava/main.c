@@ -516,8 +516,8 @@ static void dropNewFruit(Fruit* fruit)
 // adding is as fast as for any other 32-bit number, and shifting right divides.
 typedef struct
 {
-    fix32 x, speed;
-    s16 y;
+    fix32 x, y;
+    fix32 speedX, speedY;
     u16 kind;
 } TowedFruit;
 
@@ -525,79 +525,120 @@ typedef struct
 {
     TowedFruit fruits[TOWED_MAX];
     u16 count;
-    fix32 shipX;
+    fix32 shipX, shipY;
 } Rope;
 
-// Higher numbers make the cargo feel heavier, the rope floppier and the swinging last
-// longer, in that order.
-#define CARGO_WEIGHT_SHIFT 7
-#define ROPE_FLOPPINESS_SHIFT 3
-#define CARGO_GLIDE_SHIFT 6
-#define ROPE_MAX_SWING 9
+// The ship's engine always pushes forwards, so its cargo is left behind a little more
+// each frame. That is what stretches the rope out behind the ship. A stronger push
+// makes the rope straighten sooner and swing faster.
+#define ENGINE_PUSH FIX32(0.086)
+// A higher number makes the rope looser and wavier.
+#define ROPE_LOOSENESS_SHIFT 2
+// Nothing slows cargo down in space, but swinging forever is no fun, so it loses this
+// many 128ths of its speed each frame. A lower number makes the swinging last longer.
+#define CARGO_DRAG 2
+#define CARGO_DRAG_SHIFT 7
 
-// How far down a link reaches when its lower end has swung this many pixels sideways.
-// That's Pythagoras, but a square root is slow here, so the answers are in a table.
-static const u8 linkHeights[ROPE_MAX_SWING + 1] = { 11, 11, 11, 11, 10, 10, 9, 8, 8, 6 };
-_Static_assert(ROPE_LINK_LENGTH == 11, "The table is only right for links of 11 pixels");
+// Link lengths are measured in 1/64 pixels, so that they fit in 16 bits. The CPU can
+// only multiply 16-bit numbers.
+#define LINK_UNITS_PER_PIXEL 64
+#define FIX32_TO_LINK_UNITS_SHIFT 4
+#define ROPE_LINK_LENGTH_SQUARED ((u32) (ROPE_LINK_LENGTH * LINK_UNITS_PER_PIXEL) * (ROPE_LINK_LENGTH * LINK_UNITS_PER_PIXEL))
 
 static void tieToEnd(Rope* rope, u16 kind)
 {
     if (rope->count == TOWED_MAX) return;
     TowedFruit* fruit = &rope->fruits[rope->count];
-    if (rope->count == 0) *fruit = (TowedFruit) { .x = rope->shipX };
+    if (rope->count == 0) *fruit = (TowedFruit) { .x = rope->shipX, .y = rope->shipY };
     else *fruit = rope->fruits[rope->count - 1];
     fruit->kind = kind;
     rope->count++;
 }
 
-// A link pulls equally hard on both its ends. The first link is the tightest, because
-// it tows everything behind it, and the last only tows one fruit. That's why the rope
-// follows firmly near the ship and swings slowly at the end.
-static void pullLinks(Rope* rope, fix32 shipSpeed)
+// The rope is a bit stiff, so neighbours even out their speeds. What one gains, the
+// other loses. This calms the waves in the rope but not the swinging of all of it.
+static void evenOutSpeeds(Rope* rope, fix32 shipSpeedX, fix32 shipSpeedY)
 {
-    fix32 aboveX = rope->shipX;
-    fix32 aboveSpeed = shipSpeed;
-    for (u16 i = 0; i < rope->count; i++)
+    fix32 aboveSpeedX = shipSpeedX;
+    fix32 aboveSpeedY = shipSpeedY;
+    TowedFruit* above = NULL;
+    TowedFruit* fruit = rope->fruits;
+    for (u16 i = rope->count; i > 0; i--)
     {
-        TowedFruit* fruit = &rope->fruits[i];
-        // Both fit in 16 bits, and the CPU can only multiply 16-bit numbers.
-        s16 sideways = aboveX - fruit->x;
-        s16 fruitsTowed = rope->count - i;
-        fix32 pull = (sideways * fruitsTowed) >> CARGO_WEIGHT_SHIFT;
-        pull += (aboveSpeed - fruit->speed) >> ROPE_FLOPPINESS_SHIFT;
-
-        aboveX = fruit->x;
-        aboveSpeed = fruit->speed;
-        fruit->speed += pull;
-        if (i > 0) rope->fruits[i - 1].speed -= pull;
+        fix32 gainX = (aboveSpeedX - fruit->speedX) >> ROPE_LOOSENESS_SHIFT;
+        fix32 gainY = (aboveSpeedY - fruit->speedY) >> ROPE_LOOSENESS_SHIFT;
+        aboveSpeedX = fruit->speedX;
+        aboveSpeedY = fruit->speedY;
+        fruit->speedX += gainX;
+        fruit->speedY += gainY;
+        if (above)
+        {
+            above->speedX -= gainX;
+            above->speedY -= gainY;
+        }
+        above = fruit++;
     }
 }
 
-// Nothing slows cargo down in space, but swinging forever is no fun, so it loses a
-// little speed. A link can't stretch, so at full swing it drags the fruit along.
-static void moveCargo(Rope* rope, s16 playerY)
+// How much of a link has to go to make it 11 pixels again, in 1/32768ths. The exact
+// answer needs a square root, which is slow here. This is almost the same for links that
+// are only a little too long, and they never get far in one frame.
+static s16 excessShare(u32 lengthSquared)
+{
+    u32 excess = lengthSquared - ROPE_LINK_LENGTH_SQUARED;
+    u32 sum = lengthSquared + ROPE_LINK_LENGTH_SQUARED;
+    return divu(excess << 8, sum >> 7);
+}
+
+// Everything glides on by itself until its link is tight. Then the link pulls the fruit
+// back, and pulls the one above just as hard the other way. Without that second pull,
+// the rope would gain energy from nothing and crack like a whip.
+static void moveCargo(Rope* rope)
 {
     fix32 aboveX = rope->shipX;
-    s16 aboveY = playerY;
-    for (u16 i = 0; i < rope->count; i++)
+    fix32 aboveY = rope->shipY;
+    TowedFruit* above = NULL;
+    TowedFruit* fruit = rope->fruits;
+    for (u16 i = rope->count; i > 0; i--)
     {
-        TowedFruit* fruit = &rope->fruits[i];
-        fix32 oldX = fruit->x;
-        fruit->speed -= fruit->speed >> CARGO_GLIDE_SHIFT;
-        fruit->x = clamp(oldX + fruit->speed, aboveX - FIX32(ROPE_MAX_SWING), aboveX + FIX32(ROPE_MAX_SWING));
-        fruit->speed = fruit->x - oldX;
-        fruit->y = aboveY + linkHeights[abs(F32_toInt(fruit->x) - F32_toInt(aboveX))];
+        fruit->speedX -= (fruit->speedX * CARGO_DRAG) >> CARGO_DRAG_SHIFT;
+        fruit->speedY -= (fruit->speedY * CARGO_DRAG) >> CARGO_DRAG_SHIFT;
+        fruit->speedY += ENGINE_PUSH;
+        fruit->x += fruit->speedX;
+        fruit->y += fruit->speedY;
+
+        s16 linkX = (fruit->x - aboveX) >> FIX32_TO_LINK_UNITS_SHIFT;
+        s16 linkY = (fruit->y - aboveY) >> FIX32_TO_LINK_UNITS_SHIFT;
+        u32 lengthSquared = muls(linkX, linkX) + muls(linkY, linkY);
+        if (lengthSquared > ROPE_LINK_LENGTH_SQUARED)
+        {
+            s16 share = excessShare(lengthSquared);
+            fix32 pullX = muls(linkX, share) >> (15 - FIX32_TO_LINK_UNITS_SHIFT);
+            fix32 pullY = muls(linkY, share) >> (15 - FIX32_TO_LINK_UNITS_SHIFT);
+            fruit->x -= pullX;
+            fruit->y -= pullY;
+            fruit->speedX -= pullX;
+            fruit->speedY -= pullY;
+            if (above)
+            {
+                above->speedX += pullX;
+                above->speedY += pullY;
+            }
+        }
         aboveX = fruit->x;
         aboveY = fruit->y;
+        above = fruit++;
     }
 }
 
 static void swingRope(Rope* rope, s16 playerX, s16 playerY)
 {
-    fix32 shipSpeed = FIX32(playerX) - rope->shipX;
+    fix32 shipSpeedX = FIX32(playerX) - rope->shipX;
+    fix32 shipSpeedY = FIX32(playerY) - rope->shipY;
     rope->shipX = FIX32(playerX);
-    pullLinks(rope, shipSpeed);
-    moveCargo(rope, playerY);
+    rope->shipY = FIX32(playerY);
+    evenOutSpeeds(rope, shipSpeedX, shipSpeedY);
+    moveCargo(rope);
 }
 
 static void placeRope(const Rope* rope, s16 playerX, s16 playerY)
@@ -606,8 +647,8 @@ static void placeRope(const Rope* rope, s16 playerX, s16 playerY)
     s16 aboveY = playerY;
     for (u16 i = 0; i < rope->count; i++)
     {
-        s16 x = F32_toInt(rope->fruits[i].x);
-        s16 y = rope->fruits[i].y;
+        s16 x = F32_toRoundedInt(rope->fruits[i].x);
+        s16 y = F32_toRoundedInt(rope->fruits[i].y);
         placeSprite(TOWED_SPRITES + i, x, y, FRUIT_TILES + rope->fruits[i].kind);
         placeSprite(ROPE_KNOT_SPRITES + i, (aboveX + x) / 2, (aboveY + y) / 2, ROPE_KNOT_TILE);
         aboveX = x;
@@ -821,7 +862,7 @@ static void playGame(Stars* stars)
 {
     s16 playerX = 152;
     s16 playerY = PLAYER_START_Y;
-    Rope rope = { .count = 0, .shipX = FIX32(playerX) };
+    Rope rope = { .count = 0, .shipX = FIX32(playerX), .shipY = FIX32(playerY) };
     Fruit fruit = { .x = 240, .y = JUST_ABOVE_SCREEN, .kind = CHERRY };
     Boost boost = { .charge = BOOST_FULL, .active = FALSE, .barPixels = BAR_PIXELS };
     u16 score = 0;
@@ -879,7 +920,7 @@ static void playGame(Stars* stars)
         probeFruitX = fruit.x;
         probeFruitY = fruit.y;
         probeTowedCount = rope.count;
-        probeRopeEndX = rope.count == 0 ? playerX : F32_toInt(rope.fruits[rope.count - 1].x);
+        probeRopeEndX = rope.count == 0 ? playerX : F32_toRoundedInt(rope.fruits[rope.count - 1].x);
         probeScore = score;
         probeBoost = boost.charge;
         probeFrame++;
