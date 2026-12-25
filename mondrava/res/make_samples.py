@@ -52,6 +52,11 @@ def boost(t):
     air = 0.5 * rng.uniform(-1, 1) * min(1, t / 0.1)
     return (tone + air) * min(1, t / 0.01) * (1 - t) ** 0.8
 
+def burst(t):
+    # A cardboard box giving way: a dull thump and a few quick rips.
+    rips = sum(math.exp(-90 * (t - at)) for at in (0, 0.035, 0.06, 0.1) if t >= at)
+    return 0.8 * drop(t, 90, 160, 30) * math.exp(-18 * t) + 0.6 * rng.uniform(-1, 1) * rips
+
 save("kick.wav", 0.20, kick, 1.0)
 save("snare.wav", 0.18, snare, 0.95)
 save("catch.wav", 0.42, catch, 0.55)
@@ -60,3 +65,4 @@ save("tom_low.wav", 0.30, tom_low, 1.0)
 save("taiko.wav", 0.45, taiko, 1.0)
 save("snare_big.wav", 0.26, snare_big, 1.0)
 save("boost.wav", 1.0, boost, 0.55)
+save("burst.wav", 0.22, burst, 0.6)

@@ -65,10 +65,20 @@ _Static_assert(BOOST_FULL % BOOST_DRAIN_PER_FRAME == 0, "The boost only ends if 
 #define PRESS_START_BLINK_FRAMES 32
 
 #define SCREEN_COLUMNS (SCREEN_WIDTH / BLOCK_SIZE)
-#define SCREEN_ROWS (SCREEN_HEIGHT / BLOCK_SIZE)
 #define FLOOR_PLATE_TILES 4
-#define DOORSTEP_ROWS 2
-#define BAY_SETTLE_FRAMES 32
+#define PLATE_SIZE (FLOOR_PLATE_TILES * BLOCK_SIZE)
+#define TILES_PER_PLATE (FLOOR_PLATE_TILES * FLOOR_PLATE_TILES)
+#define FLOOR_PLATE_COLUMNS (SCREEN_COLUMNS / FLOOR_PLATE_TILES)
+#define FLOOR_PLATE_ROWS (BACKGROUND_ROWS / FLOOR_PLATE_TILES)
+#define FLOOR_LETTERS_Y (2 * PLATE_SIZE)
+#define STRIPED_ROWS 2
+#define PLATE_TURNS 3
+#define BAY_SETTLE_FRAMES 24
+
+// How many of each can fly around in the launch tunnel at once.
+#define FLYING_PLATES 10
+#define PARCELS 6
+#define SHARDS 12
 
 // The Z80 counts music frames, always 60 per second, so this is right on 50 Hz
 // consoles too. It has to match the part before the loop in theme.mml.
@@ -85,6 +95,7 @@ enum { CHERRY, BANANA, ORANGE, GRAPES, STRAWBERRY, FRUIT_COUNT };
 // drums use channel 1. A new sample cuts off the last one on the same channel.
 #define CATCH_CHANNEL SOUND_PCM_CH2
 #define BOOST_CHANNEL SOUND_PCM_CH3
+#define BURST_CHANNEL SOUND_PCM_CH3
 
 enum
 {
@@ -92,8 +103,11 @@ enum
     FRUIT_SPRITE,
     TOWED_SPRITES,
     ROPE_KNOT_SPRITES = TOWED_SPRITES + TOWED_MAX,
-    BAY_LETTER_SPRITES = ROPE_KNOT_SPRITES + TOWED_MAX,
-    SPRITE_COUNT = BAY_LETTER_SPRITES + TITLE_LENGTH
+    PARCEL_SPRITES = ROPE_KNOT_SPRITES + TOWED_MAX,
+    SHARD_SPRITES = PARCEL_SPRITES + PARCELS,
+    PLATE_SPRITES = SHARD_SPRITES + SHARDS,
+    LOOSE_LETTER_SPRITES = PLATE_SPRITES + FLYING_PLATES,
+    SPRITE_COUNT = LOOSE_LETTER_SPRITES + TITLE_LENGTH
 };
 
 // Tiles are numbered by their place in the VDP's memory. SGDK's own come first.
@@ -106,9 +120,12 @@ enum
 #define LETTER_TILES (ROPE_KNOT_TILE + 1)
 
 #define FLOOR_TILES (LETTER_TILES + LETTER_COUNT * TILES_PER_LETTER)
+#define PLATE_TILES (FLOOR_TILES + FLOOR_TILE_COUNT)
+#define PARCEL_TILES (PLATE_TILES + PLATE_TURNS * TILES_PER_PLATE)
+#define SHARD_TILE (PARCEL_TILES + 4)
 
 // The VDP has four palettes. The game uses the first, and the title the others. When
-// the title is over, the loading bay takes two of them.
+// the title is over, the launch tunnel takes two of them.
 #define STILL_LETTER_PALETTE PAL1
 #define EVEN_LETTER_GLINT_PALETTE PAL2
 #define ODD_LETTER_GLINT_PALETTE PAL3
@@ -215,6 +232,61 @@ static const u32 fruitTiles[FRUIT_COUNT][8] = {
         0x00545500,
         0x00055000
     }
+};
+
+// 16x16 pixels, and tiles in a sprite run down each column first.
+static const u32 parcelTiles[4][8] = {
+    {
+        0xBBBBBBBB,
+        0xBAAAAAA3,
+        0xBAAAAAA3,
+        0xBAAAAAA3,
+        0xBAAAAAA3,
+        0xBAAAAAA3,
+        0xBAAAAAA3,
+        0xBAAAAAA3
+    },
+    {
+        0xBAAAAAA3,
+        0xBAAAAAA3,
+        0xBAAAAAA3,
+        0xBAAAAAA3,
+        0xBAAAAAA3,
+        0xBAAAAAA3,
+        0xBAAAAAA3,
+        0xBBBBBBBB
+    },
+    {
+        0xBBBBBBBB,
+        0x3AAAAAAB,
+        0x3AAAAAAB,
+        0x3AAAAAAB,
+        0x3AAAAAAB,
+        0x3AAAAAAB,
+        0x3AAAAAAB,
+        0x3AAAAAAB
+    },
+    {
+        0x3AAAAAAB,
+        0x3A4444AB,
+        0x3A4554AB,
+        0x3A4444AB,
+        0x3AAAAAAB,
+        0x3AAAAAAB,
+        0x3AAAAAAB,
+        0xBBBBBBBB
+    }
+};
+
+static const u32 shardTile[8] = {
+    0x00000000,
+    0x00AA0000,
+    0x0AAAAB00,
+    0xBAAAAAB0,
+    0x0BAAAA00,
+    0x00BAA000,
+    0x000B0000,
+    0x00000000
 };
 
 static const u32 ropeKnotTile[8] = {
@@ -436,6 +508,34 @@ static void loadLetterTiles(void)
     }
 }
 
+static u16 plateTile(u16 column, u16 row)
+{
+    bool isLeft = column % FLOOR_PLATE_TILES == 0;
+    bool isTop = row % FLOOR_PLATE_TILES == 0;
+    if (isLeft && isTop) return FLOOR_CORNER;
+    if (isLeft) return FLOOR_LEFT;
+    return isTop ? FLOOR_TOP : FLOOR_PLAIN;
+}
+
+// One of the floor's plates as a sprite, squashed to three heights by skipping rows.
+static void loadPlateTiles(void)
+{
+    static const u8 heights[PLATE_TURNS] = { PLATE_SIZE, 18, 6 };
+    for (u16 turn = 0; turn < PLATE_TURNS; turn++)
+    {
+        u32 tiles[FLOOR_PLATE_TILES][FLOOR_PLATE_TILES][8];
+        memset(tiles, 0, sizeof(tiles));
+        for (u16 i = 0; i < heights[turn]; i++)
+        {
+            u16 from = i * PLATE_SIZE / heights[turn];
+            u16 to = (PLATE_SIZE - heights[turn]) / 2 + i;
+            for (u16 column = 0; column < FLOOR_PLATE_TILES; column++)
+                tiles[column][to / 8][to % 8] = floorTiles[plateTile(column, from / 8)][from % 8];
+        }
+        VDP_loadTileData(tiles[0][0], PLATE_TILES + turn * TILES_PER_PLATE, TILES_PER_PLATE, DMA);
+    }
+}
+
 // The VDP can only show tiles that are in its own memory. DMA is a fast hardware
 // copy that puts them there.
 static void loadTiles(void)
@@ -447,6 +547,9 @@ static void loadTiles(void)
     VDP_loadTileData(ropeKnotTile, ROPE_KNOT_TILE, 1, DMA);
     loadLetterTiles();
     VDP_loadTileData(floorTiles[0], FLOOR_TILES, FLOOR_TILE_COUNT, DMA);
+    loadPlateTiles();
+    VDP_loadTileData(parcelTiles[0], PARCEL_TILES, 4, DMA);
+    VDP_loadTileData(shardTile, SHARD_TILE, 1, DMA);
 }
 
 // Turning a number into text is slow here, because every digit takes a division.
@@ -503,17 +606,24 @@ static void playBoostSound(void)
     XGM2_playPCM((const u8*) sfx_boost, sizeof(sfx_boost), BOOST_CHANNEL);
 }
 
+static void playBurstSound(void)
+{
+    XGM2_playPCM((const u8*) sfx_burst, sizeof(sfx_burst), BURST_CHANNEL);
+}
+
 static bool isThemeIntroOver(void)
 {
     return XGM2_getElapsed() >= THEME_INTRO_FRAMES;
 }
 
 // XGM2_play only leaves a message for the Z80. Until the Z80 has read it, its clock
-// still shows how long the title music has played, which can be longer than the intro.
+// still shows how long the title music has played.
+#define CLOCK_JUST_STARTED 4
 static void startTheme(void)
 {
+    u32 titleTime = XGM2_getElapsed();
     XGM2_play(music_theme);
-    while (isThemeIntroOver()) SYS_doVBlankProcess();
+    while (XGM2_getElapsed() >= titleTime && XGM2_getElapsed() > CLOCK_JUST_STARTED) SYS_doVBlankProcess();
 }
 
 // ---- Player ----
@@ -794,6 +904,7 @@ static const u16 driftSpeeds[STAR_DISTANCE_COUNT] = {
 typedef struct
 {
     u16 drift[STAR_DISTANCE_COUNT];
+    u16 length;
 } Stars;
 
 // The VDP can mirror a tile as it draws it. That gives each star four possible places
@@ -817,10 +928,25 @@ static void setUpStars(void)
         for (u16 i = 0; i < STARS_PER_COLUMN; i++) drawStar(column);
 }
 
-static void moveStars(Stars* stars)
+// At high speed a star is smeared into a streak. Every star on the screen uses one of
+// three tiles, so rewriting those 96 bytes stretches them all at once.
+static void stretchStars(Stars* stars, u16 length)
 {
+    if (length == stars->length) return;
+    stars->length = length;
+    u32 tiles[STAR_DISTANCE_COUNT][8];
+    static const u32 streaks[STAR_DISTANCE_COUNT] = { 0x0B000000, 0x00C00000, 0x00040000 };
     for (u16 distance = 0; distance < STAR_DISTANCE_COUNT; distance++)
-        stars->drift[distance] += driftSpeeds[distance];
+        for (u16 y = 0; y < 8; y++) tiles[distance][y] = y < length ? streaks[distance] : 0;
+    VDP_loadTileData(length == 1 ? starTiles[0] : tiles[0], STAR_TILES, STAR_DISTANCE_COUNT, DMA_QUEUE_COPY);
+}
+
+static void moveStars(Stars* stars, u16 rush)
+{
+    stretchStars(stars, min(1 + rush / 2, 8));
+
+    for (u16 distance = 0; distance < STAR_DISTANCE_COUNT; distance++)
+        stars->drift[distance] += driftSpeeds[distance] * (1 + rush);
 
     // The scroll value says which line of the background is at the top of the screen,
     // so the stars move down when it gets smaller.
@@ -941,25 +1067,76 @@ static u32 showTitleScreen(Stars* stars)
     {
         updateTitle(frame);
         blinkPressStart(frame);
-        moveStars(stars);
+        moveStars(stars, 0);
         SYS_doVBlankProcess();
     }
     hidePressStart();
     return frame;
 }
 
-// ---- The loading bay ----
+// ---- The launch tunnel ----
+
+// The start of every flight, in time with the music's intro. The ship races down the
+// company's launch tunnel, which falls apart with every drum hit. Loose parcels are full
+// of fruit, so the player gets to steer, collect and tow before the real job begins.
+
+// When the drums hit during the intro, in music frames. It has to match theme.mml.
+static const u16 drumHits[] = {
+    0, 36, 48, 72, 84,
+    96, 132, 144, 168, 180,
+    192, 216, 228, 240, 264, 276,
+    288, 300, 306, 312, 318, 324, 330, 336, 342, 348, 354, 360, 372
+};
+#define DRUM_HITS (sizeof(drumHits) / sizeof(drumHits[0]))
+#define SECOND_BAR 96
+
+// A background is 256 pixels high and repeats, so the floor can pass by for ever. Like
+// the stars, it moves in 1/256 pixels, and nothing jumps when the 16-bit number
+// overflows. A hole stays where it is on the background and comes back every lap.
+#define ENGINE_KICK (3 * SUBPIXELS)
+#define ENGINE_KICK_FADE_SHIFT 3
+#define TUNNEL_ACCELERATION 11
+#define STAR_RUSH_AFTER_LAUNCH 24
+
+#define PARCEL_SIZE 16
+#define PARCEL_SPREAD 72
+#define PARCEL_AIM_SPEED (2 * FLYING_UNITS)
+#define PARCELS_START 60
+#define PARCELS_END (THEME_INTRO_FRAMES - 30)
+#define SHARDS_PER_PARCEL 4
+#define FLASH_FRAMES 8
+
+// Things that fly around move in 1/16 pixels.
+#define FLYING_UNITS 16
+typedef struct
+{
+    s16 x, y, speedX, speedY;
+} Flying;
+
+enum { FROM_ANYWHERE, FROM_THE_LEFT, FROM_THE_RIGHT, FROM_THE_MIDDLE, FROM_THE_SIDES, COLLAPSE_COUNT };
 
 typedef struct
 {
     u32 titleFrame;
     u16 settleFramesLeft;
-    u16 slide, slideSpeed;
-    u16 floorRows;
-} Bay;
-
-// The floor slides in 1/256 pixels, like the stars.
-#define SLIDE_ACCELERATION (SUBPIXELS / 2)
+    u16 floorScroll, floorSpeed, engineKick;
+    u16 nextHit;
+    u16 collapse;
+    bool isTorn[FLOOR_PLATE_ROWS][FLOOR_PLATE_COLUMNS];
+    bool isLetterLoose[TITLE_LENGTH];
+    Flying letters[TITLE_LENGTH];
+    Flying plates[FLYING_PLATES];
+    u16 plateAges[FLYING_PLATES];
+    u16 nextPlate;
+    Flying parcels[PARCELS];
+    u16 nextParcel, nextParcelTime, parcelInterval;
+    bool hasSmashed;
+    Flying shards[SHARDS];
+    u16 nextShard;
+    u16 flashFramesLeft, starRush;
+    u16 floorRowsLeft;
+    bool isInSpace;
+} Tunnel;
 
 static const struct { u8 column, row, tile; } floorDamage[] = {
     { 3, 5, FLOOR_SCRATCH }, { 6, 21, FLOOR_RUST }, { 7, 21, FLOOR_RUST }, { 7, 22, FLOOR_RUST },
@@ -973,49 +1150,171 @@ static void drawFloorTile(u16 column, u16 row, u16 tile)
     VDP_setTileMapXY(BG_A, TILE_ATTR_FULL(FLOOR_PALETTE, FALSE, FALSE, FALSE, FLOOR_TILES + tile), column, row);
 }
 
-static u16 plateTile(u16 column, u16 row)
-{
-    bool isLeft = column % FLOOR_PLATE_TILES == 0;
-    bool isTop = row % FLOOR_PLATE_TILES == 0;
-    if (isLeft && isTop) return FLOOR_CORNER;
-    if (isLeft) return FLOOR_LEFT;
-    return isTop ? FLOOR_TOP : FLOOR_PLAIN;
-}
-
 static void drawFloor(void)
 {
-    for (u16 row = 0; row < SCREEN_ROWS; row++)
+    for (u16 row = 0; row < BACKGROUND_ROWS; row++)
         for (u16 column = 0; column < SCREEN_COLUMNS; column++)
-            drawFloorTile(column, row, row < DOORSTEP_ROWS ? FLOOR_STRIPES : plateTile(column, row));
+            drawFloorTile(column, row, row < STRIPED_ROWS ? FLOOR_STRIPES : plateTile(column, row));
     for (u16 i = 0; i < sizeof(floorDamage) / sizeof(floorDamage[0]); i++)
         drawFloorTile(floorDamage[i].column, floorDamage[i].row, floorDamage[i].tile);
 }
 
-// The title's letters settle down and become the paint on the floor. If Start came
-// early, some of them are still dropping in.
-static void placeBayLetters(const Bay* bay)
+static Flying throwFrom(s16 x, s16 y)
 {
-    for (u16 letter = 0; letter < TITLE_LENGTH; letter++)
+    return (Flying) {
+        .x = x * FLYING_UNITS,
+        .y = y * FLYING_UNITS,
+        .speedX = (s16) randomBelow(6 * FLYING_UNITS) - 3 * FLYING_UNITS,
+        .speedY = (s16) randomBelow(3 * FLYING_UNITS) - 2 * FLYING_UNITS
+    };
+}
+
+static bool isOnScreen(const Flying* thing)
+{
+    return thing->y < SCREEN_HEIGHT * FLYING_UNITS;
+}
+
+static void hideFlying(Flying* thing)
+{
+    *thing = (Flying) { .y = SCREEN_HEIGHT * FLYING_UNITS };
+}
+
+static void moveFlying(Flying* thing)
+{
+    if (!isOnScreen(thing)) return;
+    thing->x += thing->speedX;
+    thing->y += thing->speedY;
+}
+
+// Whatever comes loose is left behind by the ship, faster and faster.
+static void leaveBehind(Flying* thing)
+{
+    thing->speedY += FLYING_UNITS / 4;
+    moveFlying(thing);
+}
+
+static void placeFlying(u16 sprite, const Flying* thing, u16 size, u16 tileAttributes)
+{
+    s16 x = thing->x / FLYING_UNITS;
+    bool isVisible = isOnScreen(thing) && x > -LETTER_SIZE && x < SCREEN_WIDTH;
+    if (isVisible) VDP_setSprite(sprite, x, thing->y / FLYING_UNITS, size, tileAttributes);
+    else VDP_setSpritePosition(sprite, 0, SCREEN_HEIGHT);
+}
+
+// Where something painted on the floor is on the screen. The floor can also stick in
+// above the top edge, which is a negative position.
+static s16 floorToScreen(const Tunnel* tunnel, u16 y)
+{
+    return ((y + tunnel->floorScroll / SUBPIXELS + LETTER_SIZE) & 0xFF) - LETTER_SIZE;
+}
+
+static s16 letterY(const Tunnel* tunnel, u16 letter)
+{
+    s16 settling = waveOffset(letter, tunnel->titleFrame) + TITLE_Y - FLOOR_LETTERS_Y;
+    s16 left = tunnel->settleFramesLeft == 0 ? 0 : settling * (s16) tunnel->settleFramesLeft / BAY_SETTLE_FRAMES;
+    return floorToScreen(tunnel, FLOOR_LETTERS_Y) - heightAboveLanding(letter, tunnel->titleFrame) + left;
+}
+
+static void tearLetter(Tunnel* tunnel, u16 letter)
+{
+    if (tunnel->isLetterLoose[letter]) return;
+    tunnel->letters[letter] = throwFrom(TITLE_X + letter * LETTER_SIZE, letterY(tunnel, letter));
+    tunnel->isLetterLoose[letter] = TRUE;
+}
+
+static void throwPlate(Tunnel* tunnel, s16 x, s16 y)
+{
+    tunnel->plates[tunnel->nextPlate] = throwFrom(x, y);
+    tunnel->plateAges[tunnel->nextPlate] = 0;
+    tunnel->nextPlate = (tunnel->nextPlate + 1) % FLYING_PLATES;
+}
+
+static void tearPlate(Tunnel* tunnel, u16 column, u16 row)
+{
+    tunnel->isTorn[row][column] = TRUE;
+    VDP_clearTileMapRect(BG_A, column * FLOOR_PLATE_TILES, row * FLOOR_PLATE_TILES, FLOOR_PLATE_TILES, FLOOR_PLATE_TILES);
+    throwPlate(tunnel, column * PLATE_SIZE, floorToScreen(tunnel, row * PLATE_SIZE));
+
+    s16 letter = column - TITLE_X / PLATE_SIZE;
+    if (row == FLOOR_LETTERS_Y / PLATE_SIZE && letter >= 0 && letter < TITLE_LENGTH) tearLetter(tunnel, letter);
+}
+
+// The lowest number goes first.
+static u16 collapseOrder(u16 collapse, u16 column)
+{
+    u16 fromMiddle = abs(2 * column - (FLOOR_PLATE_COLUMNS - 1));
+    switch (collapse)
     {
-        s16 wave = bay->settleFramesLeft == 0 ? 0 : waveOffset(letter, bay->titleFrame) * (s16) bay->settleFramesLeft / BAY_SETTLE_FRAMES;
-        s16 x = TITLE_X + letter * LETTER_SIZE;
-        s16 y = TITLE_Y - heightAboveLanding(letter, bay->titleFrame) + wave + bay->slide / SUBPIXELS;
-        u16 tile = LETTER_TILES + titleLetters[letter] * TILES_PER_LETTER;
-        VDP_setSprite(BAY_LETTER_SPRITES + letter, x, y, SPRITE_SIZE(LETTER_SIDE_TILES, LETTER_SIDE_TILES), TILE_ATTR_FULL(PAINT_PALETTE, TRUE, FALSE, FALSE, tile));
+        case FROM_THE_LEFT: return column;
+        case FROM_THE_RIGHT: return FLOOR_PLATE_COLUMNS - column;
+        case FROM_THE_MIDDLE: return fromMiddle;
+        case FROM_THE_SIDES: return FLOOR_PLATE_COLUMNS - fromMiddle;
+        default: return 0;
     }
 }
 
-// The floor is drawn in black first. Then the colours fade in, and the VDP does the
-// rest: no tile has to change.
-static void openBay(const Bay* bay)
+// Tries a few random plates and tears the one that should go first. That way each
+// collapse has a direction, but never goes the same way twice.
+#define PLATE_TRIES 8
+static void tearSomePlate(Tunnel* tunnel)
 {
-    placeBayLetters(bay);
-    sendSprites();
-    SYS_doVBlankProcess();
+    s16 bestColumn = -1;
+    u16 bestRow = 0;
+    for (u16 i = 0; i < PLATE_TRIES; i++)
+    {
+        u16 column = randomBelow(FLOOR_PLATE_COLUMNS);
+        u16 row = randomBelow(FLOOR_PLATE_ROWS);
+        bool isVisible = floorToScreen(tunnel, row * PLATE_SIZE) < SCREEN_HEIGHT - PLATE_SIZE;
+        if (tunnel->isTorn[row][column] || !isVisible) continue;
+        if (bestColumn >= 0 && collapseOrder(tunnel->collapse, column) >= collapseOrder(tunnel->collapse, bestColumn)) continue;
+        bestColumn = column;
+        bestRow = row;
+    }
+    if (bestColumn >= 0) tearPlate(tunnel, bestColumn, bestRow);
+}
 
-    PAL_setPalette(FLOOR_PALETTE, palette_black, CPU);
-    drawFloor();
-    PAL_fadeTo(paletteColor(PAINT_PALETTE, 0), paletteColor(FLOOR_PALETTE, 15), bayColors, BAY_SETTLE_FRAMES, TRUE);
+static void hitDrum(Tunnel* tunnel, u16 time)
+{
+    tunnel->engineKick = ENGINE_KICK;
+    tearSomePlate(tunnel);
+    if (time >= SECOND_BAR) tearSomePlate(tunnel);
+}
+
+static void throwParcel(Tunnel* tunnel, u16 time, s16 playerX)
+{
+    s16 x = playerX + (s16) randomBelow(2 * PARCEL_SPREAD) - PARCEL_SPREAD;
+    Flying* parcel = &tunnel->parcels[tunnel->nextParcel];
+    *parcel = throwFrom(clamp(x, 0, SCREEN_WIDTH - PARCEL_SIZE), -PARCEL_SIZE);
+    parcel->speedX /= 8;
+    parcel->speedY = 3 * FLYING_UNITS + randomBelow(2 * FLYING_UNITS);
+    tunnel->nextParcel = (tunnel->nextParcel + 1) % PARCELS;
+    tunnel->nextParcelTime = time + tunnel->parcelInterval + randomBelow(tunnel->parcelInterval);
+}
+
+static void burstParcel(Tunnel* tunnel, Flying* parcel)
+{
+    for (u16 i = 0; i < SHARDS_PER_PARCEL; i++)
+    {
+        tunnel->shards[tunnel->nextShard] = throwFrom(parcel->x / FLYING_UNITS + (i % 2) * BLOCK_SIZE, parcel->y / FLYING_UNITS + (i / 2) * BLOCK_SIZE);
+        tunnel->nextShard = (tunnel->nextShard + 1) % SHARDS;
+    }
+    hideFlying(parcel);
+    tunnel->hasSmashed = TRUE;
+    playBurstSound();
+}
+
+static bool smashParcel(Tunnel* tunnel, s16 playerX, s16 playerY)
+{
+    for (u16 i = 0; i < PARCELS; i++)
+    {
+        Flying* parcel = &tunnel->parcels[i];
+        s16 distanceX = parcel->x / FLYING_UNITS + (PARCEL_SIZE - BLOCK_SIZE) / 2 - playerX;
+        s16 distanceY = parcel->y / FLYING_UNITS + (PARCEL_SIZE - BLOCK_SIZE) / 2 - playerY;
+        if (abs(distanceX) >= (PARCEL_SIZE + BLOCK_SIZE) / 2 || abs(distanceY) >= (PARCEL_SIZE + BLOCK_SIZE) / 2) continue;
+        burstParcel(tunnel, parcel);
+        return TRUE;
+    }
+    return FALSE;
 }
 
 static void scrollFloor(s16 pixelsDown)
@@ -1025,41 +1324,160 @@ static void scrollFloor(s16 pixelsDown)
     VDP_setVerticalScrollTile(BG_A, 0, scroll, SCROLL_COLUMNS, DMA_QUEUE_COPY);
 }
 
-// A background is 32 rows high and the screen 28. A row that leaves at the bottom comes
-// back at the top four rows later, so it has to be cleared in between. That works as long
-// as the floor never moves more than three rows in a frame.
-static void clearHiddenFloorRows(Bay* bay)
+static void placeTunnel(const Tunnel* tunnel)
 {
-    u16 pixelsDown = bay->slide / SUBPIXELS;
-    while (bay->floorRows > 0 && (bay->floorRows - 1) * BLOCK_SIZE + pixelsDown >= SCREEN_HEIGHT)
+    for (u16 letter = 0; letter < TITLE_LENGTH; letter++)
     {
-        bay->floorRows--;
-        VDP_clearTileMapRect(BG_A, 0, bay->floorRows, SCREEN_COLUMNS, 1);
+        u16 tile = TILE_ATTR_FULL(PAINT_PALETTE, TRUE, FALSE, FALSE, LETTER_TILES + titleLetters[letter] * TILES_PER_LETTER);
+        u16 size = SPRITE_SIZE(LETTER_SIDE_TILES, LETTER_SIDE_TILES);
+        if (tunnel->isLetterLoose[letter]) placeFlying(LOOSE_LETTER_SPRITES + letter, &tunnel->letters[letter], size, tile);
+        else VDP_setSprite(LOOSE_LETTER_SPRITES + letter, TITLE_X + letter * LETTER_SIZE, letterY(tunnel, letter), size, tile);
+    }
+    for (u16 i = 0; i < FLYING_PLATES; i++)
+    {
+        // A sprite can't rotate, but it can be drawn flatter, thin, flatter and upside
+        // down, and full again. That looks like a plate tumbling through the air.
+        static const u8 turns[] = { 0, 1, 2, 1 };
+        u16 step = (tunnel->plateAges[i] / 4) % 8;
+        bool isUpsideDown = step >= 3 && step < 7;
+        u16 tile = PLATE_TILES + turns[step % 4] * TILES_PER_PLATE;
+        placeFlying(PLATE_SPRITES + i, &tunnel->plates[i], SPRITE_SIZE(FLOOR_PLATE_TILES, FLOOR_PLATE_TILES), TILE_ATTR_FULL(FLOOR_PALETTE, TRUE, isUpsideDown, FALSE, tile));
+    }
+    for (u16 i = 0; i < PARCELS; i++)
+        placeFlying(PARCEL_SPRITES + i, &tunnel->parcels[i], SPRITE_SIZE(2, 2), TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, PARCEL_TILES));
+    for (u16 i = 0; i < SHARDS; i++)
+        placeFlying(SHARD_SPRITES + i, &tunnel->shards[i], SPRITE_SIZE(1, 1), TILE_ATTR_FULL(PAL0, TRUE, i & 1, i & 2, SHARD_TILE));
+}
+
+static void moveLooseThings(Tunnel* tunnel)
+{
+    for (u16 i = 0; i < TITLE_LENGTH; i++) if (tunnel->isLetterLoose[i]) leaveBehind(&tunnel->letters[i]);
+    for (u16 i = 0; i < FLYING_PLATES; i++)
+    {
+        leaveBehind(&tunnel->plates[i]);
+        tunnel->plateAges[i]++;
+    }
+    for (u16 i = 0; i < PARCELS; i++) moveFlying(&tunnel->parcels[i]);
+    for (u16 i = 0; i < SHARDS; i++) leaveBehind(&tunnel->shards[i]);
+}
+
+// Until the first parcel has been smashed, they steer towards the ship. Everyone should
+// see what the job is, even without touching the controller.
+static void aimParcels(Tunnel* tunnel, s16 playerX)
+{
+    if (tunnel->hasSmashed) return;
+    for (u16 i = 0; i < PARCELS; i++)
+    {
+        Flying* parcel = &tunnel->parcels[i];
+        s16 distance = playerX * FLYING_UNITS - parcel->x - (PARCEL_SIZE - BLOCK_SIZE) / 2 * FLYING_UNITS;
+        parcel->speedX = clamp(distance / 8, -PARCEL_AIM_SPEED, PARCEL_AIM_SPEED);
     }
 }
 
-static bool isBayGone(const Bay* bay)
+static void rushThroughTunnel(Tunnel* tunnel, u16 time, s16 playerX)
 {
-    return bay->floorRows == 0;
-}
-
-static void slideBayAway(Bay* bay)
-{
-    clearHiddenFloorRows(bay);
-    if (!isBayGone(bay))
+    while (tunnel->nextHit < DRUM_HITS && time >= drumHits[tunnel->nextHit])
     {
-        bay->slideSpeed += SLIDE_ACCELERATION;
-        bay->slide += bay->slideSpeed;
+        hitDrum(tunnel, time);
+        tunnel->nextHit++;
     }
-    scrollFloor(isBayGone(bay) ? 0 : bay->slide / SUBPIXELS);
+    if (time >= tunnel->nextParcelTime && time < PARCELS_END) throwParcel(tunnel, time, playerX);
+
+    tunnel->titleFrame++;
+    if (tunnel->settleFramesLeft > 0) tunnel->settleFramesLeft--;
+    tunnel->floorSpeed = tunnel->engineKick + (time < SECOND_BAR ? 0 : (time - SECOND_BAR) * TUNNEL_ACCELERATION);
+    tunnel->engineKick -= tunnel->engineKick >> ENGINE_KICK_FADE_SHIFT;
+    tunnel->floorScroll += tunnel->floorSpeed;
+    tunnel->starRush = tunnel->floorSpeed / SUBPIXELS;
+    scrollFloor(tunnel->floorScroll / SUBPIXELS);
 }
 
-static void updateBay(Bay* bay, bool launched)
+static void shootIntoSpace(Tunnel* tunnel)
 {
-    bay->titleFrame++;
-    if (bay->settleFramesLeft > 0) bay->settleFramesLeft--;
-    if (launched) slideBayAway(bay);
-    placeBayLetters(bay);
+    for (u16 letter = 0; letter < TITLE_LENGTH; letter++) tearLetter(tunnel, letter);
+    tunnel->isInSpace = TRUE;
+    tunnel->flashFramesLeft = FLASH_FRAMES;
+    tunnel->starRush = STAR_RUSH_AFTER_LAUNCH;
+}
+
+// Clearing the whole floor takes too long for one frame, so it goes in four parts, hidden
+// by the flash.
+#define ROWS_CLEARED_PER_FRAME (BACKGROUND_ROWS / 4)
+_Static_assert(FLASH_FRAMES > 4, "The score is drawn after the flash, and the floor has to be gone by then");
+static void blowAwayFloor(Tunnel* tunnel)
+{
+    for (u16 i = 0; i < 2; i++) tearSomePlate(tunnel);
+    tunnel->floorRowsLeft -= ROWS_CLEARED_PER_FRAME;
+    VDP_clearTileMapRect(BG_A, 0, tunnel->floorRowsLeft, SCREEN_COLUMNS, ROWS_CLEARED_PER_FRAME);
+    for (u16 row = tunnel->floorRowsLeft; row < tunnel->floorRowsLeft + ROWS_CLEARED_PER_FRAME; row += FLOOR_PLATE_TILES)
+        memset(tunnel->isTorn[row / FLOOR_PLATE_TILES], TRUE, sizeof(tunnel->isTorn[0]));
+    if (tunnel->floorRowsLeft == 0) scrollFloor(0);
+}
+
+static void calmDown(Tunnel* tunnel)
+{
+    if (tunnel->floorRowsLeft > 0) blowAwayFloor(tunnel);
+    if (tunnel->flashFramesLeft > 0)
+    {
+        tunnel->flashFramesLeft--;
+        u16 level = tunnel->flashFramesLeft * 2;
+        u16 color = level << 8 | level << 4 | level;
+        PAL_setColors(0, &color, 1, DMA_QUEUE_COPY);
+    }
+    if (tunnel->starRush > 0) tunnel->starRush--;
+}
+
+static bool isLaunching(const Tunnel* tunnel)
+{
+    return !tunnel->isInSpace || tunnel->flashFramesLeft > 0;
+}
+
+static bool isShowOver(const Tunnel* tunnel)
+{
+    if (!tunnel->isInSpace || tunnel->starRush > 0) return FALSE;
+    for (u16 i = 0; i < TITLE_LENGTH; i++) if (isOnScreen(&tunnel->letters[i])) return FALSE;
+    for (u16 i = 0; i < FLYING_PLATES; i++) if (isOnScreen(&tunnel->plates[i])) return FALSE;
+    for (u16 i = 0; i < PARCELS; i++) if (isOnScreen(&tunnel->parcels[i])) return FALSE;
+    for (u16 i = 0; i < SHARDS; i++) if (isOnScreen(&tunnel->shards[i])) return FALSE;
+    return TRUE;
+}
+
+static void updateTunnel(Tunnel* tunnel, s16 playerX)
+{
+    if (tunnel->isInSpace) calmDown(tunnel);
+    else if (isThemeIntroOver()) shootIntoSpace(tunnel);
+    else rushThroughTunnel(tunnel, XGM2_getElapsed(), playerX);
+    aimParcels(tunnel, playerX);
+    moveLooseThings(tunnel);
+    placeTunnel(tunnel);
+}
+
+static void setUpTunnel(Tunnel* tunnel, u32 titleFrame)
+{
+    bool isAvalanche = randomBelow(4) == 0;
+    memset(tunnel, 0, sizeof(*tunnel));
+    tunnel->titleFrame = titleFrame;
+    tunnel->settleFramesLeft = BAY_SETTLE_FRAMES;
+    tunnel->collapse = randomBelow(COLLAPSE_COUNT);
+    tunnel->nextParcelTime = PARCELS_START;
+    tunnel->floorRowsLeft = BACKGROUND_ROWS;
+    tunnel->parcelInterval = isAvalanche ? 8 : 18;
+    for (u16 i = 0; i < FLYING_PLATES; i++) hideFlying(&tunnel->plates[i]);
+    for (u16 i = 0; i < PARCELS; i++) hideFlying(&tunnel->parcels[i]);
+    for (u16 i = 0; i < SHARDS; i++) hideFlying(&tunnel->shards[i]);
+}
+
+// The floor is drawn in black first. Then the colours fade in, and the VDP does the
+// rest: no tile has to change. The title's letters become the paint on the floor.
+static void openTunnel(const Tunnel* tunnel)
+{
+    placeTunnel(tunnel);
+    sendSprites();
+    SYS_doVBlankProcess();
+
+    PAL_setPalette(FLOOR_PALETTE, palette_black, CPU);
+    drawFloor();
+    PAL_fadeTo(paletteColor(PAINT_PALETTE, 0), paletteColor(FLOOR_PALETTE, 15), bayColors, BAY_SETTLE_FRAMES, TRUE);
 }
 
 // ---- The game ----
@@ -1071,6 +1489,13 @@ static void showStatus(u16 score, const Boost* boost)
     drawBoostBar(boost->barPixels);
 }
 
+static void collect(Rope* rope, u16 kind, u16* score)
+{
+    (*score)++;
+    tieToEnd(rope, kind);
+    playCatchSound();
+}
+
 static void playGame(Stars* stars, u32 titleFrame)
 {
     s16 playerX = 152;
@@ -1079,14 +1504,16 @@ static void playGame(Stars* stars, u32 titleFrame)
     Fruit fruit = { .x = 240, .y = JUST_ABOVE_SCREEN, .kind = CHERRY };
     Boost boost = { .charge = BOOST_FULL, .active = FALSE, .barPixels = BAR_PIXELS };
     u16 score = 0;
-    Bay bay = { .titleFrame = titleFrame, .settleFramesLeft = BAY_SETTLE_FRAMES, .floorRows = SCREEN_ROWS };
-    bool launched = FALSE;
+    // Too big for the stack, which is only 2.5 KB.
+    static Tunnel tunnel;
+    bool isTunnelShowing = TRUE;
+    setUpTunnel(&tunnel, titleFrame);
 
     placeSprite(PLAYER_SPRITE, playerX, playerY, PLAYER_TILE);
     placeSprite(FRUIT_SPRITE, fruit.x, fruit.y, FRUIT_TILES + fruit.kind);
     hideRope();
     linkSprites();
-    openBay(&bay);
+    openTunnel(&tunnel);
     startTheme();
 
     while (TRUE)
@@ -1097,20 +1524,20 @@ static void playGame(Stars* stars, u32 titleFrame)
         playerX = movePlayer(playerX, joy, boost.active ? PLAYER_BOOST_SPEED : PLAYER_SPEED);
         playerY = climb(playerY, rope.count);
 
-        if (!launched) launched = isThemeIntroOver();
-        if (!isBayGone(&bay))
+        if (isTunnelShowing)
         {
-            updateBay(&bay, launched);
-            if (isBayGone(&bay)) showStatus(score, &boost);
+            bool wasLaunching = isLaunching(&tunnel);
+            updateTunnel(&tunnel, playerX);
+            if (wasLaunching && smashParcel(&tunnel, playerX, playerY)) collect(&rope, randomBelow(FRUIT_COUNT), &score);
+            if (wasLaunching && !isLaunching(&tunnel)) showStatus(score, &boost);
+            isTunnelShowing = !isShowOver(&tunnel);
         }
 
-        if (launched) fruit.y += FALL_SPEED;
+        if (tunnel.isInSpace) fruit.y += FALL_SPEED;
         if (isCaught(&fruit, playerX, playerY))
         {
-            score++;
+            collect(&rope, fruit.kind, &score);
             drawScore(score);
-            playCatchSound();
-            tieToEnd(&rope, fruit.kind);
             dropNewFruit(&fruit);
         }
         else if (isBelowScreen(&fruit)) returnToTop(&fruit);
@@ -1118,9 +1545,9 @@ static void playGame(Stars* stars, u32 titleFrame)
         swingRope(&rope, playerX, playerY);
 
         updateBoost(&boost);
-        if (isBayGone(&bay)) updateBoostBar(&boost);
+        if (!isLaunching(&tunnel)) updateBoostBar(&boost);
 
-        moveStars(stars);
+        moveStars(stars, tunnel.starRush);
 
         placeSprite(PLAYER_SPRITE, playerX, playerY, PLAYER_TILE);
         placeSprite(FRUIT_SPRITE, fruit.x, fruit.y, FRUIT_TILES + fruit.kind);
@@ -1148,7 +1575,7 @@ static void playGame(Stars* stars, u32 titleFrame)
 // SGDK sets up the console and then calls main.
 int main(bool justSwitchedOn)
 {
-    Stars stars = { .drift = { 0 } };
+    Stars stars = { .drift = { 0 }, .length = 1 };
 
     loadColors();
     loadLetterColors();

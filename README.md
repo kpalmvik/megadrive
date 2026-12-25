@@ -25,7 +25,7 @@ The build takes a couple of seconds and makes two files:
 
 The first build after `npm ci` also downloads the browser emulator, so it needs a connection.
 
-Press Start, which is the Enter key, to leave the title screen. The left and right arrow keys move the block. The ship starts in Mondrava's loading bay, where you can already steer. When the music's intro is over, the floor slides away, you're in space and the first fruit comes towards you. Missing a fruit costs nothing: the same one falls again.
+Press Start, which is the Enter key, to leave the title screen. The left and right arrow keys move the block. The ship starts in Mondrava's launch tunnel, which hasn't been serviced for a while. It falls apart in time with the drums, in a different way each time, while undelivered parcels tumble towards you. Fly into them and the fruit inside is tied to your rope. When the music's intro is over, what's left of the tunnel blows away and you're in space. Missing a fruit costs nothing: the same one falls again.
 
 Every fruit you catch is tied to the end of the rope, and the ship climbs to make room for it. The rope is full at eight fruits, when the ship is halfway up the screen. After that, a catch only gives a point.
 
@@ -92,8 +92,9 @@ Keep the core and the recordings outside the repo, or delete them afterwards.
 - **Things can move without changing a pixel.** The glint across the title only changes colours. The letters are drawn in stripes, and each stripe turns white in turn. Every sprite uses one palette, so the letters the glint is passing switch to one of their own.
 - **A tile is just numbers.** Each pixel is one hex digit, so a row of eight fits in one `u32`, and you can see the shape in the source. One digit also means at most 16 colours, and in sprites colour 0 is transparent.
 - **Everything follows the screen.** Each frame, the game reads the controller, updates, describes the next picture and waits for the screen to finish. Speeds are counted per frame, so the game runs slower on 50 Hz European consoles.
-- **A background is a loop.** It's 32 rows high and the screen shows 28, so a row that leaves at the bottom comes back at the top. The loading bay's floor is therefore cleared row by row as it slides away.
-- **The same picture can be two things.** The title's letters become the paint on the loading bay's floor. They are the same sprites with the same tiles, and only the palette fades to other colours.
+- **A background is a loop.** It's 256 pixels high and starts over, so the launch tunnel's floor can rush past for ever without being redrawn. A hole in it comes back every lap, which is how the tunnel slowly turns into space.
+- **A sprite can't rotate.** The floor plates that tumble through the air are three drawings, squashed more and more, and one of them mirrored.
+- **The same picture can be two things.** The title's letters become the paint on the launch tunnel's floor. They are the same sprites with the same tiles, and only the palette fades to other colours.
 - **A rope has to pull back.** Everything on the rope glides freely until its link is tight, and then the link pulls equally on both ends. An earlier version only pulled the lower fruit. That made energy from nothing, and the end of the rope cracked like a whip in quick turns.
 - **Right isn't always calm.** A real rope whips at its loose end too, so neighbours on ours also even out their speeds, as if it were a little stiff.
 - **There are two processors.** The 68000 runs the game, while the Z80 plays the music almost for free.
