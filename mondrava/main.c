@@ -11,7 +11,7 @@
 #include "resources.h"
 #include "letters.h"
 
-// Pixel positions start in the top left corner, and y grows downwards.
+// Vect2D_s16 positions start in the top left corner, and y grows downwards.
 #define SCREEN_WIDTH 320
 #define SCREEN_HEIGHT 224
 #define BLOCK_SIZE 8
@@ -25,12 +25,27 @@
 // whole game runs slower there.
 #define PLAYER_SPEED 2
 #define PLAYER_CLIMB_SPEED 1
+#define PLAYER_SINK_SPEED 1
 #define FALL_SPEED 2
 
 // The ship climbs one link for each parcel it tows, so the end of the rope stays where
 // the ship started. The rope is full when the ship has reached its highest place.
 #define ROPE_LINK_LENGTH 11
 #define TOWED_MAX ((PLAYER_START_Y - PLAYER_HIGHEST_Y) / ROPE_LINK_LENGTH)
+
+// Rocks enter one at a time with this many frames between them, about eight on the screen
+// at once.
+#define ROCK_SIZE 16
+#define ROCK_SIDE_TILES (ROCK_SIZE / BLOCK_SIZE)
+#define TILES_PER_ROCK (ROCK_SIDE_TILES * ROCK_SIDE_TILES)
+#define ROCK_KINDS 3
+#define ROCK_COUNT 10
+#define ROCK_INTERVAL_FRAMES 14
+#define ROCK_ENTRY_SPREAD 24
+
+// Lost cargo is gone from the screen in a second, so only a few more than a full rope can
+// be falling at once.
+#define LOST_MAX (TOWED_MAX + 4)
 
 // Backgrounds are grids of tiles, so positions on them count tiles, not pixels.
 // The VDP can scroll a background in 20 columns, each two tiles wide.
@@ -79,6 +94,7 @@ enum { RED_PARCEL, BLUE_PARCEL, YELLOW_PARCEL, GREEN_PARCEL, PARCEL_KIND_COUNT }
 // The sound driver can mix three samples, one per channel, with the music. The
 // drums use channel 1. A new sample cuts off the last one on the same channel.
 #define CATCH_CHANNEL SOUND_PCM_CH2
+#define CUT_CHANNEL SOUND_PCM_CH3
 
 enum
 {
@@ -86,29 +102,35 @@ enum
     PARCEL_SPRITE,
     TOWED_SPRITES,
     ROPE_KNOT_SPRITES = TOWED_SPRITES + TOWED_MAX,
-    TUNNEL_PARCEL_SPRITES = ROPE_KNOT_SPRITES + TOWED_MAX,
+    LOST_SPRITES = ROPE_KNOT_SPRITES + TOWED_MAX,
+    LOST_KNOT_SPRITES = LOST_SPRITES + LOST_MAX,
+    ROCK_SPRITES = LOST_KNOT_SPRITES + LOST_MAX,
+    TUNNEL_PARCEL_SPRITES = ROCK_SPRITES + ROCK_COUNT,
     PLATE_SPRITES = TUNNEL_PARCEL_SPRITES + TUNNEL_PARCELS,
     LOOSE_LETTER_SPRITES = PLATE_SPRITES + FLYING_PLATES,
     SPRITE_COUNT = LOOSE_LETTER_SPRITES + TITLE_LENGTH
 };
+_Static_assert(SPRITE_COUNT <= SAT_MAX_SIZE, "The VDP only has room for 80 sprites");
 
 // Tiles are numbered by their place in the VDP's memory. SGDK's own come first.
 #define PLAYER_TILE TILE_USER_INDEX
 #define PARCEL_TILES (PLAYER_TILE + 1)
 #define STAR_TILES (PARCEL_TILES + PARCEL_KIND_COUNT)
 #define ROPE_KNOT_TILE (STAR_TILES + STAR_DISTANCE_COUNT)
-#define LETTER_TILES (ROPE_KNOT_TILE + 1)
+#define ROCK_TILES (ROPE_KNOT_TILE + 1)
+#define LETTER_TILES (ROCK_TILES + ROCK_KINDS * TILES_PER_ROCK)
 
 #define FLOOR_TILES (LETTER_TILES + LETTER_COUNT * TILES_PER_LETTER)
 #define PLATE_TILES (FLOOR_TILES + FLOOR_TILE_COUNT)
 
 // The VDP has four palettes. The game uses the first, and the title the others. When
-// the title is over, the launch tunnel takes two of them.
+// the title is over, the launch tunnel takes two of them and the last one turns white.
 #define STILL_LETTER_PALETTE PAL1
 #define EVEN_LETTER_GLINT_PALETTE PAL2
 #define ODD_LETTER_GLINT_PALETTE PAL3
 #define PAINT_PALETTE STILL_LETTER_PALETTE
 #define FLOOR_PALETTE PAL2
+#define WHITE_PALETTE PAL3
 
 // A palette has 16 colours, and a pixel is a number from 0 to F that picks one of
 // them. In sprites, 0 means transparent.
@@ -127,6 +149,7 @@ enum
     COLOR_DARK_GREY = 0xB,
     COLOR_GREY = 0xC,
     COLOR_DEEP_BLUE = 0xD,
+    COLOR_LIGHT_GREY = 0xE,
     COLOR_SGDK_FONT = 0xF
 };
 
@@ -141,6 +164,8 @@ volatile s16 probeParcelX;
 volatile s16 probeParcelY;
 volatile u16 probeTowedCount;
 volatile s16 probeRopeEndX;
+volatile u16 probeHitCount;
+volatile u16 probeLostCount;
 volatile u32 probeFrame;
 
 // ---- Graphics ----
@@ -212,6 +237,65 @@ static const u32 ropeKnotTile[8] = {
     0x00000000,
     0x00000000,
     0x00000000
+};
+
+// A row of a rock is two tiles wide, so it takes two numbers. The light comes from the top
+// left.
+static const u32 rockPictures[ROCK_KINDS][ROCK_SIZE][ROCK_SIDE_TILES] = {
+    {
+        { 0x00000444, 0x44000000 },
+        { 0x00004EEE, 0xE4E00000 },
+        { 0x0004EEEE, 0xEEEC0000 },
+        { 0x0004EEEE, 0xBECCC000 },
+        { 0x004EEEBB, 0xBBCCC000 },
+        { 0x04EEEBBB, 0xBCCCCB00 },
+        { 0x04EEEBCB, 0xCCCCCB00 },
+        { 0x04EEEECC, 0xCCCCCBB0 },
+        { 0x04EEECCC, 0xBBBCCBBB },
+        { 0x0EECCCCC, 0xBBCCBBBB },
+        { 0x00CCCCCC, 0xBCCBBBBB },
+        { 0x00CCCCCC, 0xCBBBBBBB },
+        { 0x000CCCCC, 0xBBBBBBB0 },
+        { 0x0000CCCB, 0xBBBBBB00 },
+        { 0x0000BBBB, 0xBB000000 },
+        { 0x000000B0, 0x00000000 }
+    },
+    {
+        { 0x00000000, 0x00000000 },
+        { 0x00000444, 0x44EC0000 },
+        { 0x00044EEE, 0xEEECC000 },
+        { 0x004EEEEE, 0xEECCCC00 },
+        { 0x004EEEEE, 0xECCCCC00 },
+        { 0x004BBBEE, 0xECCCCCB0 },
+        { 0x04BBBCCE, 0xCCCCCCB0 },
+        { 0x04BBCCCC, 0xCCCCCBB0 },
+        { 0x04ECCCCC, 0xCCCCCBBB },
+        { 0x0EECCCBB, 0xCCCCBBBB },
+        { 0x0CCCCBBB, 0xBCBBBBBB },
+        { 0x0CCCBBBB, 0xBBBBBBB0 },
+        { 0x0CCCCBCC, 0xBBBBBB00 },
+        { 0x00CCCCBB, 0xBB000000 },
+        { 0x000CCBBB, 0x00000000 },
+        { 0x00000000, 0x00000000 }
+    },
+    {
+        { 0x00000000, 0x44EE0000 },
+        { 0x00000004, 0xEEECC000 },
+        { 0x0000444E, 0xEEECCC00 },
+        { 0x044EEEEE, 0xEECCCC00 },
+        { 0x04EEEEEE, 0xECCCCC00 },
+        { 0x04EEEEEE, 0xCCCCCC00 },
+        { 0x04EEEEBB, 0xBCCCCC00 },
+        { 0x04EEEEBB, 0xCCCCCBB0 },
+        { 0x04EEBBBB, 0xCCCCBBB0 },
+        { 0x00ECBBBC, 0xCCCBBBB0 },
+        { 0x00CCBBBB, 0xCCBBBB00 },
+        { 0x00CCBBBC, 0xCCBBBB00 },
+        { 0x00CCCCCC, 0xBBBBB000 },
+        { 0x000CCCCB, 0xBBBBB000 },
+        { 0x0000BBBB, 0xBBBB0000 },
+        { 0x000000BB, 0xBBB00000 }
+    }
 };
 
 static const u32 starTiles[STAR_DISTANCE_COUNT][8] = {
@@ -341,6 +425,7 @@ static void loadColors(void)
     PAL_setColor(COLOR_DARK_GREY, RGB24_TO_VDPCOLOR(0x404040));
     PAL_setColor(COLOR_GREY, RGB24_TO_VDPCOLOR(0x808080));
     PAL_setColor(COLOR_DEEP_BLUE, RGB24_TO_VDPCOLOR(0x002492));
+    PAL_setColor(COLOR_LIGHT_GREY, RGB24_TO_VDPCOLOR(0xB6B692));
     PAL_setColor(COLOR_SGDK_FONT, RGB24_TO_VDPCOLOR(0xFFFFFF));
 }
 
@@ -399,6 +484,18 @@ static void loadLetterTiles(void)
     }
 }
 
+static void loadRockTiles(void)
+{
+    for (u16 kind = 0; kind < ROCK_KINDS; kind++)
+    {
+        u32 tiles[ROCK_SIDE_TILES][ROCK_SIDE_TILES][8];
+        for (u16 y = 0; y < ROCK_SIZE; y++)
+            for (u16 column = 0; column < ROCK_SIDE_TILES; column++)
+                tiles[column][y / 8][y % 8] = rockPictures[kind][y][column];
+        VDP_loadTileData(tiles[0][0], ROCK_TILES + kind * TILES_PER_ROCK, TILES_PER_ROCK, DMA);
+    }
+}
+
 static u16 plateTile(u16 column, u16 row)
 {
     bool isLeft = column % FLOOR_PLATE_TILES == 0;
@@ -435,6 +532,7 @@ static void loadTiles(void)
     VDP_loadTileData(parcelTiles[0], PARCEL_TILES, PARCEL_KIND_COUNT, DMA);
     VDP_loadTileData(starTiles[0], STAR_TILES, STAR_DISTANCE_COUNT, DMA);
     VDP_loadTileData(ropeKnotTile, ROPE_KNOT_TILE, 1, DMA);
+    loadRockTiles();
     loadLetterTiles();
     VDP_loadTileData(floorTiles[0], FLOOR_TILES, FLOOR_TILE_COUNT, DMA);
     loadPlateTiles();
@@ -446,6 +544,19 @@ static void placeSprite(u16 sprite, s16 x, s16 y, u16 tile)
 {
     bool inFrontOfBackground = TRUE;
     VDP_setSprite(sprite, x, y, SPRITE_SIZE(1, 1), TILE_ATTR_FULL(PAL0, inFrontOfBackground, FALSE, FALSE, tile));
+}
+
+static void hideSprites(u16 first, u16 count)
+{
+    for (u16 i = 0; i < count; i++) VDP_setSpritePosition(first + i, 0, SCREEN_HEIGHT);
+}
+
+// The same picture with a palette where every colour is white. A sprite's palette is two
+// bits among its attributes, and the last palette is the one with both bits set.
+_Static_assert(WHITE_PALETTE == 3, "Setting both bits only gives the last palette");
+static void whitenSprites(u16 first, u16 count)
+{
+    for (u16 i = 0; i < count; i++) vdpSpriteCache[first + i].attribut |= TILE_ATTR(WHITE_PALETTE, FALSE, FALSE, FALSE);
 }
 
 // The VDP finds sprites by following links from one to the next, starting at
@@ -467,6 +578,11 @@ static void sendSprites(void)
 static void playCatchSound(void)
 {
     XGM2_playPCM((const u8*) sfx_catch, sizeof(sfx_catch), CATCH_CHANNEL);
+}
+
+static void playCutSound(void)
+{
+    XGM2_playPCM((const u8*) sfx_cut, sizeof(sfx_cut), CUT_CHANNEL);
 }
 
 static bool isThemeIntroOver(void)
@@ -529,9 +645,9 @@ static void returnToTop(Parcel* parcel)
     parcel->y = 0;
 }
 
-static void dropNewParcel(Parcel* parcel)
+static void pickNextParcel(Parcel* parcel)
 {
-    returnToTop(parcel);
+    parcel->y = SCREEN_HEIGHT + 1;
     parcel->x = randomBelow(RIGHTMOST_X);
     parcel->kind = randomBelow(PARCEL_KIND_COUNT);
 }
@@ -675,28 +791,33 @@ static void swingRope(Rope* rope, s16 playerX, s16 playerY)
     moveCargo(rope);
 }
 
-static void placeRope(const Rope* rope, s16 playerX, s16 playerY)
+// The same as F32_toRoundedInt, but that is a call into SGDK, which costs more than the
+// rounding itself.
+static Vect2D_s16 nearestPixel(const TowedParcel* parcel)
 {
-    s16 aboveX = playerX;
-    s16 aboveY = playerY;
-    for (u16 i = 0; i < rope->count; i++)
-    {
-        s16 x = F32_toRoundedInt(rope->parcels[i].x);
-        s16 y = F32_toRoundedInt(rope->parcels[i].y);
-        placeSprite(TOWED_SPRITES + i, x, y, PARCEL_TILES + rope->parcels[i].kind);
-        placeSprite(ROPE_KNOT_SPRITES + i, (aboveX + x) / 2, (aboveY + y) / 2, ROPE_KNOT_TILE);
-        aboveX = x;
-        aboveY = y;
-    }
+    return (Vect2D_s16) {
+        .x = (parcel->x + FIX32(0.5) - 1) >> FIX32_FRAC_BITS,
+        .y = (parcel->y + FIX32(0.5) - 1) >> FIX32_FRAC_BITS
+    };
 }
 
-static void hideRope(void)
+static void placeKnot(u16 sprite, Vect2D_s16 above, Vect2D_s16 below)
 {
-    for (u16 i = 0; i < TOWED_MAX; i++)
+    placeSprite(sprite, (above.x + below.x) / 2, (above.y + below.y) / 2, ROPE_KNOT_TILE);
+}
+
+static void placeRope(const Rope* rope, s16 playerX, s16 playerY)
+{
+    Vect2D_s16 above = { playerX, playerY };
+    for (u16 i = 0; i < rope->count; i++)
     {
-        placeSprite(TOWED_SPRITES + i, 0, SCREEN_HEIGHT, ROPE_KNOT_TILE);
-        placeSprite(ROPE_KNOT_SPRITES + i, 0, SCREEN_HEIGHT, ROPE_KNOT_TILE);
+        Vect2D_s16 place = nearestPixel(&rope->parcels[i]);
+        placeSprite(TOWED_SPRITES + i, place.x, place.y, PARCEL_TILES + rope->parcels[i].kind);
+        placeKnot(ROPE_KNOT_SPRITES + i, above, place);
+        above = place;
     }
+    hideSprites(TOWED_SPRITES + rope->count, TOWED_MAX - rope->count);
+    hideSprites(ROPE_KNOT_SPRITES + rope->count, TOWED_MAX - rope->count);
 }
 
 static void collect(Rope* rope, u16 kind)
@@ -705,10 +826,195 @@ static void collect(Rope* rope, u16 kind)
     playCatchSound();
 }
 
-static s16 climb(s16 playerY, u16 towedCount)
+static s16 makeRoomForRope(s16 playerY, u16 towedCount)
 {
     s16 goalY = PLAYER_START_Y - towedCount * ROPE_LINK_LENGTH;
-    return max(playerY - PLAYER_CLIMB_SPEED, goalY);
+    return clamp(goalY, playerY - PLAYER_CLIMB_SPEED, playerY + PLAYER_SINK_SPEED);
+}
+
+// ---- Rocks ----
+
+// Rocks and the falling parcel all move at the same speed, because it's the ship that
+// flies past them.
+typedef struct
+{
+    s16 x, y;
+    u16 kind;
+    bool hasHit;
+} Rock;
+
+typedef struct
+{
+    Rock rocks[ROCK_COUNT];
+    u16 next;
+    u16 framesUntilNext;
+} Rocks;
+_Static_assert(ROCK_COUNT * ROCK_INTERVAL_FRAMES * FALL_SPEED >= SCREEN_HEIGHT + ROCK_SIZE + ROCK_ENTRY_SPREAD, "A rock must have left the screen before it's used again");
+
+static void setUpRocks(Rocks* rocks)
+{
+    memset(rocks, 0, sizeof(*rocks));
+    for (u16 i = 0; i < ROCK_COUNT; i++) rocks->rocks[i].y = SCREEN_HEIGHT;
+    hideSprites(ROCK_SPRITES, ROCK_COUNT);
+}
+
+// Compares middles, so that things of different sizes can use it.
+#define ROCK_CLEARANCE 28
+static bool isTooClose(const Rock* rock, s16 middleX, s16 middleY)
+{
+    s16 distanceX = rock->x + ROCK_SIZE / 2 - middleX;
+    s16 distanceY = rock->y + ROCK_SIZE / 2 - middleY;
+    return abs(distanceX) < ROCK_CLEARANCE && abs(distanceY) < ROCK_CLEARANCE;
+}
+
+static bool isClearOfRocks(const Rocks* rocks, s16 middleX, s16 middleY)
+{
+    for (u16 i = 0; i < ROCK_COUNT; i++) if (isTooClose(&rocks->rocks[i], middleX, middleY)) return FALSE;
+    return TRUE;
+}
+
+// There's always room for the ship between two rocks, and between a rock and the falling
+// parcel. If the random place is too close to something, the rock tries again next frame.
+static void sendNextRock(Rocks* rocks, const Parcel* parcel)
+{
+    Rock rock = {
+        .x = (s16) randomBelow(SCREEN_WIDTH) - ROCK_SIZE / 2,
+        .y = -ROCK_SIZE - (s16) randomBelow(ROCK_ENTRY_SPREAD),
+        .kind = randomBelow(ROCK_KINDS)
+    };
+    if (isTooClose(&rock, parcel->x + BLOCK_SIZE / 2, parcel->y + BLOCK_SIZE / 2)) return;
+    if (!isClearOfRocks(rocks, rock.x + ROCK_SIZE / 2, rock.y + ROCK_SIZE / 2)) return;
+    rocks->rocks[rocks->next] = rock;
+    rocks->next = (rocks->next + 1) % ROCK_COUNT;
+    rocks->framesUntilNext = ROCK_INTERVAL_FRAMES;
+}
+
+static void moveRocks(Rocks* rocks, const Parcel* parcel)
+{
+    for (u16 i = 0; i < ROCK_COUNT; i++) if (rocks->rocks[i].y < SCREEN_HEIGHT) rocks->rocks[i].y += FALL_SPEED;
+    if (rocks->framesUntilNext > 0) rocks->framesUntilNext--;
+    if (rocks->framesUntilNext == 0) sendNextRock(rocks, parcel);
+}
+
+static void placeRocks(const Rocks* rocks)
+{
+    for (u16 i = 0; i < ROCK_COUNT; i++)
+    {
+        const Rock* rock = &rocks->rocks[i];
+        u16 tile = ROCK_TILES + rock->kind * TILES_PER_ROCK;
+        VDP_setSprite(ROCK_SPRITES + i, rock->x, rock->y, SPRITE_SIZE(ROCK_SIDE_TILES, ROCK_SIDE_TILES), TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, tile));
+    }
+}
+
+typedef struct
+{
+    Rock* rock;
+    bool isShipHit;
+    u16 parcelsLeft;
+} Hit;
+
+// Rocks are round, so this compares the distance between the middles. It's a little
+// shorter than the pictures, so that a hit always looks like one.
+#define ROCK_REACH 11
+static bool isHitting(const Rock* rock, s16 x, s16 y)
+{
+    s16 distanceY = rock->y + (ROCK_SIZE - BLOCK_SIZE) / 2 - y;
+    if (abs(distanceY) >= ROCK_REACH) return FALSE;
+    s16 distanceX = rock->x + (ROCK_SIZE - BLOCK_SIZE) / 2 - x;
+    if (abs(distanceX) >= ROCK_REACH) return FALSE;
+    return distanceX * distanceX + distanceY * distanceY < ROCK_REACH * ROCK_REACH;
+}
+
+// If several rocks hit at once, the one closest to the ship decides. A rock only hits
+// once, or it would cut off one parcel after another as the rope swings into it.
+static Hit findHit(Rocks* rocks, const Rope* rope, s16 playerX, s16 playerY)
+{
+    Hit hit = { .rock = NULL, .isShipHit = FALSE, .parcelsLeft = rope->count };
+    Vect2D_s16 places[TOWED_MAX];
+    for (u16 i = 0; i < rope->count; i++) places[i] = nearestPixel(&rope->parcels[i]);
+    for (u16 i = 0; i < ROCK_COUNT; i++)
+    {
+        Rock* rock = &rocks->rocks[i];
+        if (rock->hasHit || rock->y + ROCK_SIZE < playerY) continue;
+        if (isHitting(rock, playerX, playerY)) return (Hit) { .rock = rock, .isShipHit = TRUE, .parcelsLeft = 0 };
+        for (u16 parcel = 0; parcel < hit.parcelsLeft; parcel++)
+        {
+            if (isHitting(rock, places[parcel].x, places[parcel].y)) hit = (Hit) { .rock = rock, .isShipHit = FALSE, .parcelsLeft = parcel };
+        }
+    }
+    return hit;
+}
+
+// ---- Lost cargo ----
+
+// Everything below a cut tumbles away, still tied together. It's the same rope, but with
+// nothing holding the first parcel.
+typedef struct
+{
+    TowedParcel parcels[LOST_MAX];
+    bool isTiedToPrevious[LOST_MAX];
+    u16 count;
+} LostCargo;
+
+#define KNOCK_SPEED FIX32(2.5)
+
+static void cutRope(Rope* rope, LostCargo* lost, const Hit* hit)
+{
+    if (hit->parcelsLeft == rope->count) return;
+    TowedParcel* first = &rope->parcels[hit->parcelsLeft];
+    bool isRockToTheLeft = FIX32(hit->rock->x + (ROCK_SIZE - BLOCK_SIZE) / 2) < first->x;
+    first->speedX += isRockToTheLeft ? KNOCK_SPEED : -KNOCK_SPEED;
+
+    for (u16 i = hit->parcelsLeft; i < rope->count && lost->count < LOST_MAX; i++)
+    {
+        lost->parcels[lost->count] = rope->parcels[i];
+        lost->isTiedToPrevious[lost->count] = i > hit->parcelsLeft;
+        lost->count++;
+    }
+    rope->count = hit->parcelsLeft;
+}
+
+static void moveLostCargo(LostCargo* lost)
+{
+    bool isAnyVisible = FALSE;
+    for (u16 i = 0; i < lost->count; i++)
+    {
+        TowedParcel* parcel = &lost->parcels[i];
+        TowedParcel* above = parcel - 1;
+        glide(parcel);
+        if (lost->isTiedToPrevious[i]) pullTight(above, above->x, above->y, parcel);
+        if (parcel->y < FIX32(SCREEN_HEIGHT)) isAnyVisible = TRUE;
+    }
+    if (!isAnyVisible) lost->count = 0;
+}
+
+static void placeLostCargo(const LostCargo* lost)
+{
+    hideSprites(LOST_SPRITES, LOST_MAX);
+    hideSprites(LOST_KNOT_SPRITES, LOST_MAX);
+    Vect2D_s16 above = { 0, 0 };
+    for (u16 i = 0; i < lost->count; i++)
+    {
+        Vect2D_s16 place = nearestPixel(&lost->parcels[i]);
+        placeSprite(LOST_SPRITES + i, place.x, place.y, PARCEL_TILES + lost->parcels[i].kind);
+        if (lost->isTiedToPrevious[i]) placeKnot(LOST_KNOT_SPRITES + i, above, place);
+        above = place;
+    }
+}
+
+// The game stops for a moment with the rock and everything it takes in white, so that you
+// can see what happened. The Z80 plays on by itself.
+#define HIT_FREEZE_FRAMES 10
+static void showHit(const Hit* hit, const Rocks* rocks, const Rope* rope)
+{
+    u16 lostCount = rope->count - hit->parcelsLeft;
+    whitenSprites(ROCK_SPRITES + (hit->rock - rocks->rocks), 1);
+    whitenSprites(TOWED_SPRITES + hit->parcelsLeft, lostCount);
+    whitenSprites(ROPE_KNOT_SPRITES + hit->parcelsLeft, lostCount);
+    if (hit->isShipHit) whitenSprites(PLAYER_SPRITE, 1);
+    sendSprites();
+    playCutSound();
+    for (u16 i = 0; i < HIT_FREEZE_FRAMES; i++) SYS_doVBlankProcess();
 }
 
 // ---- Stars ----
@@ -1293,6 +1599,28 @@ static void openTunnel(const Tunnel* tunnel)
 
 // ---- The game ----
 
+static void flyThroughRocks(Rocks* rocks, Rope* rope, LostCargo* lost, s16 playerX, s16 playerY)
+{
+    moveLostCargo(lost);
+    placeLostCargo(lost);
+    placeRocks(rocks);
+
+    Hit hit = findHit(rocks, rope, playerX, playerY);
+    if (!hit.rock) return;
+    showHit(&hit, rocks, rope);
+    hit.rock->hasHit = TRUE;
+    probeHitCount++;
+    probeLostCount += rope->count - hit.parcelsLeft;
+    cutRope(rope, lost, &hit);
+}
+
+static void loadWhitePalette(void)
+{
+    u16 white[16];
+    for (u16 i = 0; i < 16; i++) white[i] = RGB24_TO_VDPCOLOR(0xFFFFFF);
+    PAL_setPalette(WHITE_PALETTE, white, DMA_QUEUE_COPY);
+}
+
 static void playGame(Stars* stars, u32 titleFrame)
 {
     s16 playerX = 152;
@@ -1301,14 +1629,19 @@ static void playGame(Stars* stars, u32 titleFrame)
     Parcel parcel = { .x = 240, .y = JUST_ABOVE_SCREEN, .kind = RED_PARCEL };
     // Too big for the stack, which is only 2.5 KB.
     static Tunnel tunnel;
+    static Rocks rocks;
+    static LostCargo lost;
     bool isTunnelShowing = TRUE;
     setUpTunnel(&tunnel, titleFrame);
 
     placeSprite(PLAYER_SPRITE, playerX, playerY, PLAYER_TILE);
     placeSprite(PARCEL_SPRITE, parcel.x, parcel.y, PARCEL_TILES + parcel.kind);
-    hideRope();
+    placeRope(&rope, playerX, playerY);
+    placeLostCargo(&lost);
+    setUpRocks(&rocks);
     linkSprites();
     openTunnel(&tunnel);
+    loadWhitePalette();
     startTheme();
 
     while (TRUE)
@@ -1316,7 +1649,7 @@ static void playGame(Stars* stars, u32 titleFrame)
         u16 joy = JOY_readJoypad(JOY_1);
 
         playerX = movePlayer(playerX, joy);
-        playerY = climb(playerY, rope.count);
+        playerY = makeRoomForRope(playerY, rope.count);
 
         if (isTunnelShowing)
         {
@@ -1324,14 +1657,15 @@ static void playGame(Stars* stars, u32 titleFrame)
             catchParcels(&tunnel, &rope, playerX, playerY);
             isTunnelShowing = !isShowOver(&tunnel);
         }
+        else moveRocks(&rocks, &parcel);
 
         if (tunnel.isInSpace) parcel.y += FALL_SPEED;
         if (isCaught(&parcel, playerX, playerY))
         {
             collect(&rope, parcel.kind);
-            dropNewParcel(&parcel);
+            pickNextParcel(&parcel);
         }
-        else if (isBelowScreen(&parcel)) returnToTop(&parcel);
+        if (isBelowScreen(&parcel) && isClearOfRocks(&rocks, parcel.x + BLOCK_SIZE / 2, BLOCK_SIZE / 2)) returnToTop(&parcel);
 
         swingRope(&rope, playerX, playerY);
 
@@ -1340,6 +1674,7 @@ static void playGame(Stars* stars, u32 titleFrame)
         placeSprite(PLAYER_SPRITE, playerX, playerY, PLAYER_TILE);
         placeSprite(PARCEL_SPRITE, parcel.x, parcel.y, PARCEL_TILES + parcel.kind);
         placeRope(&rope, playerX, playerY);
+        if (!isTunnelShowing) flyThroughRocks(&rocks, &rope, &lost, playerX, playerY);
         sendSprites();
 
         probePlayerX = playerX;

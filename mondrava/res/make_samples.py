@@ -44,6 +44,12 @@ def snare_big(t):
     room = 0.45 * math.exp(-4 * t)
     return 0.8 * body * math.exp(-22 * t) + rng.uniform(-1, 1) * (0.7 * math.exp(-24 * t) + room)
 
+def cut(t):
+    snap = rng.uniform(-1, 1) * math.exp(-45 * t)
+    twang = drop(t, 95, 520, 9) + 0.5 * drop(t, 190, 1040, 9)
+    wobble = 1 + 0.5 * math.sin(2 * math.pi * 17 * t)
+    return 1.2 * snap + 0.7 * twang * wobble * math.exp(-7 * t)
+
 save("kick.wav", 0.20, kick, 1.0)
 save("snare.wav", 0.18, snare, 0.95)
 save("catch.wav", 0.42, catch, 0.55)
@@ -51,3 +57,4 @@ save("tom_high.wav", 0.24, tom_high, 1.0)
 save("tom_low.wav", 0.30, tom_low, 1.0)
 save("taiko.wav", 0.45, taiko, 1.0)
 save("snare_big.wav", 0.26, snare_big, 1.0)
+save("cut.wav", 0.50, cut, 0.8)

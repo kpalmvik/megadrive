@@ -2,11 +2,11 @@
 
 Small games for the Sega Mega Drive (Genesis), written in C with an AI coding agent. The point is to learn how the console works, not only to end up with games.
 
-So far there is one: **[Mondrava](mondrava/)**, a working title. You fly a small ship, for now a blue block, and tow the parcels you catch behind it on a swinging rope, to a soundtrack played by the console's own sound chips.
+So far there is one: **[Mondrava](mondrava/)**, a working title. You fly a small ship, for now a blue block, and tow the parcels you catch behind it on a swinging rope through a field of rocks, to a soundtrack played by the console's own sound chips.
 
 ![The title MONDRAVA in large pink, orange and yellow letters on a starry night sky, with PRESS START below](mondrava/title.png)
 
-![A blue block in a starry night sky, towing six parcels in red, blue, yellow and green on a rope that swings to one side](mondrava/screenshot.png)
+![A blue block flying between grey rocks in space, towing six parcels in red, blue, yellow and green on a rope that swings to one side](mondrava/screenshot.png)
 
 [Mondrava's gameplay](docs/mondrava-gameplay.md) describes the game it's meant to become, which is quite different from what you can play today.
 
@@ -27,9 +27,11 @@ The build takes a couple of seconds and makes two files:
 
 The first build after `npm ci` also downloads the browser emulator, so it needs a connection.
 
-Press Start, which is the Enter key, to leave the title screen. The left and right arrow keys move the block. The ship starts in Mondrava's launch tunnel, which hasn't been serviced for a while. It falls apart in time with the drums, in a different way each time, while undelivered parcels tumble towards you. Fly into them and they're tied to your rope. When the music's intro is over, what's left of the tunnel blows away and you're in space. Missing a parcel costs nothing: the same one falls again.
+Press Start, which is the Enter key, to leave the title screen. The left and right arrow keys move the block. The ship starts in Mondrava's launch tunnel, which hasn't been serviced for a while. It falls apart in time with the drums, in a different way each time, while undelivered parcels tumble towards you. Fly into them and they're tied to your rope. When the music's intro is over, what's left of the tunnel blows away and you're in space, where the rocks are. Missing a parcel costs nothing: the same one falls again.
 
 Parcels come in four colours, each with its own mark. The colour doesn't matter yet. Every parcel you catch is tied to the end of the rope, and the ship climbs to make room for it. The rope is full at eight parcels, when the ship is halfway up the screen. After that, you can still catch parcels, but they aren't tied on.
+
+A rock cuts the rope where it hits. The game stops for a moment and shows the rock and everything it takes in white. Then the lost parcels tumble away, still tied together, and the ship sinks back down. If a rock hits the ship, the whole rope is lost, but you fly on.
 
 ## How it fits together
 
@@ -84,6 +86,7 @@ Keep the core and the recordings outside the repo, or delete them afterwards.
 - **Everything follows the screen.** Each frame, the game reads the controller, updates, describes the next picture and waits for the screen to finish. Speeds are counted per frame, so the game runs slower on 50 Hz European consoles.
 - **A background is a loop.** It's 256 pixels high and starts over, so the launch tunnel's floor can rush past for ever without being redrawn. A hole in it comes back every lap, which is how the tunnel slowly turns into space.
 - **A sprite can't rotate.** The floor plates that tumble through the air are three drawings, squashed more and more, and one of them mirrored.
+- **A flash is only another palette.** When a rock hits, the rock and the lost parcels turn white. Their tiles don't change. The sprites switch to a palette where every colour is white, which takes two bits each.
 - **The same picture can be two things.** The title's letters become the paint on the launch tunnel's floor. They are the same sprites with the same tiles, and only the palette fades to other colours.
 - **A rope has to pull back.** Everything on the rope glides freely until its link is tight, and then the link pulls equally on both ends. An earlier version only pulled the lower parcel. That made energy from nothing, and the end of the rope cracked like a whip in quick turns.
 - **Right isn't always calm.** A real rope whips at its loose end too, so neighbours on ours also even out their speeds, as if it were a little stiff.
@@ -112,7 +115,8 @@ Keep the core and the recordings outside the repo, or delete them afterwards.
 - It has only run in one emulator, Genesis Plus GX. It's untested in others and on real hardware.
 - There are no automated tests in the repo. Earlier test scripts were throwaway.
 - The build can't import images yet, only music and WAV files. It also compiles only `main.c`.
-- The rope is only for show. It doesn't affect how the ship flies, and the parcels on it can't be lost or delivered.
+- The parcels can't be delivered yet, so there's nothing to win by keeping them.
+- The rope doesn't affect how the ship flies, only how high up the screen it is.
 - The song is still titled "Catch the Coins", from when you caught coins.
 
 ## Before sharing a build

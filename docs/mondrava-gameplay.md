@@ -86,19 +86,19 @@ It takes 10-15 minutes, about seven flights, and it ends. The rules stay the sam
 
 One playable step at a time. Stop and rethink if a step doesn't pass.
 
-1. **Parcels instead of fruit.** In the launch tunnel they stick to the rope instead of being smashed. *You can tell the colours apart while flying.*
-2. **Rocks that cut the rope,** and the lost cargo tumbling away. *You can say why you lost each parcel, and you want another go.*
+1. **Parcels instead of fruit** (built). In the launch tunnel they stick to the rope instead of being smashed. *You can tell the colours apart while flying.*
+2. **Rocks that cut the rope,** and the lost cargo tumbling away (built, not judged yet). *You can say why you lost each parcel, and you want another go.*
 3. **The end of the rope catches.** *You swing it on purpose.*
 4. **One whole flight** with an order, a handover and a stamp. *It feels finished, and a missed parcel is your own fault.*
 5. **More flights,** customs and the ending. *The last flight is hard without any new rules.*
 
-Step 2 needs about eight rocks on screen. A single rock proves nothing, because cargo follows the ship's path and nearly always clears it.
+Step 2 has about eight rocks on screen. A single rock proves nothing, because cargo follows the ship's path and nearly always clears it. With a full rope in the finished step, a simulated pilot who only protects the ship was hit about 12 times a minute, and one who protects the rope too about once. If it feels too empty or too crowded, change `ROCK_INTERVAL_FRAMES` in `main.c`.
 
 The owner decides whether a step passes. It also helps to hand the controller to someone new, say nothing, and ask "What just happened?" after their first cut. If they can't answer, make the cut clearer before judging whether the game is fun.
 
 ## Open questions
 
-- **Is it fun to protect a long rope while watching for rocks ahead?** This is the biggest risk, and step 2 answers it.
+- **Is it fun to protect a long rope while watching for rocks ahead?** This is the biggest risk. Step 2 is built, so now it can be answered by playing.
 - Is it funny or annoying to miss the hatch after a whole flight? It should start out wide enough that it's hard to miss everything.
 - What should the ship look like? It's still a blue block.
 - Does the same tune wear out after seven flights?
@@ -110,8 +110,10 @@ The owner decides whether a step passes. It also helps to hand the controller to
 - **The launch,** in time with the drums and different each time. Whatever you touch in the tunnel sticks to the rope.
 - **The rope,** with up to eight parcels, heavy and slow to swing. Only the ship catches.
 - **The parcels,** in all four colours. The colour doesn't matter yet.
+- **The rocks,** at random places, starting once the tunnel is gone. They keep a ship's width away from each other and from the falling parcel. They aren't put together from formations yet and don't follow the music.
+- **The cut.** The game freezes for a sixth of a second with the rock and everything it takes in white. Then the lost cargo tumbles away and the ship sinks back down. Each rock only hits once.
 
-There are no rocks, orders or platforms, and nothing can be lost.
+There are no orders or platforms, and the flight never ends.
 
 ## Why it looks like this
 
@@ -131,7 +133,7 @@ It also showed:
 
 And for the hardware:
 
-- **It fits.** With a full rope and twelve 32x32 rocks, the worst frame took 48% of the time available.
+- **It fits.** With a full rope and twelve 32x32 rocks, the worst frame took 48% of the time available. In the game, with ten 16x16 rocks, it's 44%.
 - **The VDP shows 20 sprites per line.** The ship and a full rope use up to 9 of them, which leaves 11 for rocks and loose parcels.
 
 Ideas we dropped, and why:

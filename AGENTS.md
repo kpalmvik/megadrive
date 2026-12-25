@@ -55,7 +55,7 @@ Each game has two: `title.png` shows the title screen and `screenshot.png` shows
 
 1. Run `npm run build`, so the ROM matches the code you are committing.
 2. Capture the ROM with the script below, which overwrites both pictures in the game's folder. Don't add dated or numbered copies.
-3. Look at both pictures. `title.png` should show all the letters in place and PRESS START. `screenshot.png` should show the ship towing six parcels on a swinging rope. The change should be visible in the one it affects. If not, adjust the frames and buttons.
+3. Look at both pictures. `title.png` should show all the letters in place and PRESS START. `screenshot.png` should show the ship towing six parcels on a swinging rope among the rocks. The change should be visible in the one it affects. If not, adjust the frames and buttons.
 4. Check that the README shows both, title first, right after the paragraph that introduces the game, and that their alt texts still describe them. Add any that is missing: `![What the picture shows](mondrava/title.png)`.
 
 Install the emulator packages in a temporary folder, as described in [the design guide](docs/designing-a-game.md#measuring-in-node). Save this there as `screenshot.mjs` and run `node screenshot.mjs /path/to/mondrava.bin /path/to/megadrive/mondrava`:
@@ -77,13 +77,13 @@ const capture = (name) => writeFileSync(`${folder}/${name}`, Buffer.from(host.sc
 play(120);
 capture("title.png");
 play(2, { start: true });
-play(390);
-play(44, { right: true });
-play(39);
-play(15, { right: true });
-play(74);
-play(28, { left: true });
-play(12, { right: true });
+play(398);
+play(43, { right: true });
+play(33);
+play(22, { left: true });
+play(18, { right: true });
+play(16, { left: true });
+play(60, { right: true });
 capture("screenshot.png");
 ```
 
@@ -98,6 +98,7 @@ The same ROM, frames and buttons give the same files, byte for byte. If neither 
 - Our tiles start at `TILE_USER_INDEX`. Lower numbers belong to SGDK.
 - `int` is 32 bits, and dividing 32-bit numbers is about four times slower than `u16 / u16`. That includes `50000 / x`, even with the literal cast to `u16`. Use `divu()` and `modu()` when the quotient fits in 16 bits.
 - `fix16` only holds values within ±512. Use `fix32` for positions in a scrolling level.
+- `F32_toRoundedInt()` and its relatives are real function calls, because only SGDK's own files see their code. In a loop, add and shift instead, as `nearestPixel` does.
 - `random()` is a fixed sequence. It only varies between plays because SGDK seeds it from the clock at the first button press, usually Start on the title screen. A test that presses its first button on the same frame always sees the same parcels.
 
 ### Resources and sound
@@ -108,7 +109,7 @@ The same ROM, frames and buttons give the same files, byte for byte. If neither 
 - `THEME_INTRO_FRAMES` in `main.c` decides when the launch tunnel blows away and the first parcel in space falls. `drumHits` lists every drum hit before that. Both must match the part before the loop in `theme.mml`, and nothing checks that they do.
 - Right after `XGM2_play()`, `XGM2_getElapsed()` still returns the previous tune's time. `startTheme` waits until it has started over. Test with both short and long waits on the title screen, because the old time can be anything.
 - WAV files must be 16-bit mono at 13300 Hz.
-- The drums play on PCM channel 1, so sound effects use channel 2 or 3.
+- The drums play on PCM channel 1, so sound effects use channel 2 or 3. Catching uses 2 and crashing uses 3, so neither cuts off the other.
 - In MML, `mmlc` drops a loop point at time zero, and the music then stops after one pass. That's why every track plays the intro before `L`.
 - Drum letters in MML are resolved per track. A macro with drums needs its own `D20` or `D40`, even if the track calling it has one.
 - On the FM channels, MML `o5 a` is A4, 440 Hz: octaves are one lower than the number suggests.
