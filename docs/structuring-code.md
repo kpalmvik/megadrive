@@ -32,7 +32,7 @@ So let a module own its loop: call `ENEMIES_update()`, not `ENEMY_update(&enemie
 
 Extract a function when a name can say what a comment says now. `isCaught(&fruit, playerX)` needs no comment about overlapping by less than 8 pixels, and `RIGHTMOST_X` needs none about 312.
 
-- **Names say what the game does. Comments say what the console does,** and why the code has to be like this. No function name can explain sprite links, the vertical blank or why the score isn't redrawn every frame. Those comments are the learning text, so keep them.
+- **Names say what the game does. Comments say what the console does,** and why the code has to be like this. No function name can explain sprite links, the vertical blank or why a glint waits for it. Those comments are the learning text, so keep them.
 - **Make functions `static`** unless another file calls them.
 - **Pass values in and return the result** when a function works out a rule. It's then clear what it depends on, and it can be tested without the console.
 - **Don't extract a line that is already clear**, or split code that only makes sense read in order, such as the steps of a frame. The game loop should read as a list of those steps.
@@ -91,7 +91,7 @@ If calls between files ever cost too much, try these in order:
 
 1. **Compare `shasum mondrava.bin`.** Renaming, comments and moving the setup into functions gave an identical ROM. The same hash is proof, and nothing more is needed.
 2. **If the hash differs, replay both versions.** Most other extractions reorder a few instructions, which is fine. Feed both ROMs the same buttons and compare the `probe*` variables and the picture frame by frame, as described in [Measuring in Node](designing-a-game.md#measuring-in-node).
-3. **Keep drawing in the same order.** Text and background tiles go to the video chip at once, while the screen may be being drawn. Updating the boost bar before the score instead of after changed one picture in 1,300, with the same game state. Compare every frame, or you miss it.
-4. **Expect small differences in the launch.** The tunnel's floor follows the Z80's music clock, and any change in timing can make the game read it a moment earlier or later. The floor is then a fraction of a pixel off, and a few single pictures differ by a whole one. The `probe*` variables and all pictures after the launch should still match.
+3. **Keep drawing in the same order.** Text and background tiles go to the video chip at once, while the screen may be being drawn. Mondrava once had a boost bar and a score, and updating the bar first instead of last changed one picture in 1,300, with the same game state. Compare every frame, or you miss it.
+4. **Take the music clock out of the comparison.** The launch follows the Z80's clock, and any change in timing can make the game read it a moment earlier or later. The floor is then a fraction of a pixel off, and the stars can stay half a pixel ahead for the rest of the game. In a copy of both versions, let `isThemeIntroOver` and `updateTunnel` read `probeFrame` instead of `XGM2_getElapsed()`. What still differs is a few single pictures in the launch, where the floor is torn while the screen is being drawn.
 5. **Break the code on purpose and check that the replay notices.** Ours first missed a catch zone that was one pixel too narrow, because the player never stood right at the edge. It noticed once the test steered there.
 6. **Compare the frame time**, if the change is in the game loop.

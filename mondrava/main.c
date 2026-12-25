@@ -145,7 +145,6 @@ volatile s16 probeFruitX;
 volatile s16 probeFruitY;
 volatile u16 probeTowedCount;
 volatile s16 probeRopeEndX;
-volatile u16 probeScore;
 volatile u32 probeFrame;
 
 // ---- Graphics ----
@@ -509,16 +508,6 @@ static void loadTiles(void)
     VDP_loadTileData(shardTile, SHARD_TILE, 1, DMA);
 }
 
-// Turning a number into text is slow here, because every digit takes a division.
-// The VDP keeps showing the same tiles until we replace them, so call this only
-// when the score has changed, not every frame.
-static void drawScore(u16 score)
-{
-    char text[16];
-    sprintf(text, "SCORE %u  ", score);
-    VDP_drawText(text, 1, 1);
-}
-
 // Sprites are small images that can be at any pixel position. This only updates a
 // list in our own memory, so nothing changes on screen yet.
 static void placeSprite(u16 sprite, s16 x, s16 y, u16 tile)
@@ -821,8 +810,8 @@ static void drawStar(u16 scrollColumn)
     VDP_setTileMapXY(BG_B, TILE_ATTR_FULL(PAL0, FALSE, flipV, flipH, tile), column, row);
 }
 
-// Layer A gets scroll columns too, but SGDK has set them all to 0 and we never change
-// them, so the text stays where it is.
+// Layer A gets scroll columns too, but SGDK has set them all to 0, so PRESS START stays
+// where it is.
 static void setUpStars(void)
 {
     VDP_setScrollingMode(HSCROLL_PLANE, VSCROLL_COLUMN);
@@ -1305,7 +1294,7 @@ static void shootIntoSpace(Tunnel* tunnel)
 // Clearing the whole floor takes too long for one frame, so it goes in four parts, hidden
 // by the flash.
 #define ROWS_CLEARED_PER_FRAME (BACKGROUND_ROWS / 4)
-_Static_assert(FLASH_FRAMES > 4, "The score is drawn after the flash, and the floor has to be gone by then");
+_Static_assert(FLASH_FRAMES > 4, "The flash has to hide the floor until all of it is gone");
 static void blowAwayFloor(Tunnel* tunnel)
 {
     for (u16 i = 0; i < 2; i++) tearSomePlate(tunnel);
@@ -1384,9 +1373,8 @@ static void openTunnel(const Tunnel* tunnel)
 
 // ---- The game ----
 
-static void collect(Rope* rope, u16 kind, u16* score)
+static void collect(Rope* rope, u16 kind)
 {
-    (*score)++;
     tieToEnd(rope, kind);
     playCatchSound();
 }
@@ -1397,7 +1385,6 @@ static void playGame(Stars* stars, u32 titleFrame)
     s16 playerY = PLAYER_START_Y;
     Rope rope = { .count = 0, .shipX = FIX32(playerX), .shipY = FIX32(playerY) };
     Fruit fruit = { .x = 240, .y = JUST_ABOVE_SCREEN, .kind = CHERRY };
-    u16 score = 0;
     // Too big for the stack, which is only 2.5 KB.
     static Tunnel tunnel;
     bool isTunnelShowing = TRUE;
@@ -1421,16 +1408,14 @@ static void playGame(Stars* stars, u32 titleFrame)
         {
             bool wasLaunching = isLaunching(&tunnel);
             updateTunnel(&tunnel, playerX);
-            if (wasLaunching && smashParcel(&tunnel, playerX, playerY)) collect(&rope, randomBelow(FRUIT_COUNT), &score);
-            if (wasLaunching && !isLaunching(&tunnel)) drawScore(score);
+            if (wasLaunching && smashParcel(&tunnel, playerX, playerY)) collect(&rope, randomBelow(FRUIT_COUNT));
             isTunnelShowing = !isShowOver(&tunnel);
         }
 
         if (tunnel.isInSpace) fruit.y += FALL_SPEED;
         if (isCaught(&fruit, playerX, playerY))
         {
-            collect(&rope, fruit.kind, &score);
-            drawScore(score);
+            collect(&rope, fruit.kind);
             dropNewFruit(&fruit);
         }
         else if (isBelowScreen(&fruit)) returnToTop(&fruit);
@@ -1450,7 +1435,6 @@ static void playGame(Stars* stars, u32 titleFrame)
         probeFruitY = fruit.y;
         probeTowedCount = rope.count;
         probeRopeEndX = rope.count == 0 ? playerX : F32_toRoundedInt(rope.fruits[rope.count - 1].x);
-        probeScore = score;
         probeFrame++;
 
         // Wait until the VDP has finished drawing the current picture. In the short

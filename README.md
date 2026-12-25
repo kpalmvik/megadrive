@@ -6,7 +6,7 @@ So far there is one: **[Mondrava](mondrava/)**, a working title. You fly a small
 
 ![The title MONDRAVA in large pink, orange and yellow letters on a starry night sky, with PRESS START below](mondrava/title.png)
 
-![A blue block in a starry night sky, towing six fruits on a rope that swings to one side, with the score at the top](mondrava/screenshot.png)
+![A blue block in a starry night sky, towing six fruits on a rope that swings to one side](mondrava/screenshot.png)
 
 [Mondrava's gameplay](docs/mondrava-gameplay.md) describes the game it's meant to become, which is quite different from what you can play today.
 
@@ -29,7 +29,7 @@ The first build after `npm ci` also downloads the browser emulator, so it needs 
 
 Press Start, which is the Enter key, to leave the title screen. The left and right arrow keys move the block. The ship starts in Mondrava's launch tunnel, which hasn't been serviced for a while. It falls apart in time with the drums, in a different way each time, while undelivered parcels tumble towards you. Fly into them and the fruit inside is tied to your rope. When the music's intro is over, what's left of the tunnel blows away and you're in space. Missing a fruit costs nothing: the same one falls again.
 
-Every fruit you catch is tied to the end of the rope, and the ship climbs to make room for it. The rope is full at eight fruits, when the ship is halfway up the screen. After that, a catch only gives a point.
+Every fruit you catch is tied to the end of the rope, and the ship climbs to make room for it. The rope is full at eight fruits, when the ship is halfway up the screen. After that, you can still catch fruit, but it isn't tied on.
 
 ## How it fits together
 
@@ -105,7 +105,7 @@ Keep the core and the recordings outside the repo, or delete them afterwards.
 
 - **Text formats work well.** Music as MML and tiles as hex digits can be written, reviewed and diffed like code.
 - **An agent can measure but not judge.** Recording each sound channel revealed a muddy bass and nearly inaudible hi-hats. Whether the tune is any good still takes a human.
-- **"It builds" isn't "it's good".** A game made with [Drive16](https://github.com/chrissotraidis/drive16), an AI game builder, was judged ["essentially an Atari game"](https://github.com/chrissotraidis/drive16/blob/main/docs/2026-07-17-genesis-feel-gap.md): jerky movement, no sound effects, single-image sprites, the default font and a background that never scrolls. Mondrava now has smooth movement, sound, a drifting background and its own title lettering, but still fails on images and uses the default font during play.
+- **"It builds" isn't "it's good".** A game made with [Drive16](https://github.com/chrissotraidis/drive16), an AI game builder, was judged ["essentially an Atari game"](https://github.com/chrissotraidis/drive16/blob/main/docs/2026-07-17-genesis-feel-gap.md): jerky movement, no sound effects, single-image sprites, the default font and a background that never scrolls. Mondrava now has smooth movement, sound, a drifting background and its own title lettering, but still fails on images and uses the default font for PRESS START.
 
 ## Known gaps
 

@@ -89,7 +89,7 @@ One playable step at a time. Stop and rethink if a step doesn't pass.
 1. **Parcels instead of fruit.** In the launch tunnel they stick to the rope instead of being smashed. *You can tell the colours apart while flying.*
 2. **Rocks that cut the rope,** and the lost cargo tumbling away. *You can say why you lost each parcel, and you want another go.*
 3. **The end of the rope catches.** *You swing it on purpose.*
-4. **One whole flight** with an order, a handover and a stamp. The score goes. *It feels finished, and a missed parcel is your own fault.*
+4. **One whole flight** with an order, a handover and a stamp. *It feels finished, and a missed parcel is your own fault.*
 5. **More flights,** customs and the ending. *The last flight is hard without any new rules.*
 
 Step 2 needs about eight rocks on screen. A single rock proves nothing, because cargo follows the ship's path and nearly always clears it.
@@ -109,7 +109,6 @@ The owner decides whether a step passes. It also helps to hand the controller to
 
 - **The launch,** in time with the drums and different each time. Smashed parcels put fruit on the rope.
 - **The rope,** with up to eight fruits, heavy and slow to swing. Only the ship catches.
-- **A score,** which will go.
 
 The cargo is still fruit. There are no rocks, orders or platforms, and nothing can be lost.
 
