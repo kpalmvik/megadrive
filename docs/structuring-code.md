@@ -44,14 +44,14 @@ Tidying Mondrava this way halved its commented lines, from 101 to 54, and cost 2
 
 Start in `main.c`. Break something out when at least one of these is true:
 
-- **It has its own state and rules, and the rest only asks it a few questions.** The boost is an example: start, how fast, how full.
+- **It has its own state and rules, and the rest only asks it a few questions.** The rope is an example: tie something to it, swing it, how many it holds.
 - **You keep changing it without touching the rest**, or changes to the rest keep breaking it.
 - **Data hides the code**, such as pages of tiles. Move the data first, since it's the easiest part.
 - **Another game needs it.** Copy it the first time. Share it when the copies have stayed alike, because two games seldom need the same thing.
 
 The number of lines isn't a reason. A long file you read from top to bottom teaches more than six files you jump between.
 
-Split by what things are in the game (`player.c`, `boost.c`), not by kind (`utils.c`, `constants.h`). Prefix public functions with the module, as SGDK does: `BOOST_update()`.
+Split by what things are in the game (`player.c`, `rope.c`), not by kind (`utils.c`, `constants.h`). Prefix public functions with the module, as SGDK does: `ROPE_update()`.
 
 ### Hardware is shared
 
@@ -92,5 +92,6 @@ If calls between files ever cost too much, try these in order:
 1. **Compare `shasum mondrava.bin`.** Renaming, comments and moving the setup into functions gave an identical ROM. The same hash is proof, and nothing more is needed.
 2. **If the hash differs, replay both versions.** Most other extractions reorder a few instructions, which is fine. Feed both ROMs the same buttons and compare the `probe*` variables and the picture frame by frame, as described in [Measuring in Node](designing-a-game.md#measuring-in-node).
 3. **Keep drawing in the same order.** Text and background tiles go to the video chip at once, while the screen may be being drawn. Updating the boost bar before the score instead of after changed one picture in 1,300, with the same game state. Compare every frame, or you miss it.
-4. **Break the code on purpose and check that the replay notices.** Ours first missed a catch zone that was one pixel too narrow, because the player never stood right at the edge. It noticed once the test steered there.
-5. **Compare the frame time**, if the change is in the game loop.
+4. **Expect small differences in the launch.** The tunnel's floor follows the Z80's music clock, and any change in timing can make the game read it a moment earlier or later. The floor is then a fraction of a pixel off, and a few single pictures differ by a whole one. The `probe*` variables and all pictures after the launch should still match.
+5. **Break the code on purpose and check that the replay notices.** Ours first missed a catch zone that was one pixel too narrow, because the player never stood right at the edge. It noticed once the test steered there.
+6. **Compare the frame time**, if the change is in the game loop.

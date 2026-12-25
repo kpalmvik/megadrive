@@ -87,7 +87,7 @@ It takes 10-15 minutes, about seven flights, and it ends. The rules stay the sam
 One playable step at a time. Stop and rethink if a step doesn't pass.
 
 1. **Parcels instead of fruit.** In the launch tunnel they stick to the rope instead of being smashed. *You can tell the colours apart while flying.*
-2. **Rocks that cut the rope,** and the lost cargo tumbling away. The boost goes here, so that we test the real game. *You can say why you lost each parcel, and you want another go.*
+2. **Rocks that cut the rope,** and the lost cargo tumbling away. *You can say why you lost each parcel, and you want another go.*
 3. **The end of the rope catches.** *You swing it on purpose.*
 4. **One whole flight** with an order, a handover and a stamp. The score goes. *It feels finished, and a missed parcel is your own fault.*
 5. **More flights,** customs and the ending. *The last flight is hard without any new rules.*
@@ -109,7 +109,7 @@ The owner decides whether a step passes. It also helps to hand the controller to
 
 - **The launch,** in time with the drums and different each time. Smashed parcels put fruit on the rope.
 - **The rope,** with up to eight fruits, heavy and slow to swing. Only the ship catches.
-- **A boost and a score,** which will both go.
+- **A score,** which will go.
 
 The cargo is still fruit. There are no rocks, orders or platforms, and nothing can be lost.
 
@@ -132,7 +132,7 @@ It also showed:
 And for the hardware:
 
 - **It fits.** With a full rope and twelve 32x32 rocks, the worst frame took 48% of the time available.
-- **The VDP shows 20 sprites per line.** The ship and a full rope use up to 9 of them, which leaves 11 for rocks and loose parcels. With the boost, the rope swings almost flat and uses 17.
+- **The VDP shows 20 sprites per line.** The ship and a full rope use up to 9 of them, which leaves 11 for rocks and loose parcels.
 
 Ideas we dropped, and why:
 
@@ -140,7 +140,7 @@ Ideas we dropped, and why:
 - **A platform that takes everything by itself.** You would only watch. Now the handover is the last test of flying with a rope.
 - **Extra items as protection.** An item's risk depends mostly on how far it hangs from the ship, not on what hangs below it.
 - **The score.** It would only tell players to grab everything.
-- **The boost.** It's older than the rope, and its bar sits where the order goes. It also makes the rope use up most of the sprites on a line.
+- **The boost.** Double speed for a second. It was older than the rope, and its bar sat where the order goes. It also made the rope swing almost flat, which used 17 of the 20 sprites on a line.
 - **Power-ups.** Steadier ropes, shields and bundled cargo weaken the one problem that makes the game interesting.
 - **Odd items with habits,** such as a goose and a piano. They didn't seem fun enough to be worth their extra rules.
 - **Bigger cargo, five items at 16x16 pixels.** It was mostly for the odd items, and the rope would have needed retuning.

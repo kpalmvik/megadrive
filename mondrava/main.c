@@ -23,18 +23,9 @@
 // The game moves once per frame, so speeds are in pixels per frame and times are
 // counted in frames. European consoles only show 50 frames per second, and the
 // whole game runs slower there.
-#define FRAMES_PER_SECOND 60
 #define PLAYER_SPEED 2
-#define PLAYER_BOOST_SPEED 4
 #define PLAYER_CLIMB_SPEED 1
 #define FALL_SPEED 2
-
-#define BOOST_SECONDS 1
-#define BOOST_REFILL_SECONDS 10
-#define BOOST_REFILL_PER_FRAME 1
-#define BOOST_FULL (BOOST_REFILL_SECONDS * FRAMES_PER_SECOND * BOOST_REFILL_PER_FRAME)
-#define BOOST_DRAIN_PER_FRAME (BOOST_FULL / (BOOST_SECONDS * FRAMES_PER_SECOND))
-_Static_assert(BOOST_FULL % BOOST_DRAIN_PER_FRAME == 0, "The boost only ends if it drains to exactly 0");
 
 // The ship climbs one link for each fruit it tows, so the end of the rope stays where
 // the ship started. The rope is full when the ship has reached its highest place.
@@ -42,11 +33,6 @@ _Static_assert(BOOST_FULL % BOOST_DRAIN_PER_FRAME == 0, "The boost only ends if 
 #define TOWED_MAX ((PLAYER_START_Y - PLAYER_HIGHEST_Y) / ROPE_LINK_LENGTH)
 
 // Backgrounds are grids of tiles, so positions on them count tiles, not pixels.
-#define BAR_COLUMN 29
-#define BAR_ROW 2
-#define BAR_TILES 10
-#define BAR_PIXELS (BAR_TILES * BLOCK_SIZE)
-
 // The VDP can scroll a background in 20 columns, each two tiles wide.
 #define SCROLL_COLUMNS 20
 #define SCROLL_COLUMN_TILES 2
@@ -94,7 +80,6 @@ enum { CHERRY, BANANA, ORANGE, GRAPES, STRAWBERRY, FRUIT_COUNT };
 // The sound driver can mix three samples, one per channel, with the music. The
 // drums use channel 1. A new sample cuts off the last one on the same channel.
 #define CATCH_CHANNEL SOUND_PCM_CH2
-#define BOOST_CHANNEL SOUND_PCM_CH3
 #define BURST_CHANNEL SOUND_PCM_CH3
 
 enum
@@ -113,9 +98,7 @@ enum
 // Tiles are numbered by their place in the VDP's memory. SGDK's own come first.
 #define PLAYER_TILE TILE_USER_INDEX
 #define FRUIT_TILES (PLAYER_TILE + 1)
-#define BAR_FILL_TILES (FRUIT_TILES + FRUIT_COUNT)
-#define BAR_FILL_LEVELS (BLOCK_SIZE + 1)
-#define STAR_TILES (BAR_FILL_TILES + BAR_FILL_LEVELS)
+#define STAR_TILES (FRUIT_TILES + FRUIT_COUNT)
 #define ROPE_KNOT_TILE (STAR_TILES + STAR_DISTANCE_COUNT)
 #define LETTER_TILES (ROPE_KNOT_TILE + 1)
 
@@ -163,7 +146,6 @@ volatile s16 probeFruitY;
 volatile u16 probeTowedCount;
 volatile s16 probeRopeEndX;
 volatile u16 probeScore;
-volatile u16 probeBoost;
 volatile u32 probeFrame;
 
 // ---- Graphics ----
@@ -298,20 +280,6 @@ static const u32 ropeKnotTile[8] = {
     0x00000000,
     0x00000000,
     0x00000000
-};
-
-// A tile can't be half drawn. To make the boost bar grow one pixel at a time, we
-// have a tile for each amount of fill, made by repeating one of these rows.
-static const u32 barFillRows[BAR_FILL_LEVELS] = {
-    0xBBBBBBBB,
-    0x3BBBBBBB,
-    0x33BBBBBB,
-    0x333BBBBB,
-    0x3333BBBB,
-    0x33333BBB,
-    0x333333BB,
-    0x3333333B,
-    0x33333333
 };
 
 static const u32 starTiles[STAR_DISTANCE_COUNT][8] = {
@@ -484,16 +452,6 @@ static void loadLetterColors(void)
     }
 }
 
-static void loadBarFillTiles(void)
-{
-    for (u16 level = 0; level < BAR_FILL_LEVELS; level++)
-    {
-        u32 tile[8];
-        for (u16 row = 0; row < 8; row++) tile[row] = barFillRows[level];
-        VDP_loadTileData(tile, BAR_FILL_TILES + level, 1, DMA);
-    }
-}
-
 // A sprite can be up to 4x4 tiles, but the VDP takes them column by column, not row by
 // row like the pictures in letters.h.
 static void loadLetterTiles(void)
@@ -542,7 +500,6 @@ static void loadTiles(void)
 {
     VDP_loadTileData(playerTile, PLAYER_TILE, 1, DMA);
     VDP_loadTileData(fruitTiles[0], FRUIT_TILES, FRUIT_COUNT, DMA);
-    loadBarFillTiles();
     VDP_loadTileData(starTiles[0], STAR_TILES, STAR_DISTANCE_COUNT, DMA);
     VDP_loadTileData(ropeKnotTile, ROPE_KNOT_TILE, 1, DMA);
     loadLetterTiles();
@@ -560,16 +517,6 @@ static void drawScore(u16 score)
     char text[16];
     sprintf(text, "SCORE %u  ", score);
     VDP_drawText(text, 1, 1);
-}
-
-static void drawBoostBar(u16 filledPixels)
-{
-    for (u16 i = 0; i < BAR_TILES; i++)
-    {
-        u16 filledInTile = min(filledPixels, BLOCK_SIZE);
-        VDP_setTileMapXY(BG_A, TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, BAR_FILL_TILES + filledInTile), BAR_COLUMN + i, BAR_ROW);
-        filledPixels -= filledInTile;
-    }
 }
 
 // Sprites are small images that can be at any pixel position. This only updates a
@@ -601,11 +548,6 @@ static void playCatchSound(void)
     XGM2_playPCM((const u8*) sfx_catch, sizeof(sfx_catch), CATCH_CHANNEL);
 }
 
-static void playBoostSound(void)
-{
-    XGM2_playPCM((const u8*) sfx_boost, sizeof(sfx_boost), BOOST_CHANNEL);
-}
-
 static void playBurstSound(void)
 {
     XGM2_playPCM((const u8*) sfx_burst, sizeof(sfx_burst), BURST_CHANNEL);
@@ -634,52 +576,11 @@ static bool isPressed(u16 joy, u16 button)
     return (joy & button) != 0;
 }
 
-static s16 movePlayer(s16 x, u16 joy, s16 speed)
+static s16 movePlayer(s16 x, u16 joy)
 {
-    if (isPressed(joy, BUTTON_LEFT)) x -= speed;
-    if (isPressed(joy, BUTTON_RIGHT)) x += speed;
+    if (isPressed(joy, BUTTON_LEFT)) x -= PLAYER_SPEED;
+    if (isPressed(joy, BUTTON_RIGHT)) x += PLAYER_SPEED;
     return clamp(x, 0, RIGHTMOST_X);
-}
-
-// ---- Boost ----
-
-typedef struct
-{
-    u16 charge;
-    bool active;
-    u16 barPixels;
-} Boost;
-
-static bool canStartBoost(const Boost* boost)
-{
-    return boost->charge == BOOST_FULL;
-}
-
-static void startBoost(Boost* boost)
-{
-    boost->active = TRUE;
-    playBoostSound();
-}
-
-static void updateBoost(Boost* boost)
-{
-    if (boost->active)
-    {
-        boost->charge -= BOOST_DRAIN_PER_FRAME;
-        if (boost->charge == 0) boost->active = FALSE;
-    }
-    else if (boost->charge < BOOST_FULL) boost->charge += BOOST_REFILL_PER_FRAME;
-}
-
-// The bar has fewer pixels than the boost has charge, so most frames while refilling
-// there is nothing to redraw. divu is a fast division for results that fit in 16
-// bits.
-static void updateBoostBar(Boost* boost)
-{
-    u16 barPixels = divu(boost->charge * BAR_PIXELS, BOOST_FULL);
-    if (barPixels == boost->barPixels) return;
-    boost->barPixels = barPixels;
-    drawBoostBar(barPixels);
 }
 
 static u16 randomBelow(u16 limit)
@@ -791,7 +692,8 @@ static void evenOutSpeeds(Rope* rope, fix32 shipSpeedX, fix32 shipSpeedY)
 
 // How much of a link has to go to make it 11 pixels again, in 1/32768ths. The exact
 // answer needs a square root, which is slow here. This is almost the same for links that
-// are only a little too long, and they never get far in one frame.
+// are only a little too long, and they never get far in one frame. divu is a fast
+// division for results that fit in 16 bits.
 static s16 excessShare(u32 lengthSquared)
 {
     u32 excess = lengthSquared - ROPE_LINK_LENGTH_SQUARED;
@@ -1482,13 +1384,6 @@ static void openTunnel(const Tunnel* tunnel)
 
 // ---- The game ----
 
-static void showStatus(u16 score, const Boost* boost)
-{
-    drawScore(score);
-    VDP_drawText("BOOST", BAR_COLUMN, BAR_ROW - 1);
-    drawBoostBar(boost->barPixels);
-}
-
 static void collect(Rope* rope, u16 kind, u16* score)
 {
     (*score)++;
@@ -1502,7 +1397,6 @@ static void playGame(Stars* stars, u32 titleFrame)
     s16 playerY = PLAYER_START_Y;
     Rope rope = { .count = 0, .shipX = FIX32(playerX), .shipY = FIX32(playerY) };
     Fruit fruit = { .x = 240, .y = JUST_ABOVE_SCREEN, .kind = CHERRY };
-    Boost boost = { .charge = BOOST_FULL, .active = FALSE, .barPixels = BAR_PIXELS };
     u16 score = 0;
     // Too big for the stack, which is only 2.5 KB.
     static Tunnel tunnel;
@@ -1520,8 +1414,7 @@ static void playGame(Stars* stars, u32 titleFrame)
     {
         u16 joy = JOY_readJoypad(JOY_1);
 
-        if (isPressed(joy, BUTTON_B) && canStartBoost(&boost)) startBoost(&boost);
-        playerX = movePlayer(playerX, joy, boost.active ? PLAYER_BOOST_SPEED : PLAYER_SPEED);
+        playerX = movePlayer(playerX, joy);
         playerY = climb(playerY, rope.count);
 
         if (isTunnelShowing)
@@ -1529,7 +1422,7 @@ static void playGame(Stars* stars, u32 titleFrame)
             bool wasLaunching = isLaunching(&tunnel);
             updateTunnel(&tunnel, playerX);
             if (wasLaunching && smashParcel(&tunnel, playerX, playerY)) collect(&rope, randomBelow(FRUIT_COUNT), &score);
-            if (wasLaunching && !isLaunching(&tunnel)) showStatus(score, &boost);
+            if (wasLaunching && !isLaunching(&tunnel)) drawScore(score);
             isTunnelShowing = !isShowOver(&tunnel);
         }
 
@@ -1543,9 +1436,6 @@ static void playGame(Stars* stars, u32 titleFrame)
         else if (isBelowScreen(&fruit)) returnToTop(&fruit);
 
         swingRope(&rope, playerX, playerY);
-
-        updateBoost(&boost);
-        if (!isLaunching(&tunnel)) updateBoostBar(&boost);
 
         moveStars(stars, tunnel.starRush);
 
@@ -1561,7 +1451,6 @@ static void playGame(Stars* stars, u32 titleFrame)
         probeTowedCount = rope.count;
         probeRopeEndX = rope.count == 0 ? playerX : F32_toRoundedInt(rope.fruits[rope.count - 1].x);
         probeScore = score;
-        probeBoost = boost.charge;
         probeFrame++;
 
         // Wait until the VDP has finished drawing the current picture. In the short

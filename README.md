@@ -6,7 +6,7 @@ So far there is one: **[Mondrava](mondrava/)**, a working title. You fly a small
 
 ![The title MONDRAVA in large pink, orange and yellow letters on a starry night sky, with PRESS START below](mondrava/title.png)
 
-![A blue block in a starry night sky, towing six fruits on a rope that swings to one side, with the score and a partly full boost bar at the top](mondrava/screenshot.png)
+![A blue block in a starry night sky, towing six fruits on a rope that swings to one side, with the score at the top](mondrava/screenshot.png)
 
 [Mondrava's gameplay](docs/mondrava-gameplay.md) describes the game it's meant to become, which is quite different from what you can play today.
 
@@ -31,18 +31,6 @@ Press Start, which is the Enter key, to leave the title screen. The left and rig
 
 Every fruit you catch is tied to the end of the rope, and the ship climbs to make room for it. The rope is full at eight fruits, when the ship is halfway up the screen. After that, a catch only gives a point.
 
-Button B, which is the Z key, gives a boost: double speed for one second. The bar at the top right drains while it lasts and then takes 10 seconds to fill up. You can boost again when it's full.
-
-In the browser page, the controller's buttons are on these keys:
-
-| Mega Drive | Keyboard |
-|---|---|
-| D-pad | Arrow keys |
-| A | A |
-| B | Z |
-| C | X |
-| Start | Enter |
-
 ## How it fits together
 
 | File in `mondrava/` | What it is |
@@ -52,7 +40,7 @@ In the browser page, the controller's buttons are on these keys:
 | [res/make_letters.py](mondrava/res/make_letters.py) | Draws those letters from a list of corners |
 | [res/title.mml](mondrava/res/title.mml), [res/theme.mml](mondrava/res/theme.mml) | The music for the title screen and the game as text: notes, instruments and drum patterns |
 | [res/title.vgm](mondrava/res/title.vgm), [res/theme.vgm](mondrava/res/theme.vgm) | The same music compiled to sound chip commands |
-| [res/make_samples.py](mondrava/res/make_samples.py) | Generates the drum, catch and boost sounds as WAV files |
+| [res/make_samples.py](mondrava/res/make_samples.py) | Generates the drum, catch and burst sounds as WAV files |
 | [res/resources.res](mondrava/res/resources.res) | Lists which sounds go into the ROM, and their names in C |
 | [page.html](mondrava/page.html) | Template for the browser page |
 | [build.ts](mondrava/build.ts) | Turns all of this into the ROM and the page |

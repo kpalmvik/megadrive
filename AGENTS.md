@@ -77,13 +77,12 @@ const capture = (name) => writeFileSync(`${folder}/${name}`, Buffer.from(host.sc
 play(120);
 capture("title.png");
 play(2, { start: true });
-play(9);
+play(390);
 play(44, { right: true });
-play(365);
-play(60, { b: true });
-play(27, { right: true });
-play(47);
-play(49, { left: true });
+play(41);
+play(114, { left: true });
+play(76);
+play(88, { right: true });
 play(20);
 play(28, { left: true });
 play(12, { right: true });

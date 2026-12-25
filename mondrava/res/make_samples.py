@@ -44,14 +44,6 @@ def snare_big(t):
     room = 0.45 * math.exp(-4 * t)
     return 0.8 * body * math.exp(-22 * t) + rng.uniform(-1, 1) * (0.7 * math.exp(-24 * t) + room)
 
-def boost(t):
-    # 220 Hz shooting up to 900, then sliding down as the boost runs out.
-    cycles = 900 * t - 680 / 14 * (1 - math.exp(-14 * t)) - 700 * max(0, t - 0.55) ** 2
-    phase = 2 * math.pi * cycles
-    tone = math.sin(phase) + 0.4 * math.sin(2 * phase) + 0.2 * math.sin(3 * phase)
-    air = 0.5 * rng.uniform(-1, 1) * min(1, t / 0.1)
-    return (tone + air) * min(1, t / 0.01) * (1 - t) ** 0.8
-
 def burst(t):
     # A cardboard box giving way: a dull thump and a few quick rips.
     rips = sum(math.exp(-90 * (t - at)) for at in (0, 0.035, 0.06, 0.1) if t >= at)
@@ -64,5 +56,4 @@ save("tom_high.wav", 0.24, tom_high, 1.0)
 save("tom_low.wav", 0.30, tom_low, 1.0)
 save("taiko.wav", 0.45, taiko, 1.0)
 save("snare_big.wav", 0.26, snare_big, 1.0)
-save("boost.wav", 1.0, boost, 0.55)
 save("burst.wav", 0.22, burst, 0.6)
