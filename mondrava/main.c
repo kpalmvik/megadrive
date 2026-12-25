@@ -525,10 +525,14 @@ typedef struct
 {
     TowedFruit fruits[TOWED_MAX];
     u16 count;
+    fix32 shipX;
 } Rope;
 
-#define ROPE_PULL_SHIFT 3
-#define ROPE_DRAG_SHIFT 2
+// Higher numbers make the cargo feel heavier, the rope floppier and the swinging last
+// longer, in that order.
+#define CARGO_WEIGHT_SHIFT 7
+#define ROPE_FLOPPINESS_SHIFT 3
+#define CARGO_GLIDE_SHIFT 6
 #define ROPE_MAX_SWING 9
 
 // How far down a link reaches when its lower end has swung this many pixels sideways.
@@ -536,30 +540,64 @@ typedef struct
 static const u8 linkHeights[ROPE_MAX_SWING + 1] = { 11, 11, 11, 11, 10, 10, 9, 8, 8, 6 };
 _Static_assert(ROPE_LINK_LENGTH == 11, "The table is only right for links of 11 pixels");
 
-static void tieToEnd(Rope* rope, u16 kind, s16 playerX)
+static void tieToEnd(Rope* rope, u16 kind)
 {
     if (rope->count == TOWED_MAX) return;
-    fix32 endX = rope->count == 0 ? FIX32(playerX) : rope->fruits[rope->count - 1].x;
-    rope->fruits[rope->count] = (TowedFruit) { .x = endX, .speed = 0, .kind = kind };
+    TowedFruit* fruit = &rope->fruits[rope->count];
+    if (rope->count == 0) *fruit = (TowedFruit) { .x = rope->shipX };
+    else *fruit = rope->fruits[rope->count - 1];
+    fruit->kind = kind;
     rope->count++;
 }
 
-// Each fruit is pulled towards the one before it, but keeps some of its speed and
-// swings past. The movement travels down the rope from the ship to the end.
-static void swingRope(Rope* rope, s16 playerX, s16 playerY)
+// A link pulls equally hard on both its ends. The first link is the tightest, because
+// it tows everything behind it, and the last only tows one fruit. That's why the rope
+// follows firmly near the ship and swings slowly at the end.
+static void pullLinks(Rope* rope, fix32 shipSpeed)
 {
-    fix32 aboveX = FIX32(playerX);
+    fix32 aboveX = rope->shipX;
+    fix32 aboveSpeed = shipSpeed;
+    for (u16 i = 0; i < rope->count; i++)
+    {
+        TowedFruit* fruit = &rope->fruits[i];
+        // Both fit in 16 bits, and the CPU can only multiply 16-bit numbers.
+        s16 sideways = aboveX - fruit->x;
+        s16 fruitsTowed = rope->count - i;
+        fix32 pull = (sideways * fruitsTowed) >> CARGO_WEIGHT_SHIFT;
+        pull += (aboveSpeed - fruit->speed) >> ROPE_FLOPPINESS_SHIFT;
+
+        aboveX = fruit->x;
+        aboveSpeed = fruit->speed;
+        fruit->speed += pull;
+        if (i > 0) rope->fruits[i - 1].speed -= pull;
+    }
+}
+
+// Nothing slows cargo down in space, but swinging forever is no fun, so it loses a
+// little speed. A link can't stretch, so at full swing it drags the fruit along.
+static void moveCargo(Rope* rope, s16 playerY)
+{
+    fix32 aboveX = rope->shipX;
     s16 aboveY = playerY;
     for (u16 i = 0; i < rope->count; i++)
     {
         TowedFruit* fruit = &rope->fruits[i];
-        fruit->speed += (aboveX - fruit->x) >> ROPE_PULL_SHIFT;
-        fruit->speed -= fruit->speed >> ROPE_DRAG_SHIFT;
-        fruit->x = clamp(fruit->x + fruit->speed, aboveX - FIX32(ROPE_MAX_SWING), aboveX + FIX32(ROPE_MAX_SWING));
+        fix32 oldX = fruit->x;
+        fruit->speed -= fruit->speed >> CARGO_GLIDE_SHIFT;
+        fruit->x = clamp(oldX + fruit->speed, aboveX - FIX32(ROPE_MAX_SWING), aboveX + FIX32(ROPE_MAX_SWING));
+        fruit->speed = fruit->x - oldX;
         fruit->y = aboveY + linkHeights[abs(F32_toInt(fruit->x) - F32_toInt(aboveX))];
         aboveX = fruit->x;
         aboveY = fruit->y;
     }
+}
+
+static void swingRope(Rope* rope, s16 playerX, s16 playerY)
+{
+    fix32 shipSpeed = FIX32(playerX) - rope->shipX;
+    rope->shipX = FIX32(playerX);
+    pullLinks(rope, shipSpeed);
+    moveCargo(rope, playerY);
 }
 
 static void placeRope(const Rope* rope, s16 playerX, s16 playerY)
@@ -783,7 +821,7 @@ static void playGame(Stars* stars)
 {
     s16 playerX = 152;
     s16 playerY = PLAYER_START_Y;
-    Rope rope = { .count = 0 };
+    Rope rope = { .count = 0, .shipX = FIX32(playerX) };
     Fruit fruit = { .x = 240, .y = JUST_ABOVE_SCREEN, .kind = CHERRY };
     Boost boost = { .charge = BOOST_FULL, .active = FALSE, .barPixels = BAR_PIXELS };
     u16 score = 0;
@@ -819,7 +857,7 @@ static void playGame(Stars* stars)
             score++;
             drawScore(score);
             playCatchSound();
-            tieToEnd(&rope, fruit.kind, playerX);
+            tieToEnd(&rope, fruit.kind);
             dropNewFruit(&fruit);
         }
         else if (isBelowScreen(&fruit)) returnToTop(&fruit);
