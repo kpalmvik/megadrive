@@ -617,9 +617,38 @@ static s16 excessShare(u32 lengthSquared)
     return divu(excess << 8, sum >> 7);
 }
 
+static void glide(TowedParcel* parcel)
+{
+    parcel->speedX -= (parcel->speedX * CARGO_DRAG) >> CARGO_DRAG_SHIFT;
+    parcel->speedY -= (parcel->speedY * CARGO_DRAG) >> CARGO_DRAG_SHIFT;
+    parcel->speedY += ENGINE_PUSH;
+    parcel->x += parcel->speedX;
+    parcel->y += parcel->speedY;
+}
+
 // Everything glides on by itself until its link is tight. Then the link pulls the parcel
 // back, and pulls the one above just as hard the other way. Without that second pull,
-// the rope would gain energy from nothing and crack like a whip.
+// the rope would gain energy from nothing and crack like a whip. The ship is too heavy to
+// be pulled, so there is no parcel above the first one.
+static void pullTight(TowedParcel* above, fix32 aboveX, fix32 aboveY, TowedParcel* parcel)
+{
+    s16 linkX = (parcel->x - aboveX) >> FIX32_TO_LINK_UNITS_SHIFT;
+    s16 linkY = (parcel->y - aboveY) >> FIX32_TO_LINK_UNITS_SHIFT;
+    u32 lengthSquared = muls(linkX, linkX) + muls(linkY, linkY);
+    if (lengthSquared <= ROPE_LINK_LENGTH_SQUARED) return;
+
+    s16 share = excessShare(lengthSquared);
+    fix32 pullX = muls(linkX, share) >> (15 - FIX32_TO_LINK_UNITS_SHIFT);
+    fix32 pullY = muls(linkY, share) >> (15 - FIX32_TO_LINK_UNITS_SHIFT);
+    parcel->x -= pullX;
+    parcel->y -= pullY;
+    parcel->speedX -= pullX;
+    parcel->speedY -= pullY;
+    if (!above) return;
+    above->speedX += pullX;
+    above->speedY += pullY;
+}
+
 static void moveCargo(Rope* rope)
 {
     fix32 aboveX = rope->shipX;
@@ -628,30 +657,8 @@ static void moveCargo(Rope* rope)
     TowedParcel* parcel = rope->parcels;
     for (u16 i = rope->count; i > 0; i--)
     {
-        parcel->speedX -= (parcel->speedX * CARGO_DRAG) >> CARGO_DRAG_SHIFT;
-        parcel->speedY -= (parcel->speedY * CARGO_DRAG) >> CARGO_DRAG_SHIFT;
-        parcel->speedY += ENGINE_PUSH;
-        parcel->x += parcel->speedX;
-        parcel->y += parcel->speedY;
-
-        s16 linkX = (parcel->x - aboveX) >> FIX32_TO_LINK_UNITS_SHIFT;
-        s16 linkY = (parcel->y - aboveY) >> FIX32_TO_LINK_UNITS_SHIFT;
-        u32 lengthSquared = muls(linkX, linkX) + muls(linkY, linkY);
-        if (lengthSquared > ROPE_LINK_LENGTH_SQUARED)
-        {
-            s16 share = excessShare(lengthSquared);
-            fix32 pullX = muls(linkX, share) >> (15 - FIX32_TO_LINK_UNITS_SHIFT);
-            fix32 pullY = muls(linkY, share) >> (15 - FIX32_TO_LINK_UNITS_SHIFT);
-            parcel->x -= pullX;
-            parcel->y -= pullY;
-            parcel->speedX -= pullX;
-            parcel->speedY -= pullY;
-            if (above)
-            {
-                above->speedX += pullX;
-                above->speedY += pullY;
-            }
-        }
+        glide(parcel);
+        pullTight(above, aboveX, aboveY, parcel);
         aboveX = parcel->x;
         aboveY = parcel->y;
         above = parcel++;
