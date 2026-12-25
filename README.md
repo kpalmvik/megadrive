@@ -2,11 +2,11 @@
 
 Small games for the Sega Mega Drive (Genesis), written in C with an AI coding agent. The point is to learn how the console works, not only to end up with games.
 
-So far there is one: **[Mondrava](mondrava/)**, a working title. You move a block sideways and catch falling fruit, to a soundtrack played by the console's own sound chips.
+So far there is one: **[Mondrava](mondrava/)**, a working title. You fly a small ship, for now a blue block, and tow the fruit you catch behind it on a swinging rope, to a soundtrack played by the console's own sound chips.
 
 ![The title MONDRAVA in large pink, orange and yellow letters on a starry night sky, with PRESS START below](mondrava/title.png)
 
-![A blue block at the bottom of a starry night sky with the word CHARGING in the middle, and the score and a half-empty boost bar at the top](mondrava/screenshot.png)
+![A blue block in a starry night sky, towing six fruits on a rope that swings to one side, with the score and a partly full boost bar at the top](mondrava/screenshot.png)
 
 ## Build and play
 
@@ -26,6 +26,8 @@ The build takes a couple of seconds and makes two files:
 The first build after `npm ci` also downloads the browser emulator, so it needs a connection.
 
 Press Start, which is the Enter key, to leave the title screen. The left and right arrow keys move the block. The screen says CHARGING during the music's intro, and the first fruit falls when the tune starts. Missing a fruit costs nothing: the same one falls again.
+
+Every fruit you catch is tied to the end of the rope, and the ship climbs to make room for it. The rope is full at eight fruits, when the ship is halfway up the screen. After that, a catch only gives a point.
 
 Button B, which is the Z key, gives a boost: double speed for one second. The bar at the top right drains while it lasts and then takes 10 seconds to fill up. You can boost again when it's full.
 
@@ -90,6 +92,7 @@ Keep the core and the recordings outside the repo, or delete them afterwards.
 - **Things can move without changing a pixel.** The glint across the title only changes colours. The letters are drawn in stripes, and each stripe turns white in turn. Every sprite uses one palette, so the letters the glint is passing switch to one of their own.
 - **A tile is just numbers.** Each pixel is one hex digit, so a row of eight fits in one `u32`, and you can see the shape in the source. One digit also means at most 16 colours, and in sprites colour 0 is transparent.
 - **Everything follows the screen.** Each frame, the game reads the controller, updates, describes the next picture and waits for the screen to finish. Speeds are counted per frame, so the game runs slower on 50 Hz European consoles.
+- **A rope is a row of springs.** Each fruit is pulled sideways towards the one before it, but keeps some speed and swings past, so a turn travels down the rope. A small table says how far down each link then reaches, because a square root is slow here.
 - **There are two processors.** The 68000 runs the game, while the Z80 plays the music almost for free.
 - **The music can be the clock.** The Z80 counts the frames it has played, so the first fruit falls on the tune's first beat, at 50 Hz too. But starting a tune only leaves the Z80 a message, and until it's read, the clock still shows the previous tune's time.
 - **The limits shape the design.** There is 64 KB of RAM and no floating point hardware. The screen shows at most 80 sprites, 20 on any one line, and only about 7 KB of graphics can be sent per frame. [Designing a game](docs/designing-a-game.md) has the full list, with measured costs.
@@ -115,7 +118,7 @@ Keep the core and the recordings outside the repo, or delete them afterwards.
 - It has only run in one emulator, Genesis Plus GX. It's untested in others and on real hardware.
 - There are no automated tests in the repo. Earlier test scripts were throwaway.
 - The build can't import images yet, only music and WAV files. It also compiles only `main.c`.
-- A fruit can still be caught after it has dropped below the player, because the game only checks that it has fallen far enough.
+- The rope is only for show. It doesn't affect how the ship flies, and the fruit on it can't be lost or delivered.
 - The song is still titled "Catch the Coins", from when the fruit were coins.
 
 ## Before sharing a build

@@ -16,7 +16,8 @@
 #define SCREEN_HEIGHT 224
 #define BLOCK_SIZE 8
 #define RIGHTMOST_X (SCREEN_WIDTH - BLOCK_SIZE)
-#define PLAYER_Y 200
+#define PLAYER_START_Y 200
+#define PLAYER_HIGHEST_Y (SCREEN_HEIGHT / 2)
 #define JUST_ABOVE_SCREEN (-BLOCK_SIZE)
 
 // The game moves once per frame, so speeds are in pixels per frame and times are
@@ -25,6 +26,7 @@
 #define FRAMES_PER_SECOND 60
 #define PLAYER_SPEED 2
 #define PLAYER_BOOST_SPEED 4
+#define PLAYER_CLIMB_SPEED 1
 #define FALL_SPEED 2
 
 #define BOOST_SECONDS 1
@@ -33,6 +35,11 @@
 #define BOOST_FULL (BOOST_REFILL_SECONDS * FRAMES_PER_SECOND * BOOST_REFILL_PER_FRAME)
 #define BOOST_DRAIN_PER_FRAME (BOOST_FULL / (BOOST_SECONDS * FRAMES_PER_SECOND))
 _Static_assert(BOOST_FULL % BOOST_DRAIN_PER_FRAME == 0, "The boost only ends if it drains to exactly 0");
+
+// The ship climbs one link for each fruit it tows, so the end of the rope stays where
+// the ship started. The rope is full when the ship has reached its highest place.
+#define ROPE_LINK_LENGTH 11
+#define TOWED_MAX ((PLAYER_START_Y - PLAYER_HIGHEST_Y) / ROPE_LINK_LENGTH)
 
 // Backgrounds are grids of tiles, so positions on them count tiles, not pixels.
 #define BAR_COLUMN 29
@@ -76,7 +83,14 @@ enum { CHERRY, BANANA, ORANGE, GRAPES, STRAWBERRY, FRUIT_COUNT };
 #define CATCH_CHANNEL SOUND_PCM_CH2
 #define BOOST_CHANNEL SOUND_PCM_CH3
 
-enum { PLAYER_SPRITE, FRUIT_SPRITE, SPRITE_COUNT };
+enum
+{
+    PLAYER_SPRITE,
+    FRUIT_SPRITE,
+    TOWED_SPRITES,
+    ROPE_KNOT_SPRITES = TOWED_SPRITES + TOWED_MAX,
+    SPRITE_COUNT = ROPE_KNOT_SPRITES + TOWED_MAX
+};
 
 // Tiles are numbered by their place in the VDP's memory. SGDK's own come first.
 #define PLAYER_TILE TILE_USER_INDEX
@@ -84,7 +98,8 @@ enum { PLAYER_SPRITE, FRUIT_SPRITE, SPRITE_COUNT };
 #define BAR_FILL_TILES (FRUIT_TILES + FRUIT_COUNT)
 #define BAR_FILL_LEVELS (BLOCK_SIZE + 1)
 #define STAR_TILES (BAR_FILL_TILES + BAR_FILL_LEVELS)
-#define LETTER_TILES (STAR_TILES + STAR_DISTANCE_COUNT)
+#define ROPE_KNOT_TILE (STAR_TILES + STAR_DISTANCE_COUNT)
+#define LETTER_TILES (ROPE_KNOT_TILE + 1)
 
 // The VDP has four palettes. The game uses the first, and the title the others.
 #define STILL_LETTER_PALETTE PAL1
@@ -116,6 +131,11 @@ enum
 #define PROBE_SETUP_DONE 0x4D444F4B   // "MDOK" in ASCII
 volatile u32 probeMagic;
 volatile s16 probePlayerX;
+volatile s16 probePlayerY;
+volatile s16 probeFruitX;
+volatile s16 probeFruitY;
+volatile u16 probeTowedCount;
+volatile s16 probeRopeEndX;
 volatile u16 probeScore;
 volatile u16 probeBoost;
 volatile u32 probeFrame;
@@ -186,6 +206,17 @@ static const u32 fruitTiles[FRUIT_COUNT][8] = {
         0x00545500,
         0x00055000
     }
+};
+
+static const u32 ropeKnotTile[8] = {
+    0x00000000,
+    0x00000000,
+    0x00000000,
+    0x000CC000,
+    0x000CC000,
+    0x00000000,
+    0x00000000,
+    0x00000000
 };
 
 // A tile can't be half drawn. To make the boost bar grow one pixel at a time, we
@@ -315,6 +346,7 @@ static void loadTiles(void)
     VDP_loadTileData(fruitTiles[0], FRUIT_TILES, FRUIT_COUNT, DMA);
     loadBarFillTiles();
     VDP_loadTileData(starTiles[0], STAR_TILES, STAR_DISTANCE_COUNT, DMA);
+    VDP_loadTileData(ropeKnotTile, ROPE_KNOT_TILE, 1, DMA);
     loadLetterTiles();
 }
 
@@ -349,10 +381,14 @@ static void placeSprite(u16 sprite, s16 x, s16 y, u16 tile)
 // The VDP finds sprites by following links from one to the next, starting at
 // sprite 0. A link back to 0 ends the list. It's sent to the VDP at the next
 // vertical blank.
+static void linkSprites(void)
+{
+    for (u16 sprite = 0; sprite < SPRITE_COUNT; sprite++)
+        VDP_setSpriteLink(sprite, sprite + 1 < SPRITE_COUNT ? sprite + 1 : 0);
+}
+
 static void sendSprites(void)
 {
-    VDP_setSpriteLink(PLAYER_SPRITE, FRUIT_SPRITE);
-    VDP_setSpriteLink(FRUIT_SPRITE, 0);
     VDP_updateSprites(SPRITE_COUNT, DMA_QUEUE);
 }
 
@@ -450,11 +486,11 @@ typedef struct
     u16 kind;
 } Fruit;
 
-static bool isCaught(const Fruit* fruit, s16 playerX)
+static bool isCaught(const Fruit* fruit, s16 playerX, s16 playerY)
 {
-    bool hasFallenToPlayer = fruit->y >= PLAYER_Y - BLOCK_SIZE;
+    bool overlapsVertically = abs(fruit->y - playerY) <= BLOCK_SIZE;
     bool overlapsSideways = abs(fruit->x - playerX) < BLOCK_SIZE;
-    return hasFallenToPlayer && overlapsSideways;
+    return overlapsVertically && overlapsSideways;
 }
 
 static bool isBelowScreen(const Fruit* fruit)
@@ -472,6 +508,88 @@ static void dropNewFruit(Fruit* fruit)
     returnToTop(fruit);
     fruit->x = randomBelow(RIGHTMOST_X);
     fruit->kind = randomBelow(FRUIT_COUNT);
+}
+
+// ---- Rope ----
+
+// Swinging needs smaller steps than whole pixels. A fix32 counts in 1/1024 pixels, so
+// adding is as fast as for any other 32-bit number, and shifting right divides.
+typedef struct
+{
+    fix32 x, speed;
+    s16 y;
+    u16 kind;
+} TowedFruit;
+
+typedef struct
+{
+    TowedFruit fruits[TOWED_MAX];
+    u16 count;
+} Rope;
+
+#define ROPE_PULL_SHIFT 3
+#define ROPE_DRAG_SHIFT 2
+#define ROPE_MAX_SWING 9
+
+// How far down a link reaches when its lower end has swung this many pixels sideways.
+// That's Pythagoras, but a square root is slow here, so the answers are in a table.
+static const u8 linkHeights[ROPE_MAX_SWING + 1] = { 11, 11, 11, 11, 10, 10, 9, 8, 8, 6 };
+_Static_assert(ROPE_LINK_LENGTH == 11, "The table is only right for links of 11 pixels");
+
+static void tieToEnd(Rope* rope, u16 kind, s16 playerX)
+{
+    if (rope->count == TOWED_MAX) return;
+    fix32 endX = rope->count == 0 ? FIX32(playerX) : rope->fruits[rope->count - 1].x;
+    rope->fruits[rope->count] = (TowedFruit) { .x = endX, .speed = 0, .kind = kind };
+    rope->count++;
+}
+
+// Each fruit is pulled towards the one before it, but keeps some of its speed and
+// swings past. The movement travels down the rope from the ship to the end.
+static void swingRope(Rope* rope, s16 playerX, s16 playerY)
+{
+    fix32 aboveX = FIX32(playerX);
+    s16 aboveY = playerY;
+    for (u16 i = 0; i < rope->count; i++)
+    {
+        TowedFruit* fruit = &rope->fruits[i];
+        fruit->speed += (aboveX - fruit->x) >> ROPE_PULL_SHIFT;
+        fruit->speed -= fruit->speed >> ROPE_DRAG_SHIFT;
+        fruit->x = clamp(fruit->x + fruit->speed, aboveX - FIX32(ROPE_MAX_SWING), aboveX + FIX32(ROPE_MAX_SWING));
+        fruit->y = aboveY + linkHeights[abs(F32_toInt(fruit->x) - F32_toInt(aboveX))];
+        aboveX = fruit->x;
+        aboveY = fruit->y;
+    }
+}
+
+static void placeRope(const Rope* rope, s16 playerX, s16 playerY)
+{
+    s16 aboveX = playerX;
+    s16 aboveY = playerY;
+    for (u16 i = 0; i < rope->count; i++)
+    {
+        s16 x = F32_toInt(rope->fruits[i].x);
+        s16 y = rope->fruits[i].y;
+        placeSprite(TOWED_SPRITES + i, x, y, FRUIT_TILES + rope->fruits[i].kind);
+        placeSprite(ROPE_KNOT_SPRITES + i, (aboveX + x) / 2, (aboveY + y) / 2, ROPE_KNOT_TILE);
+        aboveX = x;
+        aboveY = y;
+    }
+}
+
+static void hideRope(void)
+{
+    for (u16 i = 0; i < TOWED_MAX; i++)
+    {
+        placeSprite(TOWED_SPRITES + i, 0, SCREEN_HEIGHT, ROPE_KNOT_TILE);
+        placeSprite(ROPE_KNOT_SPRITES + i, 0, SCREEN_HEIGHT, ROPE_KNOT_TILE);
+    }
+}
+
+static s16 climb(s16 playerY, u16 towedCount)
+{
+    s16 goalY = PLAYER_START_Y - towedCount * ROPE_LINK_LENGTH;
+    return max(playerY - PLAYER_CLIMB_SPEED, goalY);
 }
 
 // ---- Stars ----
@@ -664,6 +782,8 @@ static void hideCharging(void)
 static void playGame(Stars* stars)
 {
     s16 playerX = 152;
+    s16 playerY = PLAYER_START_Y;
+    Rope rope = { .count = 0 };
     Fruit fruit = { .x = 240, .y = JUST_ABOVE_SCREEN, .kind = CHERRY };
     Boost boost = { .charge = BOOST_FULL, .active = FALSE, .barPixels = BAR_PIXELS };
     u16 score = 0;
@@ -672,6 +792,9 @@ static void playGame(Stars* stars)
     drawScore(score);
     VDP_drawText("BOOST", BAR_COLUMN, BAR_ROW - 1);
     drawBoostBar(boost.barPixels);
+
+    hideRope();
+    linkSprites();
 
     showCharging();
     startTheme();
@@ -682,6 +805,7 @@ static void playGame(Stars* stars)
 
         if (isPressed(joy, BUTTON_B) && canStartBoost(&boost)) startBoost(&boost);
         playerX = movePlayer(playerX, joy, boost.active ? PLAYER_BOOST_SPEED : PLAYER_SPEED);
+        playerY = climb(playerY, rope.count);
 
         if (charging && isThemeIntroOver())
         {
@@ -690,25 +814,34 @@ static void playGame(Stars* stars)
         }
 
         if (!charging) fruit.y += FALL_SPEED;
-        if (isCaught(&fruit, playerX))
+        if (isCaught(&fruit, playerX, playerY))
         {
             score++;
             drawScore(score);
             playCatchSound();
+            tieToEnd(&rope, fruit.kind, playerX);
             dropNewFruit(&fruit);
         }
         else if (isBelowScreen(&fruit)) returnToTop(&fruit);
+
+        swingRope(&rope, playerX, playerY);
 
         updateBoost(&boost);
         updateBoostBar(&boost);
 
         moveStars(stars);
 
-        placeSprite(PLAYER_SPRITE, playerX, PLAYER_Y, PLAYER_TILE);
+        placeSprite(PLAYER_SPRITE, playerX, playerY, PLAYER_TILE);
         placeSprite(FRUIT_SPRITE, fruit.x, fruit.y, FRUIT_TILES + fruit.kind);
+        placeRope(&rope, playerX, playerY);
         sendSprites();
 
         probePlayerX = playerX;
+        probePlayerY = playerY;
+        probeFruitX = fruit.x;
+        probeFruitY = fruit.y;
+        probeTowedCount = rope.count;
+        probeRopeEndX = rope.count == 0 ? playerX : F32_toInt(rope.fruits[rope.count - 1].x);
         probeScore = score;
         probeBoost = boost.charge;
         probeFrame++;

@@ -53,7 +53,7 @@ Each game has two: `title.png` shows the title screen and `screenshot.png` shows
 
 1. Run `npm run build`, so the ROM matches the code you are committing.
 2. Capture the ROM with the script below, which overwrites both pictures in the game's folder. Don't add dated or numbered copies.
-3. Look at both pictures. `title.png` should show all the letters in place and PRESS START. `screenshot.png` should show the game being played. The change should be visible in the one it affects. If not, adjust the frames and buttons.
+3. Look at both pictures. `title.png` should show all the letters in place and PRESS START. `screenshot.png` should show the ship towing six fruits on a swinging rope. The change should be visible in the one it affects. If not, adjust the frames and buttons.
 4. Check that the README shows both, title first, right after the paragraph that introduces the game, and that their alt texts still describe them. Add any that is missing: `![What the picture shows](mondrava/title.png)`.
 
 Install the emulator packages in a temporary folder, as described in [the design guide](docs/designing-a-game.md#measuring-in-node). Save this there as `screenshot.mjs` and run `node screenshot.mjs /path/to/mondrava.bin /path/to/megadrive/mondrava`:
@@ -75,10 +75,17 @@ const capture = (name) => writeFileSync(`${folder}/${name}`, Buffer.from(host.sc
 play(120);
 capture("title.png");
 play(2, { start: true });
-play(12);
 play(44, { right: true });
-play(90);
-play(30, { left: true, b: true });
+play(440);
+play(26, { left: true });
+play(65);
+play(57, { right: true });
+play(108);
+play(75, { left: true });
+play(32, { right: true });
+play(37);
+play(28, { left: true, b: true });
+play(12, { right: true });
 capture("screenshot.png");
 ```
 
