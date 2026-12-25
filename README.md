@@ -8,6 +8,8 @@ So far there is one: **[Mondrava](mondrava/)**, a working title. You fly a small
 
 ![A blue block in a starry night sky, towing six fruits on a rope that swings to one side, with the score and a partly full boost bar at the top](mondrava/screenshot.png)
 
+[Mondrava's gameplay](docs/mondrava-gameplay.md) describes the game it's meant to become, which is quite different from what you can play today.
+
 ## Build and play
 
 You need Node 24 or later and `unzip`. The compiler and the Mega Drive library come from npm, so there is no separate toolchain to install.

@@ -4,6 +4,8 @@ Mega Drive games in C on SGDK, one folder per game. [README.md](README.md) expla
 
 **Planning a new game or a large feature?** Read [docs/designing-a-game.md](docs/designing-a-game.md) first. It has the console's limits, measured costs, what the build can't do yet and what makes a game feel good.
 
+**Changing how Mondrava plays?** Read [docs/mondrava-gameplay.md](docs/mondrava-gameplay.md) first. It has the goals, what the game should not become, the build order and the ideas that were dropped. Update it when a decision changes.
+
 **Refactoring, or adding a file or module?** Follow "Structure" below. [docs/structuring-code.md](docs/structuring-code.md) has the reasons and the measurements.
 
 The owner is here to learn how the console works. Explain hardware concepts when they come up, and prefer code that shows what the machine does over code that hides it.
