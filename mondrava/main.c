@@ -64,8 +64,11 @@ _Static_assert(BOOST_FULL % BOOST_DRAIN_PER_FRAME == 0, "The boost only ends if 
 #define PRESS_START_ROW 18
 #define PRESS_START_BLINK_FRAMES 32
 
-#define CHARGING_COLUMN 16
-#define CHARGING_ROW 13
+#define SCREEN_COLUMNS (SCREEN_WIDTH / BLOCK_SIZE)
+#define SCREEN_ROWS (SCREEN_HEIGHT / BLOCK_SIZE)
+#define FLOOR_PLATE_TILES 4
+#define DOORSTEP_ROWS 2
+#define BAY_SETTLE_FRAMES 32
 
 // The Z80 counts music frames, always 60 per second, so this is right on 50 Hz
 // consoles too. It has to match the part before the loop in theme.mml.
@@ -89,7 +92,8 @@ enum
     FRUIT_SPRITE,
     TOWED_SPRITES,
     ROPE_KNOT_SPRITES = TOWED_SPRITES + TOWED_MAX,
-    SPRITE_COUNT = ROPE_KNOT_SPRITES + TOWED_MAX
+    BAY_LETTER_SPRITES = ROPE_KNOT_SPRITES + TOWED_MAX,
+    SPRITE_COUNT = BAY_LETTER_SPRITES + TITLE_LENGTH
 };
 
 // Tiles are numbered by their place in the VDP's memory. SGDK's own come first.
@@ -101,10 +105,15 @@ enum
 #define ROPE_KNOT_TILE (STAR_TILES + STAR_DISTANCE_COUNT)
 #define LETTER_TILES (ROPE_KNOT_TILE + 1)
 
-// The VDP has four palettes. The game uses the first, and the title the others.
+#define FLOOR_TILES (LETTER_TILES + LETTER_COUNT * TILES_PER_LETTER)
+
+// The VDP has four palettes. The game uses the first, and the title the others. When
+// the title is over, the loading bay takes two of them.
 #define STILL_LETTER_PALETTE PAL1
 #define EVEN_LETTER_GLINT_PALETTE PAL2
 #define ODD_LETTER_GLINT_PALETTE PAL3
+#define PAINT_PALETTE STILL_LETTER_PALETTE
+#define FLOOR_PALETTE PAL2
 
 // A palette has 16 colours, and a pixel is a number from 0 to F that picks one of
 // them. In sprites, 0 means transparent.
@@ -266,6 +275,83 @@ static const u32 starTiles[STAR_DISTANCE_COUNT][8] = {
     }
 };
 
+enum { FLOOR_PLAIN, FLOOR_CORNER, FLOOR_TOP, FLOOR_LEFT, FLOOR_SCRATCH, FLOOR_RUST, FLOOR_STRIPES, FLOOR_TILE_COUNT };
+
+// These use the floor's own palette: 1 is a gap, 2 metal, 3 shiny metal, 4 and 5 the
+// warning stripes and 6 rust.
+static const u32 floorTiles[FLOOR_TILE_COUNT][8] = {
+    [FLOOR_PLAIN] = {
+        0x22222222,
+        0x22222222,
+        0x22222222,
+        0x22222222,
+        0x22222222,
+        0x22222222,
+        0x22222222,
+        0x22222222
+    },
+    [FLOOR_CORNER] = {
+        0x11111111,
+        0x13333333,
+        0x13222222,
+        0x13222222,
+        0x13223122,
+        0x13221122,
+        0x13222222,
+        0x13222222
+    },
+    [FLOOR_TOP] = {
+        0x11111111,
+        0x33333333,
+        0x22222222,
+        0x22222222,
+        0x22222222,
+        0x22222222,
+        0x22222222,
+        0x22222222
+    },
+    [FLOOR_LEFT] = {
+        0x13222222,
+        0x13222222,
+        0x13222222,
+        0x13222222,
+        0x13222222,
+        0x13222222,
+        0x13222222,
+        0x13222222
+    },
+    [FLOOR_SCRATCH] = {
+        0x22222222,
+        0x22222232,
+        0x22222322,
+        0x22123222,
+        0x21232222,
+        0x22322222,
+        0x23222222,
+        0x22222222
+    },
+    [FLOOR_RUST] = {
+        0x22222222,
+        0x22266222,
+        0x22666622,
+        0x26616662,
+        0x26666662,
+        0x22661622,
+        0x22266222,
+        0x22222222
+    },
+    [FLOOR_STRIPES] = {
+        0x44445555,
+        0x44455554,
+        0x44555544,
+        0x45555444,
+        0x55554444,
+        0x55544445,
+        0x55444455,
+        0x54444555
+    }
+};
+
 // The console only has 8 levels each of red, green and blue, so these ordinary RGB
 // values are rounded to the nearest colour it can show.
 static void loadColors(void)
@@ -298,6 +384,18 @@ static const u16 letterStripeColors[LETTER_STRIPES] = {
     RGB24_TO_VDPCOLOR(0xFFB600),
     RGB24_TO_VDPCOLOR(0xFFDB24),
     RGB24_TO_VDPCOLOR(0xFFFF6D)
+};
+
+// The letters' worn paint and then the floor, as two whole palettes in a row.
+static const u16 bayColors[32] = {
+    [LETTER_OUTLINE_COLOR] = RGB24_TO_VDPCOLOR(0x6D4924),
+    [LETTER_FIRST_STRIPE_COLOR ... LETTER_FIRST_STRIPE_COLOR + LETTER_STRIPES - 1] = RGB24_TO_VDPCOLOR(0xB69249),
+    [16 + 1] = RGB24_TO_VDPCOLOR(0x242424),
+    [16 + 2] = RGB24_TO_VDPCOLOR(0x49496D),
+    [16 + 3] = RGB24_TO_VDPCOLOR(0x6D6D92),
+    [16 + 4] = RGB24_TO_VDPCOLOR(0xB69200),
+    [16 + 5] = RGB24_TO_VDPCOLOR(0x242424),
+    [16 + 6] = RGB24_TO_VDPCOLOR(0x6D4924)
 };
 
 static u16 paletteColor(u16 palette, u16 color)
@@ -348,6 +446,7 @@ static void loadTiles(void)
     VDP_loadTileData(starTiles[0], STAR_TILES, STAR_DISTANCE_COUNT, DMA);
     VDP_loadTileData(ropeKnotTile, ROPE_KNOT_TILE, 1, DMA);
     loadLetterTiles();
+    VDP_loadTileData(floorTiles[0], FLOOR_TILES, FLOOR_TILE_COUNT, DMA);
 }
 
 // Turning a number into text is slow here, because every digit takes a division.
@@ -831,12 +930,14 @@ static void blinkPressStart(u32 frame)
     if (blinkFrame == PRESS_START_BLINK_FRAMES) hidePressStart();
 }
 
-static void showTitleScreen(Stars* stars)
+// Returns how many frames it was shown, so that the letters can carry on from there.
+static u32 showTitleScreen(Stars* stars)
 {
     // The Z80 plays and loops the music with no more help from us.
     XGM2_play(music_title);
 
-    for (u32 frame = 0; !isPressed(JOY_readJoypad(JOY_1), BUTTON_START); frame++)
+    u32 frame = 0;
+    for (; !isPressed(JOY_readJoypad(JOY_1), BUTTON_START); frame++)
     {
         updateTitle(frame);
         blinkPressStart(frame);
@@ -844,21 +945,133 @@ static void showTitleScreen(Stars* stars)
         SYS_doVBlankProcess();
     }
     hidePressStart();
+    return frame;
+}
+
+// ---- The loading bay ----
+
+typedef struct
+{
+    u32 titleFrame;
+    u16 settleFramesLeft;
+    u16 slide, slideSpeed;
+    u16 floorRows;
+} Bay;
+
+// The floor slides in 1/256 pixels, like the stars.
+#define SLIDE_ACCELERATION (SUBPIXELS / 2)
+
+static const struct { u8 column, row, tile; } floorDamage[] = {
+    { 3, 5, FLOOR_SCRATCH }, { 6, 21, FLOOR_RUST }, { 7, 21, FLOOR_RUST }, { 7, 22, FLOOR_RUST },
+    { 10, 15, FLOOR_SCRATCH }, { 11, 14, FLOOR_SCRATCH }, { 14, 25, FLOOR_SCRATCH }, { 17, 6, FLOOR_RUST },
+    { 22, 17, FLOOR_SCRATCH }, { 23, 18, FLOOR_RUST }, { 26, 23, FLOOR_SCRATCH }, { 27, 22, FLOOR_SCRATCH },
+    { 30, 5, FLOOR_SCRATCH }, { 33, 15, FLOOR_RUST }, { 34, 15, FLOOR_RUST }, { 37, 26, FLOOR_SCRATCH }
+};
+
+static void drawFloorTile(u16 column, u16 row, u16 tile)
+{
+    VDP_setTileMapXY(BG_A, TILE_ATTR_FULL(FLOOR_PALETTE, FALSE, FALSE, FALSE, FLOOR_TILES + tile), column, row);
+}
+
+static u16 plateTile(u16 column, u16 row)
+{
+    bool isLeft = column % FLOOR_PLATE_TILES == 0;
+    bool isTop = row % FLOOR_PLATE_TILES == 0;
+    if (isLeft && isTop) return FLOOR_CORNER;
+    if (isLeft) return FLOOR_LEFT;
+    return isTop ? FLOOR_TOP : FLOOR_PLAIN;
+}
+
+static void drawFloor(void)
+{
+    for (u16 row = 0; row < SCREEN_ROWS; row++)
+        for (u16 column = 0; column < SCREEN_COLUMNS; column++)
+            drawFloorTile(column, row, row < DOORSTEP_ROWS ? FLOOR_STRIPES : plateTile(column, row));
+    for (u16 i = 0; i < sizeof(floorDamage) / sizeof(floorDamage[0]); i++)
+        drawFloorTile(floorDamage[i].column, floorDamage[i].row, floorDamage[i].tile);
+}
+
+// The title's letters settle down and become the paint on the floor. If Start came
+// early, some of them are still dropping in.
+static void placeBayLetters(const Bay* bay)
+{
+    for (u16 letter = 0; letter < TITLE_LENGTH; letter++)
+    {
+        s16 wave = bay->settleFramesLeft == 0 ? 0 : waveOffset(letter, bay->titleFrame) * (s16) bay->settleFramesLeft / BAY_SETTLE_FRAMES;
+        s16 x = TITLE_X + letter * LETTER_SIZE;
+        s16 y = TITLE_Y - heightAboveLanding(letter, bay->titleFrame) + wave + bay->slide / SUBPIXELS;
+        u16 tile = LETTER_TILES + titleLetters[letter] * TILES_PER_LETTER;
+        VDP_setSprite(BAY_LETTER_SPRITES + letter, x, y, SPRITE_SIZE(LETTER_SIDE_TILES, LETTER_SIDE_TILES), TILE_ATTR_FULL(PAINT_PALETTE, TRUE, FALSE, FALSE, tile));
+    }
+}
+
+// The floor is drawn in black first. Then the colours fade in, and the VDP does the
+// rest: no tile has to change.
+static void openBay(const Bay* bay)
+{
+    placeBayLetters(bay);
+    sendSprites();
+    SYS_doVBlankProcess();
+
+    PAL_setPalette(FLOOR_PALETTE, palette_black, CPU);
+    drawFloor();
+    PAL_fadeTo(paletteColor(PAINT_PALETTE, 0), paletteColor(FLOOR_PALETTE, 15), bayColors, BAY_SETTLE_FRAMES, TRUE);
+}
+
+static void scrollFloor(s16 pixelsDown)
+{
+    s16 scroll[SCROLL_COLUMNS];
+    for (u16 column = 0; column < SCROLL_COLUMNS; column++) scroll[column] = -pixelsDown;
+    VDP_setVerticalScrollTile(BG_A, 0, scroll, SCROLL_COLUMNS, DMA_QUEUE_COPY);
+}
+
+// A background is 32 rows high and the screen 28. A row that leaves at the bottom comes
+// back at the top four rows later, so it has to be cleared in between. That works as long
+// as the floor never moves more than three rows in a frame.
+static void clearHiddenFloorRows(Bay* bay)
+{
+    u16 pixelsDown = bay->slide / SUBPIXELS;
+    while (bay->floorRows > 0 && (bay->floorRows - 1) * BLOCK_SIZE + pixelsDown >= SCREEN_HEIGHT)
+    {
+        bay->floorRows--;
+        VDP_clearTileMapRect(BG_A, 0, bay->floorRows, SCREEN_COLUMNS, 1);
+    }
+}
+
+static bool isBayGone(const Bay* bay)
+{
+    return bay->floorRows == 0;
+}
+
+static void slideBayAway(Bay* bay)
+{
+    clearHiddenFloorRows(bay);
+    if (!isBayGone(bay))
+    {
+        bay->slideSpeed += SLIDE_ACCELERATION;
+        bay->slide += bay->slideSpeed;
+    }
+    scrollFloor(isBayGone(bay) ? 0 : bay->slide / SUBPIXELS);
+}
+
+static void updateBay(Bay* bay, bool launched)
+{
+    bay->titleFrame++;
+    if (bay->settleFramesLeft > 0) bay->settleFramesLeft--;
+    if (launched) slideBayAway(bay);
+    placeBayLetters(bay);
 }
 
 // ---- The game ----
 
-static void showCharging(void)
+static void showStatus(u16 score, const Boost* boost)
 {
-    VDP_drawText("CHARGING", CHARGING_COLUMN, CHARGING_ROW);
+    drawScore(score);
+    VDP_drawText("BOOST", BAR_COLUMN, BAR_ROW - 1);
+    drawBoostBar(boost->barPixels);
 }
 
-static void hideCharging(void)
-{
-    VDP_clearText(CHARGING_COLUMN, CHARGING_ROW, strlen("CHARGING"));
-}
-
-static void playGame(Stars* stars)
+static void playGame(Stars* stars, u32 titleFrame)
 {
     s16 playerX = 152;
     s16 playerY = PLAYER_START_Y;
@@ -866,16 +1079,14 @@ static void playGame(Stars* stars)
     Fruit fruit = { .x = 240, .y = JUST_ABOVE_SCREEN, .kind = CHERRY };
     Boost boost = { .charge = BOOST_FULL, .active = FALSE, .barPixels = BAR_PIXELS };
     u16 score = 0;
-    bool charging = TRUE;
+    Bay bay = { .titleFrame = titleFrame, .settleFramesLeft = BAY_SETTLE_FRAMES, .floorRows = SCREEN_ROWS };
+    bool launched = FALSE;
 
-    drawScore(score);
-    VDP_drawText("BOOST", BAR_COLUMN, BAR_ROW - 1);
-    drawBoostBar(boost.barPixels);
-
+    placeSprite(PLAYER_SPRITE, playerX, playerY, PLAYER_TILE);
+    placeSprite(FRUIT_SPRITE, fruit.x, fruit.y, FRUIT_TILES + fruit.kind);
     hideRope();
     linkSprites();
-
-    showCharging();
+    openBay(&bay);
     startTheme();
 
     while (TRUE)
@@ -886,13 +1097,14 @@ static void playGame(Stars* stars)
         playerX = movePlayer(playerX, joy, boost.active ? PLAYER_BOOST_SPEED : PLAYER_SPEED);
         playerY = climb(playerY, rope.count);
 
-        if (charging && isThemeIntroOver())
+        if (!launched) launched = isThemeIntroOver();
+        if (!isBayGone(&bay))
         {
-            charging = FALSE;
-            hideCharging();
+            updateBay(&bay, launched);
+            if (isBayGone(&bay)) showStatus(score, &boost);
         }
 
-        if (!charging) fruit.y += FALL_SPEED;
+        if (launched) fruit.y += FALL_SPEED;
         if (isCaught(&fruit, playerX, playerY))
         {
             score++;
@@ -906,7 +1118,7 @@ static void playGame(Stars* stars)
         swingRope(&rope, playerX, playerY);
 
         updateBoost(&boost);
-        updateBoostBar(&boost);
+        if (isBayGone(&bay)) updateBoostBar(&boost);
 
         moveStars(stars);
 
@@ -945,6 +1157,6 @@ int main(bool justSwitchedOn)
 
     probeMagic = PROBE_SETUP_DONE;
 
-    showTitleScreen(&stars);
-    playGame(&stars);
+    u32 titleFrame = showTitleScreen(&stars);
+    playGame(&stars, titleFrame);
 }

@@ -75,8 +75,9 @@ const capture = (name) => writeFileSync(`${folder}/${name}`, Buffer.from(host.sc
 play(120);
 capture("title.png");
 play(2, { start: true });
+play(7);
 play(44, { right: true });
-play(440);
+play(441);
 play(26, { left: true });
 play(65);
 play(57, { right: true });
@@ -107,7 +108,7 @@ The same ROM, frames and buttons give the same files, byte for byte. If neither 
 - `build.ts` compiles only `main.c`, and `resources.h` can only be included from one `.c` file, because it contains the data itself.
 - The build hides compiler warnings unless it fails. Print `result.log` in `buildRom` to see them.
 - `build.ts` has its own small `resources.res` parser that supports only `XGM2` and `WAV`. SGDK's `SPRITE`, `IMAGE` and other types fail until someone adds them.
-- `THEME_INTRO_FRAMES` in `main.c` decides when the first fruit falls. It must match the part before the loop in `theme.mml`, and nothing checks that it does.
+- `THEME_INTRO_FRAMES` in `main.c` decides when the loading bay slides away and the first fruit falls. It must match the part before the loop in `theme.mml`, and nothing checks that it does.
 - Right after `XGM2_play()`, `XGM2_getElapsed()` still returns the previous tune's time. Test with more than 7 seconds on the title screen, because a quick Start hides the problem.
 - WAV files must be 16-bit mono at 13300 Hz.
 - The drums play on PCM channel 1, so sound effects use channel 2 or 3.
