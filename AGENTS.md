@@ -55,7 +55,7 @@ Each game has two: `title.png` shows the title screen and `screenshot.png` shows
 
 1. Run `npm run build`, so the ROM matches the code you are committing.
 2. Capture the ROM with the script below, which overwrites both pictures in the game's folder. Don't add dated or numbered copies.
-3. Look at both pictures. `title.png` should show all the letters in place and PRESS START. `screenshot.png` should show the ship towing six fruits on a swinging rope. The change should be visible in the one it affects. If not, adjust the frames and buttons.
+3. Look at both pictures. `title.png` should show all the letters in place and PRESS START. `screenshot.png` should show the ship towing six parcels on a swinging rope. The change should be visible in the one it affects. If not, adjust the frames and buttons.
 4. Check that the README shows both, title first, right after the paragraph that introduces the game, and that their alt texts still describe them. Add any that is missing: `![What the picture shows](mondrava/title.png)`.
 
 Install the emulator packages in a temporary folder, as described in [the design guide](docs/designing-a-game.md#measuring-in-node). Save this there as `screenshot.mjs` and run `node screenshot.mjs /path/to/mondrava.bin /path/to/megadrive/mondrava`:
@@ -98,14 +98,14 @@ The same ROM, frames and buttons give the same files, byte for byte. If neither 
 - Our tiles start at `TILE_USER_INDEX`. Lower numbers belong to SGDK.
 - `int` is 32 bits, and dividing 32-bit numbers is about four times slower than `u16 / u16`. That includes `50000 / x`, even with the literal cast to `u16`. Use `divu()` and `modu()` when the quotient fits in 16 bits.
 - `fix16` only holds values within ±512. Use `fix32` for positions in a scrolling level.
-- `random()` is a fixed sequence. It only varies between plays because SGDK seeds it from the clock at the first button press, usually Start on the title screen. A test that presses its first button on the same frame always sees the same fruit.
+- `random()` is a fixed sequence. It only varies between plays because SGDK seeds it from the clock at the first button press, usually Start on the title screen. A test that presses its first button on the same frame always sees the same parcels.
 
 ### Resources and sound
 
 - `build.ts` compiles only `main.c`, and `resources.h` can only be included from one `.c` file, because it contains the data itself.
 - The build hides compiler warnings unless it fails. Print `result.log` in `buildRom` to see them.
 - `build.ts` has its own small `resources.res` parser that supports only `XGM2` and `WAV`. SGDK's `SPRITE`, `IMAGE` and other types fail until someone adds them.
-- `THEME_INTRO_FRAMES` in `main.c` decides when the launch tunnel blows away and the first fruit falls. `drumHits` lists every drum hit before that. Both must match the part before the loop in `theme.mml`, and nothing checks that they do.
+- `THEME_INTRO_FRAMES` in `main.c` decides when the launch tunnel blows away and the first parcel in space falls. `drumHits` lists every drum hit before that. Both must match the part before the loop in `theme.mml`, and nothing checks that they do.
 - Right after `XGM2_play()`, `XGM2_getElapsed()` still returns the previous tune's time. `startTheme` waits until it has started over. Test with both short and long waits on the title screen, because the old time can be anything.
 - WAV files must be 16-bit mono at 13300 Hz.
 - The drums play on PCM channel 1, so sound effects use channel 2 or 3.

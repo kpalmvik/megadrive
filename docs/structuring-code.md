@@ -30,7 +30,7 @@ So let a module own its loop: call `ENEMIES_update()`, not `ENEMY_update(&enemie
 
 ## Functions and comments
 
-Extract a function when a name can say what a comment says now. `isCaught(&fruit, playerX)` needs no comment about overlapping by less than 8 pixels, and `RIGHTMOST_X` needs none about 312.
+Extract a function when a name can say what a comment says now. `isCaught(&parcel, playerX)` needs no comment about overlapping by less than 8 pixels, and `RIGHTMOST_X` needs none about 312.
 
 - **Names say what the game does. Comments say what the console does,** and why the code has to be like this. No function name can explain sprite links, the vertical blank or why a glint waits for it. Those comments are the learning text, so keep them.
 - **Make functions `static`** unless another file calls them.
@@ -61,7 +61,7 @@ Two modules with clean interfaces can still break each other through tile number
 
 `build.ts` compiles only `main.c`, so it has to change first, in a commit of its own. Do that when the first module needs it, not before.
 
-`resources.h` can stay included only from `main.c`. Let a module report what happened and let `main.c` play the sound: `if (FRUIT_update(x)) playCatchSound();`. The four-file version above was built that way.
+`resources.h` can stay included only from `main.c`. Let a module report what happened and let `main.c` play the sound: `if (PARCEL_update(x)) playCatchSound();`. The four-file version above was built that way.
 
 ### Link-time optimisation
 

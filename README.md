@@ -2,11 +2,11 @@
 
 Small games for the Sega Mega Drive (Genesis), written in C with an AI coding agent. The point is to learn how the console works, not only to end up with games.
 
-So far there is one: **[Mondrava](mondrava/)**, a working title. You fly a small ship, for now a blue block, and tow the fruit you catch behind it on a swinging rope, to a soundtrack played by the console's own sound chips.
+So far there is one: **[Mondrava](mondrava/)**, a working title. You fly a small ship, for now a blue block, and tow the parcels you catch behind it on a swinging rope, to a soundtrack played by the console's own sound chips.
 
 ![The title MONDRAVA in large pink, orange and yellow letters on a starry night sky, with PRESS START below](mondrava/title.png)
 
-![A blue block in a starry night sky, towing six fruits on a rope that swings to one side](mondrava/screenshot.png)
+![A blue block in a starry night sky, towing six parcels in red, blue, yellow and green on a rope that swings to one side](mondrava/screenshot.png)
 
 [Mondrava's gameplay](docs/mondrava-gameplay.md) describes the game it's meant to become, which is quite different from what you can play today.
 
@@ -27,9 +27,9 @@ The build takes a couple of seconds and makes two files:
 
 The first build after `npm ci` also downloads the browser emulator, so it needs a connection.
 
-Press Start, which is the Enter key, to leave the title screen. The left and right arrow keys move the block. The ship starts in Mondrava's launch tunnel, which hasn't been serviced for a while. It falls apart in time with the drums, in a different way each time, while loose cargo tumbles towards you. Fly into it and it's tied to your rope. When the music's intro is over, what's left of the tunnel blows away and you're in space. Missing a fruit costs nothing: the same one falls again.
+Press Start, which is the Enter key, to leave the title screen. The left and right arrow keys move the block. The ship starts in Mondrava's launch tunnel, which hasn't been serviced for a while. It falls apart in time with the drums, in a different way each time, while undelivered parcels tumble towards you. Fly into them and they're tied to your rope. When the music's intro is over, what's left of the tunnel blows away and you're in space. Missing a parcel costs nothing: the same one falls again.
 
-Every fruit you catch is tied to the end of the rope, and the ship climbs to make room for it. The rope is full at eight fruits, when the ship is halfway up the screen. After that, you can still catch fruit, but it isn't tied on.
+Parcels come in four colours, each with its own mark. The colour doesn't matter yet. Every parcel you catch is tied to the end of the rope, and the ship climbs to make room for it. The rope is full at eight parcels, when the ship is halfway up the screen. After that, you can still catch parcels, but they aren't tied on.
 
 ## How it fits together
 
@@ -77,7 +77,7 @@ Keep the core and the recordings outside the repo, or delete them afterwards.
 
 ### The console
 
-- **You never draw pixels.** You give the video chip (VDP) a set of 8x8 tiles and tell it which tile goes where. Swapping the fruit only means changing a tile number.
+- **You never draw pixels.** You give the video chip (VDP) a set of 8x8 tiles and tell it which tile goes where. Swapping one parcel for another only means changing a tile number.
 - **A moving background is just a few numbers.** The stars are drawn once. After that, the game only tells the VDP how far to shift each of 20 columns. Columns at different speeds look like different distances.
 - **Things can move without changing a pixel.** The glint across the title only changes colours. The letters are drawn in stripes, and each stripe turns white in turn. Every sprite uses one palette, so the letters the glint is passing switch to one of their own.
 - **A tile is just numbers.** Each pixel is one hex digit, so a row of eight fits in one `u32`, and you can see the shape in the source. One digit also means at most 16 colours, and in sprites colour 0 is transparent.
@@ -85,10 +85,10 @@ Keep the core and the recordings outside the repo, or delete them afterwards.
 - **A background is a loop.** It's 256 pixels high and starts over, so the launch tunnel's floor can rush past for ever without being redrawn. A hole in it comes back every lap, which is how the tunnel slowly turns into space.
 - **A sprite can't rotate.** The floor plates that tumble through the air are three drawings, squashed more and more, and one of them mirrored.
 - **The same picture can be two things.** The title's letters become the paint on the launch tunnel's floor. They are the same sprites with the same tiles, and only the palette fades to other colours.
-- **A rope has to pull back.** Everything on the rope glides freely until its link is tight, and then the link pulls equally on both ends. An earlier version only pulled the lower fruit. That made energy from nothing, and the end of the rope cracked like a whip in quick turns.
+- **A rope has to pull back.** Everything on the rope glides freely until its link is tight, and then the link pulls equally on both ends. An earlier version only pulled the lower parcel. That made energy from nothing, and the end of the rope cracked like a whip in quick turns.
 - **Right isn't always calm.** A real rope whips at its loose end too, so neighbours on ours also even out their speeds, as if it were a little stiff.
 - **There are two processors.** The 68000 runs the game, while the Z80 plays the music almost for free.
-- **The music can be the clock.** The Z80 counts the frames it has played, so the first fruit falls on the tune's first beat, at 50 Hz too. But starting a tune only leaves the Z80 a message, and until it's read, the clock still shows the previous tune's time.
+- **The music can be the clock.** The Z80 counts the frames it has played, so the first parcel in space falls on the tune's first beat, at 50 Hz too. But starting a tune only leaves the Z80 a message, and until it's read, the clock still shows the previous tune's time.
 - **The limits shape the design.** There is 64 KB of RAM and no floating point hardware. The screen shows at most 80 sprites, 20 on any one line, and only about 7 KB of graphics can be sent per frame. [Designing a game](docs/designing-a-game.md) has the full list, with measured costs.
 
 - **Two tunes can be one story.** The title music ends on E major, which wants to move to A minor, and the game's theme starts there. Pressing Start gives the answer the title was waiting for.
@@ -112,8 +112,8 @@ Keep the core and the recordings outside the repo, or delete them afterwards.
 - It has only run in one emulator, Genesis Plus GX. It's untested in others and on real hardware.
 - There are no automated tests in the repo. Earlier test scripts were throwaway.
 - The build can't import images yet, only music and WAV files. It also compiles only `main.c`.
-- The rope is only for show. It doesn't affect how the ship flies, and the fruit on it can't be lost or delivered.
-- The song is still titled "Catch the Coins", from when the fruit were coins.
+- The rope is only for show. It doesn't affect how the ship flies, and the parcels on it can't be lost or delivered.
+- The song is still titled "Catch the Coins", from when you caught coins.
 
 ## Before sharing a build
 

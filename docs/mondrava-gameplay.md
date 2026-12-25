@@ -31,7 +31,7 @@ When in doubt, take something away. A new idea has to make one of these better w
 3. **The company wants the flashing one.** The corner shows the first ordered parcel missing from your rope. That parcel flashes among the rocks and keeps coming until you have it.
 4. **Touch to hand over.** At the end of the flight, every parcel that touches the platform's hatch is delivered. The ship touching it isn't enough.
 
-Parcels come in four clear colours, each with its own mark for players who can't tell the colours apart.
+Parcels come in four clear colours, each with its own mark for players who can't tell the colours apart: red with tape, blue with string, yellow with a strap and green with a label.
 
 These details fill in the gaps. They're suggestions until we've tried them:
 
@@ -108,9 +108,10 @@ The owner decides whether a step passes. It also helps to hand the controller to
 ## What exists today
 
 - **The launch,** in time with the drums and different each time. Whatever you touch in the tunnel sticks to the rope.
-- **The rope,** with up to eight fruits, heavy and slow to swing. Only the ship catches.
+- **The rope,** with up to eight parcels, heavy and slow to swing. Only the ship catches.
+- **The parcels,** in all four colours. The colour doesn't matter yet.
 
-The cargo is still fruit. There are no rocks, orders or platforms, and nothing can be lost.
+There are no rocks, orders or platforms, and nothing can be lost.
 
 ## Why it looks like this
 

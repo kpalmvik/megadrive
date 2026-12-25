@@ -74,7 +74,7 @@
 
 enum { FAR, MIDDLE, NEAR, STAR_DISTANCE_COUNT };
 
-enum { CHERRY, BANANA, ORANGE, GRAPES, STRAWBERRY, PARCEL_KIND_COUNT };
+enum { RED_PARCEL, BLUE_PARCEL, YELLOW_PARCEL, GREEN_PARCEL, PARCEL_KIND_COUNT };
 
 // The sound driver can mix three samples, one per channel, with the music. The
 // drums use channel 1. A new sample cuts off the last one on the same channel.
@@ -120,12 +120,13 @@ enum
     COLOR_WHITE = 0x4,
     COLOR_RED = 0x5,
     COLOR_GREEN = 0x6,
-    COLOR_ORANGE = 0x7,
-    COLOR_PURPLE = 0x8,
-    COLOR_LIGHT_PURPLE = 0x9,
-    COLOR_BROWN = 0xA,
+    COLOR_BLUE = 0x7,
+    COLOR_DARK_YELLOW = 0x8,
+    COLOR_DARK_RED = 0x9,
+    COLOR_DARK_GREEN = 0xA,
     COLOR_DARK_GREY = 0xB,
     COLOR_GREY = 0xC,
+    COLOR_DEEP_BLUE = 0xD,
     COLOR_SGDK_FONT = 0xF
 };
 
@@ -157,56 +158,48 @@ static const u32 playerTile[8] = {
     0x11111111
 };
 
+// Each colour also has its own mark: tape, string, a strap or a label. Red and green
+// look almost the same to many colour-blind players, so their marks differ the most.
 static const u32 parcelTiles[PARCEL_KIND_COUNT][8] = {
-    [CHERRY] = {
-        0x00000660,
-        0x00006060,
-        0x00060060,
-        0x00600600,
-        0x05500550,
-        0x54555455,
-        0x55555555,
-        0x05500550
+    [RED_PARCEL] = {
+        0x55445559,
+        0x55445559,
+        0x55445559,
+        0x55445559,
+        0x55445559,
+        0x55445559,
+        0x55445559,
+        0x99999999
     },
-    [BANANA] = {
-        0x000000A0,
-        0x00000330,
-        0x00000330,
-        0x00003330,
-        0x00033330,
-        0xA0333300,
-        0x33333000,
-        0x03330000
+    [BLUE_PARCEL] = {
+        0x7774777D,
+        0x7774777D,
+        0x7774777D,
+        0x4444444D,
+        0x7774777D,
+        0x7774777D,
+        0x7774777D,
+        0xDDDDDDDD
     },
-    [ORANGE] = {
-        0x00006600,
-        0x00066000,
-        0x00777700,
-        0x07477770,
-        0x74777777,
-        0x77777777,
-        0x07777770,
-        0x00777700
+    [YELLOW_PARCEL] = {
+        0x33333BB8,
+        0x3333BB38,
+        0x333BB338,
+        0x33BB3338,
+        0x3BB33338,
+        0xBB333338,
+        0xB3333338,
+        0x88888888
     },
-    [GRAPES] = {
-        0x00006000,
-        0x00666600,
-        0x08808800,
-        0x89889880,
-        0x08808800,
-        0x00898800,
-        0x00088000,
-        0x00080000
-    },
-    [STRAWBERRY] = {
-        0x00066000,
-        0x06666660,
-        0x55566555,
-        0x54555545,
-        0x55545555,
-        0x05555450,
-        0x00545500,
-        0x00055000
+    [GREEN_PARCEL] = {
+        0x6666666A,
+        0x6666666A,
+        0x6644466A,
+        0x6644466A,
+        0x6644466A,
+        0x6666666A,
+        0x6666666A,
+        0xAAAAAAAA
     }
 };
 
@@ -337,16 +330,17 @@ static void loadColors(void)
 {
     PAL_setColor(COLOR_DARK_BLUE, RGB24_TO_VDPCOLOR(0x2040A0));
     PAL_setColor(COLOR_LIGHT_BLUE, RGB24_TO_VDPCOLOR(0x40C0FF));
-    PAL_setColor(COLOR_YELLOW, RGB24_TO_VDPCOLOR(0xFFC020));
+    PAL_setColor(COLOR_YELLOW, RGB24_TO_VDPCOLOR(0xFFDB00));
     PAL_setColor(COLOR_WHITE, RGB24_TO_VDPCOLOR(0xFFFFFF));
-    PAL_setColor(COLOR_RED, RGB24_TO_VDPCOLOR(0xE02020));
-    PAL_setColor(COLOR_GREEN, RGB24_TO_VDPCOLOR(0x40C040));
-    PAL_setColor(COLOR_ORANGE, RGB24_TO_VDPCOLOR(0xFF8000));
-    PAL_setColor(COLOR_PURPLE, RGB24_TO_VDPCOLOR(0x9040C0));
-    PAL_setColor(COLOR_LIGHT_PURPLE, RGB24_TO_VDPCOLOR(0xD090FF));
-    PAL_setColor(COLOR_BROWN, RGB24_TO_VDPCOLOR(0xA06020));
+    PAL_setColor(COLOR_RED, RGB24_TO_VDPCOLOR(0xFF2424));
+    PAL_setColor(COLOR_GREEN, RGB24_TO_VDPCOLOR(0x24B624));
+    PAL_setColor(COLOR_BLUE, RGB24_TO_VDPCOLOR(0x2449FF));
+    PAL_setColor(COLOR_DARK_YELLOW, RGB24_TO_VDPCOLOR(0xB66D00));
+    PAL_setColor(COLOR_DARK_RED, RGB24_TO_VDPCOLOR(0x920000));
+    PAL_setColor(COLOR_DARK_GREEN, RGB24_TO_VDPCOLOR(0x006D24));
     PAL_setColor(COLOR_DARK_GREY, RGB24_TO_VDPCOLOR(0x404040));
     PAL_setColor(COLOR_GREY, RGB24_TO_VDPCOLOR(0x808080));
+    PAL_setColor(COLOR_DEEP_BLUE, RGB24_TO_VDPCOLOR(0x002492));
     PAL_setColor(COLOR_SGDK_FONT, RGB24_TO_VDPCOLOR(0xFFFFFF));
 }
 
@@ -1297,7 +1291,7 @@ static void playGame(Stars* stars, u32 titleFrame)
     s16 playerX = 152;
     s16 playerY = PLAYER_START_Y;
     Rope rope = { .count = 0, .shipX = FIX32(playerX), .shipY = FIX32(playerY) };
-    Parcel parcel = { .x = 240, .y = JUST_ABOVE_SCREEN, .kind = CHERRY };
+    Parcel parcel = { .x = 240, .y = JUST_ABOVE_SCREEN, .kind = RED_PARCEL };
     // Too big for the stack, which is only 2.5 KB.
     static Tunnel tunnel;
     bool isTunnelShowing = TRUE;
