@@ -27,7 +27,7 @@
 #define PLAYER_CLIMB_SPEED 1
 #define FALL_SPEED 2
 
-// The ship climbs one link for each fruit it tows, so the end of the rope stays where
+// The ship climbs one link for each parcel it tows, so the end of the rope stays where
 // the ship started. The rope is full when the ship has reached its highest place.
 #define ROPE_LINK_LENGTH 11
 #define TOWED_MAX ((PLAYER_START_Y - PLAYER_HIGHEST_Y) / ROPE_LINK_LENGTH)
@@ -63,7 +63,7 @@
 
 // How many of each can fly around in the launch tunnel at once.
 #define FLYING_PLATES 10
-#define PARCELS 6
+#define TUNNEL_PARCELS 6
 
 // The Z80 counts music frames, always 60 per second, so this is right on 50 Hz
 // consoles too. It has to match the part before the loop in theme.mml.
@@ -74,7 +74,7 @@
 
 enum { FAR, MIDDLE, NEAR, STAR_DISTANCE_COUNT };
 
-enum { CHERRY, BANANA, ORANGE, GRAPES, STRAWBERRY, FRUIT_COUNT };
+enum { CHERRY, BANANA, ORANGE, GRAPES, STRAWBERRY, PARCEL_KIND_COUNT };
 
 // The sound driver can mix three samples, one per channel, with the music. The
 // drums use channel 1. A new sample cuts off the last one on the same channel.
@@ -83,19 +83,19 @@ enum { CHERRY, BANANA, ORANGE, GRAPES, STRAWBERRY, FRUIT_COUNT };
 enum
 {
     PLAYER_SPRITE,
-    FRUIT_SPRITE,
+    PARCEL_SPRITE,
     TOWED_SPRITES,
     ROPE_KNOT_SPRITES = TOWED_SPRITES + TOWED_MAX,
-    PARCEL_SPRITES = ROPE_KNOT_SPRITES + TOWED_MAX,
-    PLATE_SPRITES = PARCEL_SPRITES + PARCELS,
+    TUNNEL_PARCEL_SPRITES = ROPE_KNOT_SPRITES + TOWED_MAX,
+    PLATE_SPRITES = TUNNEL_PARCEL_SPRITES + TUNNEL_PARCELS,
     LOOSE_LETTER_SPRITES = PLATE_SPRITES + FLYING_PLATES,
     SPRITE_COUNT = LOOSE_LETTER_SPRITES + TITLE_LENGTH
 };
 
 // Tiles are numbered by their place in the VDP's memory. SGDK's own come first.
 #define PLAYER_TILE TILE_USER_INDEX
-#define FRUIT_TILES (PLAYER_TILE + 1)
-#define STAR_TILES (FRUIT_TILES + FRUIT_COUNT)
+#define PARCEL_TILES (PLAYER_TILE + 1)
+#define STAR_TILES (PARCEL_TILES + PARCEL_KIND_COUNT)
 #define ROPE_KNOT_TILE (STAR_TILES + STAR_DISTANCE_COUNT)
 #define LETTER_TILES (ROPE_KNOT_TILE + 1)
 
@@ -136,8 +136,8 @@ enum
 volatile u32 probeMagic;
 volatile s16 probePlayerX;
 volatile s16 probePlayerY;
-volatile s16 probeFruitX;
-volatile s16 probeFruitY;
+volatile s16 probeParcelX;
+volatile s16 probeParcelY;
 volatile u16 probeTowedCount;
 volatile s16 probeRopeEndX;
 volatile u32 probeFrame;
@@ -157,7 +157,7 @@ static const u32 playerTile[8] = {
     0x11111111
 };
 
-static const u32 fruitTiles[FRUIT_COUNT][8] = {
+static const u32 parcelTiles[PARCEL_KIND_COUNT][8] = {
     [CHERRY] = {
         0x00000660,
         0x00006060,
@@ -438,7 +438,7 @@ static void loadPlateTiles(void)
 static void loadTiles(void)
 {
     VDP_loadTileData(playerTile, PLAYER_TILE, 1, DMA);
-    VDP_loadTileData(fruitTiles[0], FRUIT_TILES, FRUIT_COUNT, DMA);
+    VDP_loadTileData(parcelTiles[0], PARCEL_TILES, PARCEL_KIND_COUNT, DMA);
     VDP_loadTileData(starTiles[0], STAR_TILES, STAR_DISTANCE_COUNT, DMA);
     VDP_loadTileData(ropeKnotTile, ROPE_KNOT_TILE, 1, DMA);
     loadLetterTiles();
@@ -510,36 +510,36 @@ static u16 randomBelow(u16 limit)
     return random() % limit;
 }
 
-// ---- Fruit ----
+// ---- Parcels ----
 
 typedef struct
 {
     s16 x, y;
     u16 kind;
-} Fruit;
+} Parcel;
 
-static bool isCaught(const Fruit* fruit, s16 playerX, s16 playerY)
+static bool isCaught(const Parcel* parcel, s16 playerX, s16 playerY)
 {
-    bool overlapsVertically = abs(fruit->y - playerY) <= BLOCK_SIZE;
-    bool overlapsSideways = abs(fruit->x - playerX) < BLOCK_SIZE;
+    bool overlapsVertically = abs(parcel->y - playerY) <= BLOCK_SIZE;
+    bool overlapsSideways = abs(parcel->x - playerX) < BLOCK_SIZE;
     return overlapsVertically && overlapsSideways;
 }
 
-static bool isBelowScreen(const Fruit* fruit)
+static bool isBelowScreen(const Parcel* parcel)
 {
-    return fruit->y > SCREEN_HEIGHT;
+    return parcel->y > SCREEN_HEIGHT;
 }
 
-static void returnToTop(Fruit* fruit)
+static void returnToTop(Parcel* parcel)
 {
-    fruit->y = 0;
+    parcel->y = 0;
 }
 
-static void dropNewFruit(Fruit* fruit)
+static void dropNewParcel(Parcel* parcel)
 {
-    returnToTop(fruit);
-    fruit->x = randomBelow(RIGHTMOST_X);
-    fruit->kind = randomBelow(FRUIT_COUNT);
+    returnToTop(parcel);
+    parcel->x = randomBelow(RIGHTMOST_X);
+    parcel->kind = randomBelow(PARCEL_KIND_COUNT);
 }
 
 // ---- Rope ----
@@ -551,11 +551,11 @@ typedef struct
     fix32 x, y;
     fix32 speedX, speedY;
     u16 kind;
-} TowedFruit;
+} TowedParcel;
 
 typedef struct
 {
-    TowedFruit fruits[TOWED_MAX];
+    TowedParcel parcels[TOWED_MAX];
     u16 count;
     fix32 shipX, shipY;
 } Rope;
@@ -580,10 +580,10 @@ typedef struct
 static void tieToEnd(Rope* rope, u16 kind)
 {
     if (rope->count == TOWED_MAX) return;
-    TowedFruit* fruit = &rope->fruits[rope->count];
-    if (rope->count == 0) *fruit = (TowedFruit) { .x = rope->shipX, .y = rope->shipY };
-    else *fruit = rope->fruits[rope->count - 1];
-    fruit->kind = kind;
+    TowedParcel* parcel = &rope->parcels[rope->count];
+    if (rope->count == 0) *parcel = (TowedParcel) { .x = rope->shipX, .y = rope->shipY };
+    else *parcel = rope->parcels[rope->count - 1];
+    parcel->kind = kind;
     rope->count++;
 }
 
@@ -593,22 +593,22 @@ static void evenOutSpeeds(Rope* rope, fix32 shipSpeedX, fix32 shipSpeedY)
 {
     fix32 aboveSpeedX = shipSpeedX;
     fix32 aboveSpeedY = shipSpeedY;
-    TowedFruit* above = NULL;
-    TowedFruit* fruit = rope->fruits;
+    TowedParcel* above = NULL;
+    TowedParcel* parcel = rope->parcels;
     for (u16 i = rope->count; i > 0; i--)
     {
-        fix32 gainX = (aboveSpeedX - fruit->speedX) >> ROPE_LOOSENESS_SHIFT;
-        fix32 gainY = (aboveSpeedY - fruit->speedY) >> ROPE_LOOSENESS_SHIFT;
-        aboveSpeedX = fruit->speedX;
-        aboveSpeedY = fruit->speedY;
-        fruit->speedX += gainX;
-        fruit->speedY += gainY;
+        fix32 gainX = (aboveSpeedX - parcel->speedX) >> ROPE_LOOSENESS_SHIFT;
+        fix32 gainY = (aboveSpeedY - parcel->speedY) >> ROPE_LOOSENESS_SHIFT;
+        aboveSpeedX = parcel->speedX;
+        aboveSpeedY = parcel->speedY;
+        parcel->speedX += gainX;
+        parcel->speedY += gainY;
         if (above)
         {
             above->speedX -= gainX;
             above->speedY -= gainY;
         }
-        above = fruit++;
+        above = parcel++;
     }
 }
 
@@ -623,44 +623,44 @@ static s16 excessShare(u32 lengthSquared)
     return divu(excess << 8, sum >> 7);
 }
 
-// Everything glides on by itself until its link is tight. Then the link pulls the fruit
+// Everything glides on by itself until its link is tight. Then the link pulls the parcel
 // back, and pulls the one above just as hard the other way. Without that second pull,
 // the rope would gain energy from nothing and crack like a whip.
 static void moveCargo(Rope* rope)
 {
     fix32 aboveX = rope->shipX;
     fix32 aboveY = rope->shipY;
-    TowedFruit* above = NULL;
-    TowedFruit* fruit = rope->fruits;
+    TowedParcel* above = NULL;
+    TowedParcel* parcel = rope->parcels;
     for (u16 i = rope->count; i > 0; i--)
     {
-        fruit->speedX -= (fruit->speedX * CARGO_DRAG) >> CARGO_DRAG_SHIFT;
-        fruit->speedY -= (fruit->speedY * CARGO_DRAG) >> CARGO_DRAG_SHIFT;
-        fruit->speedY += ENGINE_PUSH;
-        fruit->x += fruit->speedX;
-        fruit->y += fruit->speedY;
+        parcel->speedX -= (parcel->speedX * CARGO_DRAG) >> CARGO_DRAG_SHIFT;
+        parcel->speedY -= (parcel->speedY * CARGO_DRAG) >> CARGO_DRAG_SHIFT;
+        parcel->speedY += ENGINE_PUSH;
+        parcel->x += parcel->speedX;
+        parcel->y += parcel->speedY;
 
-        s16 linkX = (fruit->x - aboveX) >> FIX32_TO_LINK_UNITS_SHIFT;
-        s16 linkY = (fruit->y - aboveY) >> FIX32_TO_LINK_UNITS_SHIFT;
+        s16 linkX = (parcel->x - aboveX) >> FIX32_TO_LINK_UNITS_SHIFT;
+        s16 linkY = (parcel->y - aboveY) >> FIX32_TO_LINK_UNITS_SHIFT;
         u32 lengthSquared = muls(linkX, linkX) + muls(linkY, linkY);
         if (lengthSquared > ROPE_LINK_LENGTH_SQUARED)
         {
             s16 share = excessShare(lengthSquared);
             fix32 pullX = muls(linkX, share) >> (15 - FIX32_TO_LINK_UNITS_SHIFT);
             fix32 pullY = muls(linkY, share) >> (15 - FIX32_TO_LINK_UNITS_SHIFT);
-            fruit->x -= pullX;
-            fruit->y -= pullY;
-            fruit->speedX -= pullX;
-            fruit->speedY -= pullY;
+            parcel->x -= pullX;
+            parcel->y -= pullY;
+            parcel->speedX -= pullX;
+            parcel->speedY -= pullY;
             if (above)
             {
                 above->speedX += pullX;
                 above->speedY += pullY;
             }
         }
-        aboveX = fruit->x;
-        aboveY = fruit->y;
-        above = fruit++;
+        aboveX = parcel->x;
+        aboveY = parcel->y;
+        above = parcel++;
     }
 }
 
@@ -680,9 +680,9 @@ static void placeRope(const Rope* rope, s16 playerX, s16 playerY)
     s16 aboveY = playerY;
     for (u16 i = 0; i < rope->count; i++)
     {
-        s16 x = F32_toRoundedInt(rope->fruits[i].x);
-        s16 y = F32_toRoundedInt(rope->fruits[i].y);
-        placeSprite(TOWED_SPRITES + i, x, y, FRUIT_TILES + rope->fruits[i].kind);
+        s16 x = F32_toRoundedInt(rope->parcels[i].x);
+        s16 y = F32_toRoundedInt(rope->parcels[i].y);
+        placeSprite(TOWED_SPRITES + i, x, y, PARCEL_TILES + rope->parcels[i].kind);
         placeSprite(ROPE_KNOT_SPRITES + i, (aboveX + x) / 2, (aboveY + y) / 2, ROPE_KNOT_TILE);
         aboveX = x;
         aboveY = y;
@@ -956,8 +956,8 @@ typedef struct
     Flying plates[FLYING_PLATES];
     u16 plateAges[FLYING_PLATES];
     u16 nextPlate;
-    Flying parcels[PARCELS];
-    u16 parcelKinds[PARCELS];
+    Flying parcels[TUNNEL_PARCELS];
+    u16 parcelKinds[TUNNEL_PARCELS];
     u16 nextParcel, nextParcelTime, parcelInterval;
     bool hasCaught;
     u16 flashFramesLeft, starRush;
@@ -1114,8 +1114,8 @@ static void throwParcel(Tunnel* tunnel, u16 time, s16 playerX)
     *parcel = throwFrom(clamp(x, 0, RIGHTMOST_X), JUST_ABOVE_SCREEN);
     parcel->speedX /= 8;
     parcel->speedY = 3 * FLYING_UNITS + randomBelow(2 * FLYING_UNITS);
-    tunnel->parcelKinds[tunnel->nextParcel] = randomBelow(FRUIT_COUNT);
-    tunnel->nextParcel = (tunnel->nextParcel + 1) % PARCELS;
+    tunnel->parcelKinds[tunnel->nextParcel] = randomBelow(PARCEL_KIND_COUNT);
+    tunnel->nextParcel = (tunnel->nextParcel + 1) % TUNNEL_PARCELS;
     tunnel->nextParcelTime = time + tunnel->parcelInterval + randomBelow(tunnel->parcelInterval);
 }
 
@@ -1128,7 +1128,7 @@ static bool isTouching(const Flying* parcel, s16 playerX, s16 playerY)
 
 static void catchParcels(Tunnel* tunnel, Rope* rope, s16 playerX, s16 playerY)
 {
-    for (u16 i = 0; i < PARCELS; i++)
+    for (u16 i = 0; i < TUNNEL_PARCELS; i++)
     {
         if (!isTouching(&tunnel->parcels[i], playerX, playerY)) continue;
         hideFlying(&tunnel->parcels[i]);
@@ -1163,8 +1163,8 @@ static void placeTunnel(const Tunnel* tunnel)
         u16 tile = PLATE_TILES + turns[step % 4] * TILES_PER_PLATE;
         placeFlying(PLATE_SPRITES + i, &tunnel->plates[i], SPRITE_SIZE(FLOOR_PLATE_TILES, FLOOR_PLATE_TILES), TILE_ATTR_FULL(FLOOR_PALETTE, TRUE, isUpsideDown, FALSE, tile));
     }
-    for (u16 i = 0; i < PARCELS; i++)
-        placeFlying(PARCEL_SPRITES + i, &tunnel->parcels[i], SPRITE_SIZE(1, 1), TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, FRUIT_TILES + tunnel->parcelKinds[i]));
+    for (u16 i = 0; i < TUNNEL_PARCELS; i++)
+        placeFlying(TUNNEL_PARCEL_SPRITES + i, &tunnel->parcels[i], SPRITE_SIZE(1, 1), TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, PARCEL_TILES + tunnel->parcelKinds[i]));
 }
 
 static void moveLooseThings(Tunnel* tunnel)
@@ -1175,7 +1175,7 @@ static void moveLooseThings(Tunnel* tunnel)
         leaveBehind(&tunnel->plates[i]);
         tunnel->plateAges[i]++;
     }
-    for (u16 i = 0; i < PARCELS; i++) moveFlying(&tunnel->parcels[i]);
+    for (u16 i = 0; i < TUNNEL_PARCELS; i++) moveFlying(&tunnel->parcels[i]);
 }
 
 // Until the first parcel has been caught, they steer towards the ship. Everyone should
@@ -1183,7 +1183,7 @@ static void moveLooseThings(Tunnel* tunnel)
 static void aimParcels(Tunnel* tunnel, s16 playerX)
 {
     if (tunnel->hasCaught) return;
-    for (u16 i = 0; i < PARCELS; i++)
+    for (u16 i = 0; i < TUNNEL_PARCELS; i++)
     {
         Flying* parcel = &tunnel->parcels[i];
         s16 distance = playerX * FLYING_UNITS - parcel->x;
@@ -1249,7 +1249,7 @@ static bool isShowOver(const Tunnel* tunnel)
     if (!tunnel->isInSpace || tunnel->starRush > 0) return FALSE;
     for (u16 i = 0; i < TITLE_LENGTH; i++) if (isOnScreen(&tunnel->letters[i])) return FALSE;
     for (u16 i = 0; i < FLYING_PLATES; i++) if (isOnScreen(&tunnel->plates[i])) return FALSE;
-    for (u16 i = 0; i < PARCELS; i++) if (isOnScreen(&tunnel->parcels[i])) return FALSE;
+    for (u16 i = 0; i < TUNNEL_PARCELS; i++) if (isOnScreen(&tunnel->parcels[i])) return FALSE;
     return TRUE;
 }
 
@@ -1274,7 +1274,7 @@ static void setUpTunnel(Tunnel* tunnel, u32 titleFrame)
     tunnel->floorRowsLeft = BACKGROUND_ROWS;
     tunnel->parcelInterval = isAvalanche ? 8 : 18;
     for (u16 i = 0; i < FLYING_PLATES; i++) hideFlying(&tunnel->plates[i]);
-    for (u16 i = 0; i < PARCELS; i++) hideFlying(&tunnel->parcels[i]);
+    for (u16 i = 0; i < TUNNEL_PARCELS; i++) hideFlying(&tunnel->parcels[i]);
 }
 
 // The floor is drawn in black first. Then the colours fade in, and the VDP does the
@@ -1297,14 +1297,14 @@ static void playGame(Stars* stars, u32 titleFrame)
     s16 playerX = 152;
     s16 playerY = PLAYER_START_Y;
     Rope rope = { .count = 0, .shipX = FIX32(playerX), .shipY = FIX32(playerY) };
-    Fruit fruit = { .x = 240, .y = JUST_ABOVE_SCREEN, .kind = CHERRY };
+    Parcel parcel = { .x = 240, .y = JUST_ABOVE_SCREEN, .kind = CHERRY };
     // Too big for the stack, which is only 2.5 KB.
     static Tunnel tunnel;
     bool isTunnelShowing = TRUE;
     setUpTunnel(&tunnel, titleFrame);
 
     placeSprite(PLAYER_SPRITE, playerX, playerY, PLAYER_TILE);
-    placeSprite(FRUIT_SPRITE, fruit.x, fruit.y, FRUIT_TILES + fruit.kind);
+    placeSprite(PARCEL_SPRITE, parcel.x, parcel.y, PARCEL_TILES + parcel.kind);
     hideRope();
     linkSprites();
     openTunnel(&tunnel);
@@ -1324,29 +1324,29 @@ static void playGame(Stars* stars, u32 titleFrame)
             isTunnelShowing = !isShowOver(&tunnel);
         }
 
-        if (tunnel.isInSpace) fruit.y += FALL_SPEED;
-        if (isCaught(&fruit, playerX, playerY))
+        if (tunnel.isInSpace) parcel.y += FALL_SPEED;
+        if (isCaught(&parcel, playerX, playerY))
         {
-            collect(&rope, fruit.kind);
-            dropNewFruit(&fruit);
+            collect(&rope, parcel.kind);
+            dropNewParcel(&parcel);
         }
-        else if (isBelowScreen(&fruit)) returnToTop(&fruit);
+        else if (isBelowScreen(&parcel)) returnToTop(&parcel);
 
         swingRope(&rope, playerX, playerY);
 
         moveStars(stars, tunnel.starRush);
 
         placeSprite(PLAYER_SPRITE, playerX, playerY, PLAYER_TILE);
-        placeSprite(FRUIT_SPRITE, fruit.x, fruit.y, FRUIT_TILES + fruit.kind);
+        placeSprite(PARCEL_SPRITE, parcel.x, parcel.y, PARCEL_TILES + parcel.kind);
         placeRope(&rope, playerX, playerY);
         sendSprites();
 
         probePlayerX = playerX;
         probePlayerY = playerY;
-        probeFruitX = fruit.x;
-        probeFruitY = fruit.y;
+        probeParcelX = parcel.x;
+        probeParcelY = parcel.y;
         probeTowedCount = rope.count;
-        probeRopeEndX = rope.count == 0 ? playerX : F32_toRoundedInt(rope.fruits[rope.count - 1].x);
+        probeRopeEndX = rope.count == 0 ? playerX : F32_toRoundedInt(rope.parcels[rope.count - 1].x);
         probeFrame++;
 
         // Wait until the VDP has finished drawing the current picture. In the short
