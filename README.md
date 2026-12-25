@@ -27,7 +27,7 @@ The build takes a couple of seconds and makes two files:
 
 The first build after `npm ci` also downloads the browser emulator, so it needs a connection.
 
-Press Start, which is the Enter key, to leave the title screen. The left and right arrow keys move the block. The ship starts in Mondrava's launch tunnel, which hasn't been serviced for a while. It falls apart in time with the drums, in a different way each time, while undelivered parcels tumble towards you. Fly into them and the fruit inside is tied to your rope. When the music's intro is over, what's left of the tunnel blows away and you're in space. Missing a fruit costs nothing: the same one falls again.
+Press Start, which is the Enter key, to leave the title screen. The left and right arrow keys move the block. The ship starts in Mondrava's launch tunnel, which hasn't been serviced for a while. It falls apart in time with the drums, in a different way each time, while loose cargo tumbles towards you. Fly into it and it's tied to your rope. When the music's intro is over, what's left of the tunnel blows away and you're in space. Missing a fruit costs nothing: the same one falls again.
 
 Every fruit you catch is tied to the end of the rope, and the ship climbs to make room for it. The rope is full at eight fruits, when the ship is halfway up the screen. After that, you can still catch fruit, but it isn't tied on.
 
@@ -40,7 +40,7 @@ Every fruit you catch is tied to the end of the rope, and the ship climbs to mak
 | [res/make_letters.py](mondrava/res/make_letters.py) | Draws those letters from a list of corners |
 | [res/title.mml](mondrava/res/title.mml), [res/theme.mml](mondrava/res/theme.mml) | The music for the title screen and the game as text: notes, instruments and drum patterns |
 | [res/title.vgm](mondrava/res/title.vgm), [res/theme.vgm](mondrava/res/theme.vgm) | The same music compiled to sound chip commands |
-| [res/make_samples.py](mondrava/res/make_samples.py) | Generates the drum, catch and burst sounds as WAV files |
+| [res/make_samples.py](mondrava/res/make_samples.py) | Generates the drum and catch sounds as WAV files |
 | [res/resources.res](mondrava/res/resources.res) | Lists which sounds go into the ROM, and their names in C |
 | [page.html](mondrava/page.html) | Template for the browser page |
 | [build.ts](mondrava/build.ts) | Turns all of this into the ROM and the page |

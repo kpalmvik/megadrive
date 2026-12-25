@@ -107,7 +107,7 @@ The owner decides whether a step passes. It also helps to hand the controller to
 
 ## What exists today
 
-- **The launch,** in time with the drums and different each time. Smashed parcels put fruit on the rope.
+- **The launch,** in time with the drums and different each time. Whatever you touch in the tunnel sticks to the rope.
 - **The rope,** with up to eight fruits, heavy and slow to swing. Only the ship catches.
 
 The cargo is still fruit. There are no rocks, orders or platforms, and nothing can be lost.

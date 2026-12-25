@@ -64,7 +64,6 @@
 // How many of each can fly around in the launch tunnel at once.
 #define FLYING_PLATES 10
 #define PARCELS 6
-#define SHARDS 12
 
 // The Z80 counts music frames, always 60 per second, so this is right on 50 Hz
 // consoles too. It has to match the part before the loop in theme.mml.
@@ -80,7 +79,6 @@ enum { CHERRY, BANANA, ORANGE, GRAPES, STRAWBERRY, FRUIT_COUNT };
 // The sound driver can mix three samples, one per channel, with the music. The
 // drums use channel 1. A new sample cuts off the last one on the same channel.
 #define CATCH_CHANNEL SOUND_PCM_CH2
-#define BURST_CHANNEL SOUND_PCM_CH3
 
 enum
 {
@@ -89,8 +87,7 @@ enum
     TOWED_SPRITES,
     ROPE_KNOT_SPRITES = TOWED_SPRITES + TOWED_MAX,
     PARCEL_SPRITES = ROPE_KNOT_SPRITES + TOWED_MAX,
-    SHARD_SPRITES = PARCEL_SPRITES + PARCELS,
-    PLATE_SPRITES = SHARD_SPRITES + SHARDS,
+    PLATE_SPRITES = PARCEL_SPRITES + PARCELS,
     LOOSE_LETTER_SPRITES = PLATE_SPRITES + FLYING_PLATES,
     SPRITE_COUNT = LOOSE_LETTER_SPRITES + TITLE_LENGTH
 };
@@ -104,8 +101,6 @@ enum
 
 #define FLOOR_TILES (LETTER_TILES + LETTER_COUNT * TILES_PER_LETTER)
 #define PLATE_TILES (FLOOR_TILES + FLOOR_TILE_COUNT)
-#define PARCEL_TILES (PLATE_TILES + PLATE_TURNS * TILES_PER_PLATE)
-#define SHARD_TILE (PARCEL_TILES + 4)
 
 // The VDP has four palettes. The game uses the first, and the title the others. When
 // the title is over, the launch tunnel takes two of them.
@@ -213,61 +208,6 @@ static const u32 fruitTiles[FRUIT_COUNT][8] = {
         0x00545500,
         0x00055000
     }
-};
-
-// 16x16 pixels, and tiles in a sprite run down each column first.
-static const u32 parcelTiles[4][8] = {
-    {
-        0xBBBBBBBB,
-        0xBAAAAAA3,
-        0xBAAAAAA3,
-        0xBAAAAAA3,
-        0xBAAAAAA3,
-        0xBAAAAAA3,
-        0xBAAAAAA3,
-        0xBAAAAAA3
-    },
-    {
-        0xBAAAAAA3,
-        0xBAAAAAA3,
-        0xBAAAAAA3,
-        0xBAAAAAA3,
-        0xBAAAAAA3,
-        0xBAAAAAA3,
-        0xBAAAAAA3,
-        0xBBBBBBBB
-    },
-    {
-        0xBBBBBBBB,
-        0x3AAAAAAB,
-        0x3AAAAAAB,
-        0x3AAAAAAB,
-        0x3AAAAAAB,
-        0x3AAAAAAB,
-        0x3AAAAAAB,
-        0x3AAAAAAB
-    },
-    {
-        0x3AAAAAAB,
-        0x3A4444AB,
-        0x3A4554AB,
-        0x3A4444AB,
-        0x3AAAAAAB,
-        0x3AAAAAAB,
-        0x3AAAAAAB,
-        0xBBBBBBBB
-    }
-};
-
-static const u32 shardTile[8] = {
-    0x00000000,
-    0x00AA0000,
-    0x0AAAAB00,
-    0xBAAAAAB0,
-    0x0BAAAA00,
-    0x00BAA000,
-    0x000B0000,
-    0x00000000
 };
 
 static const u32 ropeKnotTile[8] = {
@@ -504,8 +444,6 @@ static void loadTiles(void)
     loadLetterTiles();
     VDP_loadTileData(floorTiles[0], FLOOR_TILES, FLOOR_TILE_COUNT, DMA);
     loadPlateTiles();
-    VDP_loadTileData(parcelTiles[0], PARCEL_TILES, 4, DMA);
-    VDP_loadTileData(shardTile, SHARD_TILE, 1, DMA);
 }
 
 // Sprites are small images that can be at any pixel position. This only updates a
@@ -535,11 +473,6 @@ static void sendSprites(void)
 static void playCatchSound(void)
 {
     XGM2_playPCM((const u8*) sfx_catch, sizeof(sfx_catch), CATCH_CHANNEL);
-}
-
-static void playBurstSound(void)
-{
-    XGM2_playPCM((const u8*) sfx_burst, sizeof(sfx_burst), BURST_CHANNEL);
 }
 
 static bool isThemeIntroOver(void)
@@ -765,6 +698,12 @@ static void hideRope(void)
     }
 }
 
+static void collect(Rope* rope, u16 kind)
+{
+    tieToEnd(rope, kind);
+    playCatchSound();
+}
+
 static s16 climb(s16 playerY, u16 towedCount)
 {
     s16 goalY = PLAYER_START_Y - towedCount * ROPE_LINK_LENGTH;
@@ -968,8 +907,8 @@ static u32 showTitleScreen(Stars* stars)
 // ---- The launch tunnel ----
 
 // The start of every flight, in time with the music's intro. The ship races down the
-// company's launch tunnel, which falls apart with every drum hit. Loose parcels are full
-// of fruit, so the player gets to steer, collect and tow before the real job begins.
+// company's launch tunnel, which falls apart with every drum hit. Loose cargo tumbles
+// past, so the player gets to steer, collect and tow before the real job begins.
 
 // When the drums hit during the intro, in music frames. It has to match theme.mml.
 static const u16 drumHits[] = {
@@ -989,12 +928,10 @@ static const u16 drumHits[] = {
 #define TUNNEL_ACCELERATION 11
 #define STAR_RUSH_AFTER_LAUNCH 24
 
-#define PARCEL_SIZE 16
 #define PARCEL_SPREAD 72
 #define PARCEL_AIM_SPEED (2 * FLYING_UNITS)
 #define PARCELS_START 60
 #define PARCELS_END (THEME_INTRO_FRAMES - 30)
-#define SHARDS_PER_PARCEL 4
 #define FLASH_FRAMES 8
 
 // Things that fly around move in 1/16 pixels.
@@ -1020,10 +957,9 @@ typedef struct
     u16 plateAges[FLYING_PLATES];
     u16 nextPlate;
     Flying parcels[PARCELS];
+    u16 parcelKinds[PARCELS];
     u16 nextParcel, nextParcelTime, parcelInterval;
-    bool hasSmashed;
-    Flying shards[SHARDS];
-    u16 nextShard;
+    bool hasCaught;
     u16 flashFramesLeft, starRush;
     u16 floorRowsLeft;
     bool isInSpace;
@@ -1175,37 +1111,30 @@ static void throwParcel(Tunnel* tunnel, u16 time, s16 playerX)
 {
     s16 x = playerX + (s16) randomBelow(2 * PARCEL_SPREAD) - PARCEL_SPREAD;
     Flying* parcel = &tunnel->parcels[tunnel->nextParcel];
-    *parcel = throwFrom(clamp(x, 0, SCREEN_WIDTH - PARCEL_SIZE), -PARCEL_SIZE);
+    *parcel = throwFrom(clamp(x, 0, RIGHTMOST_X), JUST_ABOVE_SCREEN);
     parcel->speedX /= 8;
     parcel->speedY = 3 * FLYING_UNITS + randomBelow(2 * FLYING_UNITS);
+    tunnel->parcelKinds[tunnel->nextParcel] = randomBelow(FRUIT_COUNT);
     tunnel->nextParcel = (tunnel->nextParcel + 1) % PARCELS;
     tunnel->nextParcelTime = time + tunnel->parcelInterval + randomBelow(tunnel->parcelInterval);
 }
 
-static void burstParcel(Tunnel* tunnel, Flying* parcel)
+static bool isTouching(const Flying* parcel, s16 playerX, s16 playerY)
 {
-    for (u16 i = 0; i < SHARDS_PER_PARCEL; i++)
-    {
-        tunnel->shards[tunnel->nextShard] = throwFrom(parcel->x / FLYING_UNITS + (i % 2) * BLOCK_SIZE, parcel->y / FLYING_UNITS + (i / 2) * BLOCK_SIZE);
-        tunnel->nextShard = (tunnel->nextShard + 1) % SHARDS;
-    }
-    hideFlying(parcel);
-    tunnel->hasSmashed = TRUE;
-    playBurstSound();
+    s16 distanceX = parcel->x / FLYING_UNITS - playerX;
+    s16 distanceY = parcel->y / FLYING_UNITS - playerY;
+    return abs(distanceX) < BLOCK_SIZE && abs(distanceY) < BLOCK_SIZE;
 }
 
-static bool smashParcel(Tunnel* tunnel, s16 playerX, s16 playerY)
+static void catchParcels(Tunnel* tunnel, Rope* rope, s16 playerX, s16 playerY)
 {
     for (u16 i = 0; i < PARCELS; i++)
     {
-        Flying* parcel = &tunnel->parcels[i];
-        s16 distanceX = parcel->x / FLYING_UNITS + (PARCEL_SIZE - BLOCK_SIZE) / 2 - playerX;
-        s16 distanceY = parcel->y / FLYING_UNITS + (PARCEL_SIZE - BLOCK_SIZE) / 2 - playerY;
-        if (abs(distanceX) >= (PARCEL_SIZE + BLOCK_SIZE) / 2 || abs(distanceY) >= (PARCEL_SIZE + BLOCK_SIZE) / 2) continue;
-        burstParcel(tunnel, parcel);
-        return TRUE;
+        if (!isTouching(&tunnel->parcels[i], playerX, playerY)) continue;
+        hideFlying(&tunnel->parcels[i]);
+        tunnel->hasCaught = TRUE;
+        collect(rope, tunnel->parcelKinds[i]);
     }
-    return FALSE;
 }
 
 static void scrollFloor(s16 pixelsDown)
@@ -1235,9 +1164,7 @@ static void placeTunnel(const Tunnel* tunnel)
         placeFlying(PLATE_SPRITES + i, &tunnel->plates[i], SPRITE_SIZE(FLOOR_PLATE_TILES, FLOOR_PLATE_TILES), TILE_ATTR_FULL(FLOOR_PALETTE, TRUE, isUpsideDown, FALSE, tile));
     }
     for (u16 i = 0; i < PARCELS; i++)
-        placeFlying(PARCEL_SPRITES + i, &tunnel->parcels[i], SPRITE_SIZE(2, 2), TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, PARCEL_TILES));
-    for (u16 i = 0; i < SHARDS; i++)
-        placeFlying(SHARD_SPRITES + i, &tunnel->shards[i], SPRITE_SIZE(1, 1), TILE_ATTR_FULL(PAL0, TRUE, i & 1, i & 2, SHARD_TILE));
+        placeFlying(PARCEL_SPRITES + i, &tunnel->parcels[i], SPRITE_SIZE(1, 1), TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, FRUIT_TILES + tunnel->parcelKinds[i]));
 }
 
 static void moveLooseThings(Tunnel* tunnel)
@@ -1249,18 +1176,17 @@ static void moveLooseThings(Tunnel* tunnel)
         tunnel->plateAges[i]++;
     }
     for (u16 i = 0; i < PARCELS; i++) moveFlying(&tunnel->parcels[i]);
-    for (u16 i = 0; i < SHARDS; i++) leaveBehind(&tunnel->shards[i]);
 }
 
-// Until the first parcel has been smashed, they steer towards the ship. Everyone should
+// Until the first parcel has been caught, they steer towards the ship. Everyone should
 // see what the job is, even without touching the controller.
 static void aimParcels(Tunnel* tunnel, s16 playerX)
 {
-    if (tunnel->hasSmashed) return;
+    if (tunnel->hasCaught) return;
     for (u16 i = 0; i < PARCELS; i++)
     {
         Flying* parcel = &tunnel->parcels[i];
-        s16 distance = playerX * FLYING_UNITS - parcel->x - (PARCEL_SIZE - BLOCK_SIZE) / 2 * FLYING_UNITS;
+        s16 distance = playerX * FLYING_UNITS - parcel->x;
         parcel->speedX = clamp(distance / 8, -PARCEL_AIM_SPEED, PARCEL_AIM_SPEED);
     }
 }
@@ -1318,18 +1244,12 @@ static void calmDown(Tunnel* tunnel)
     if (tunnel->starRush > 0) tunnel->starRush--;
 }
 
-static bool isLaunching(const Tunnel* tunnel)
-{
-    return !tunnel->isInSpace || tunnel->flashFramesLeft > 0;
-}
-
 static bool isShowOver(const Tunnel* tunnel)
 {
     if (!tunnel->isInSpace || tunnel->starRush > 0) return FALSE;
     for (u16 i = 0; i < TITLE_LENGTH; i++) if (isOnScreen(&tunnel->letters[i])) return FALSE;
     for (u16 i = 0; i < FLYING_PLATES; i++) if (isOnScreen(&tunnel->plates[i])) return FALSE;
     for (u16 i = 0; i < PARCELS; i++) if (isOnScreen(&tunnel->parcels[i])) return FALSE;
-    for (u16 i = 0; i < SHARDS; i++) if (isOnScreen(&tunnel->shards[i])) return FALSE;
     return TRUE;
 }
 
@@ -1355,7 +1275,6 @@ static void setUpTunnel(Tunnel* tunnel, u32 titleFrame)
     tunnel->parcelInterval = isAvalanche ? 8 : 18;
     for (u16 i = 0; i < FLYING_PLATES; i++) hideFlying(&tunnel->plates[i]);
     for (u16 i = 0; i < PARCELS; i++) hideFlying(&tunnel->parcels[i]);
-    for (u16 i = 0; i < SHARDS; i++) hideFlying(&tunnel->shards[i]);
 }
 
 // The floor is drawn in black first. Then the colours fade in, and the VDP does the
@@ -1372,12 +1291,6 @@ static void openTunnel(const Tunnel* tunnel)
 }
 
 // ---- The game ----
-
-static void collect(Rope* rope, u16 kind)
-{
-    tieToEnd(rope, kind);
-    playCatchSound();
-}
 
 static void playGame(Stars* stars, u32 titleFrame)
 {
@@ -1406,9 +1319,8 @@ static void playGame(Stars* stars, u32 titleFrame)
 
         if (isTunnelShowing)
         {
-            bool wasLaunching = isLaunching(&tunnel);
             updateTunnel(&tunnel, playerX);
-            if (wasLaunching && smashParcel(&tunnel, playerX, playerY)) collect(&rope, randomBelow(FRUIT_COUNT));
+            catchParcels(&tunnel, &rope, playerX, playerY);
             isTunnelShowing = !isShowOver(&tunnel);
         }
 
