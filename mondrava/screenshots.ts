@@ -1,23 +1,17 @@
 import { fileURLToPath } from "node:url";
 import { buildRom } from "./build.ts";
-import { type Buttons, Console } from "./test/console.ts";
+import { Console } from "./test/console.ts";
+import { Pilot } from "./test/pilot.ts";
 
 const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url));
 
-const flight: [frames: number, buttons: Buttons][] = [
-  [398, {}],
-  [43, { right: true }],
-  [33, {}],
-  [22, { left: true }],
-  [18, { right: true }],
-  [16, { left: true }],
-  [60, { right: true }],
-];
+const FRAMES_OF_FLIGHT = 1010;
 
 const game = await Console.switchOn(await buildRom());
 game.play(120);
 game.screenshot(path("title.png"));
 game.play(2, { start: true });
-for (const [frames, buttons] of flight) game.play(frames, buttons);
+const pilot = new Pilot(game, { protectsRope: true });
+for (let frame = 0; frame < FRAMES_OF_FLIGHT; frame++) pilot.fly(game.s16("probeParcelX"));
 game.screenshot(path("screenshot.png"));
 console.log("Updated title.png and screenshot.png");

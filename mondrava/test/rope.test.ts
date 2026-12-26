@@ -10,7 +10,7 @@ const FIELD_STARTS = 600;
 describe("the rope", () => {
   let game: Console;
   beforeAll(async () => {
-    const withoutRocks = (source: string) => source.replace("else moveRocks(&flight.rocks, &flight.parcel);", "");
+    const withoutRocks = (source: string) => source.replace("else moveRocks(&flight.rocks, flight.falling);", "");
     game = await Console.switchOn(await buildRom(withoutRocks));
     game.leaveTitleScreen();
   });

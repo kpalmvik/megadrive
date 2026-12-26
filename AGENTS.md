@@ -59,7 +59,7 @@ The tests in `mondrava/test/` build the ROM from `main.c`, press buttons and rea
 Each game has two: `title.png` shows the title screen and `screenshot.png` shows play. Every commit that changes how a game looks must also update them, in the same commit. The README shows only the current look, and git history keeps the old ones.
 
 1. Run `npm run screenshots`. It builds the ROM and overwrites both pictures. Don't add dated or numbered copies.
-2. Look at both pictures. `title.png` should show all the letters in place and PRESS START. `screenshot.png` should show the ship towing seven parcels on a swinging rope among the rocks. The change should be visible in the one it affects. If not, adjust the frames and buttons in `screenshots.ts`.
+2. Look at both pictures. `title.png` should show all the letters in place and PRESS START. `screenshot.png` should show the ship towing parcels on a swinging rope among the rocks, and the order in the corner. The change should be visible in the one it affects. If not, adjust the number of frames in `screenshots.ts`.
 3. Check that the README shows both, title first, right after the paragraph that introduces the game, and that their alt texts still describe them. Add any that is missing: `![What the picture shows](mondrava/title.png)`.
 
 The same ROM, frames and buttons give the same files, byte for byte. If neither file changes, either the look didn't change or the pictures miss it.
