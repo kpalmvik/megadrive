@@ -53,6 +53,115 @@ static inline u32 times(u16 a, u16 b) {
     return product;
 }
 
+// ---- Notes ----
+
+// The FM chip makes a tone by letting one wave bend another. Here two such pairs play together: one
+// is the body of the note, and the other a brighter one, an octave up, that fades sooner. Each wave is
+// an "operator", and the chip wants them in the order 1, 3, 2, 4. The second in each pair is heard.
+#define OPERATORS 4
+#define REGISTERS 6
+#define PAIRED_OPERATORS 4 // the chip's name for this way to connect them
+
+static const u8 instrument[REGISTERS][OPERATORS] = {
+    // Bends   Bends   Heard   Heard
+    {0x01, 0x04, 0x01, 0x32}, // 0x30: pitch, as a multiple of the note's, and a slight detuning
+    {0x26, 0x30, 0x04, 0x18}, // 0x40: how much quieter than full volume
+    {0x1F, 0x1F, 0x14, 0x16}, // 0x50: how fast it starts. Softer than a hammer, faster than a bow
+    {0x0B, 0x0E, 0x08, 0x0B}, // 0x60: how fast it falls at first
+    {0x06, 0x08, 0x08, 0x09}, // 0x70: how fast it then rings out. Slower than this, and the quiet end turns into
+                              // a buzz: the chip has too few steps to draw a wave that small
+    {0x34, 0x44, 0x26, 0x36}, // 0x80: where the first turns into the second
+};
+
+// Two notes in three are still ringing when the next one comes, so each rower has three channels.
+#define CHANNELS_EACH 3
+typedef enum { YOU, OTHER } Player;
+
+#define YOUR_VOLUME 0 // these count downwards from the loudest, in steps of 0.75 dB
+#define THEIR_VOLUME 8
+
+// The chip numbers its channels 0, 1, 2 in each of two halves, but 0, 1, 2, 4, 5, 6 when starting notes.
+static void setOperator(u16 half, u16 channel, u16 which, u16 reg, u8 value) {
+    YM2612_writeReg(half, reg + which * 4 + channel, value);
+}
+
+static void tuneInstruments(void) {
+    // The FM chip belongs to the sound processor, which has nothing to do here. So we keep its bus.
+    Z80_requestBus(TRUE);
+    for (u16 half = 0; half < 2; half++)
+        for (u16 channel = 0; channel < CHANNELS_EACH; channel++) {
+            for (u16 row = 0; row < REGISTERS; row++)
+                for (u16 which = 0; which < OPERATORS; which++) setOperator(half, channel, which, 0x30 + row * 0x10, instrument[row][which]);
+            YM2612_writeReg(half, 0xB0 + channel, PAIRED_OPERATORS);
+            YM2612_writeReg(half, 0xB4 + channel, 0xC0); // both loudspeakers
+        }
+}
+
+// Notes are numbered in semitones, as in MIDI: 69 is the A at 440 Hz.
+static void playNote(Player player, u16 note, u16 quieter) {
+    static const u16 pitches[12] = {644, 682, 723, 766, 811, 859, 910, 965, 1022, 1083, 1147, 1215};
+    static u8 next[2];
+    const u16 channel = next[player];
+    next[player] = channel == CHANNELS_EACH - 1 ? 0 : channel + 1;
+    const u16 octave = divu(note, 12) - 1, pitch = pitches[modu(note, 12)];
+    const u8 key = player == OTHER ? channel | 4 : channel;
+
+    YM2612_writeReg(0, 0x28, key); // let go of the channel's last note
+    for (u16 which = 2; which < OPERATORS; which++)
+        setOperator(player, channel, which, 0x40, min(instrument[1][which] + quieter, 127));
+    YM2612_writeReg(player, 0xA4 + channel, octave << 3 | pitch >> 8);
+    YM2612_writeReg(player, 0xA0 + channel, pitch & 0xFF);
+    YM2612_writeReg(0, 0x28, 0xF0 | key);
+}
+
+// All the notes come from one scale, D F G A C, so nothing you play can be wrong.
+static const u8 yourScale[] = {50, 53, 55, 57, 60, 62, 65};
+#define YOUR_NOTES 7
+
+// Rowing towards a shore goes up or down the scale. Rowing along the lake wanders around it.
+static u16 yourNextNote(u16 pad) {
+    static const s8 wander[] = {2, -1, 1, 2, -1, -2, 1, -2};
+    static s16 place = 1;
+    static u16 step;
+    if (pad & BUTTON_UP) place++;
+    else if (pad & BUTTON_DOWN) place--;
+    else place += wander[step++ % 8];
+    place = clamp(place, 0, YOUR_NOTES - 1);
+    return yourScale[place];
+}
+
+// The tune takes two. The other rower only has every second note.
+typedef struct {
+    u8 theirs;
+    u8 yours;
+} Phrase;
+static const Phrase tune[] = {{74, 72}, {69, 72}, {74, 77}, {72, 69}, {67, 69}, {67, 65}};
+#define PHRASES 6
+
+static u16 phrase;
+
+// The other sound chip makes noise, which is what water sounds like. 15 is silent.
+#define NOISE 3
+#define SILENCE 15
+static u16 splashAge;
+static u16 splashVolume;
+
+static void splash(u16 volume) {
+    splashAge = 0;
+    splashVolume = volume;
+}
+
+// The oar's rush through the water, over the lake lapping at the boat in two uneven rhythms.
+static void makeWaterSounds(void) {
+    static const u8 swells[2][8] = {{2, 1, 1, 0, 0, 1, 1, 2}, {1, 1, 0, 0, 1, 1, 1, 0}};
+    static u16 clock;
+    clock++;
+    const u16 lapping = 13 + swells[0][(clock >> 5) & 7] + swells[1][modu(clock >> 4, 7)];
+    splashAge = min(splashAge + 1, 255);
+    const u16 rushing = splashAge < 6 ? splashVolume + 6 - splashAge : splashVolume + ((splashAge - 6) >> 3);
+    PSG_setEnvelope(NOISE, min(min(lapping, rushing), SILENCE));
+}
+
 // ---- The boat ----
 
 // Positions are in 4096ths of a pixel, and speeds in the same per 300th of a second.
@@ -205,6 +314,9 @@ static void takeStroke(u16 pad) {
     }
     aim(pad);
     addStrokeRing(&you);
+    // Rested strokes ring out, and hurried ones are weak.
+    playNote(YOU, yourNextNote(pad), YOUR_VOLUME + ((256 - strokePower) >> 4) + (you.rest < SPLASH ? 8 : 0));
+    splash(you.rest < SPLASH ? 5 : 9);
     you.rest = 0;
     breakTheWater();
 }
@@ -226,6 +338,8 @@ static void rowOther(s16 along, s16 across) {
     other.pushY = pushFor(across, PUSH_ACROSS, 40);
     addStrokeRing(&other);
     other.rest = 0;
+    playNote(OTHER, tune[phrase].theirs, THEIR_VOLUME + (abs(pixel(other.x) - pixel(you.x)) >> 5));
+    phrase = phrase == PHRASES - 1 ? 0 : phrase + 1;
 }
 
 static s16 courseAt(s16 x) {
@@ -485,6 +599,9 @@ static void setUp(void) {
     other.x += PIXELS(OTHER_START_LEAD);
     other.y -= PIXELS(8);
     clarity = FULL_CLARITY;
+    splashVolume = SILENCE;
+    PSG_setNoise(PSG_NOISE_TYPE_WHITE, PSG_NOISE_FREQ_CLOCK8);
+    tuneInstruments();
     firstBankColumn = firstNearColumn = -MARGIN - PLANE_COLUMNS;
     drawBackground();
     followYou();
@@ -504,6 +621,7 @@ int main(bool hard) {
         followYou();
         journey = clamp((pixel(you.x) - START_X) / ((LAKE_END - START_X) / JOURNEY), 0, JOURNEY);
         calmTheWater();
+        makeWaterSounds();
         makeWaves();
         scrollEverything();
         mixSomeColours(5);
