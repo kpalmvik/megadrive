@@ -60,7 +60,8 @@ picture(tiles, "NEAR_WATER", lake.near_water())
 picture(tiles, "LAKE_SKY", lake.reflected_sky())
 sprites(tiles, {"JETTY": boat.jetty()} | numbered("WISP", [light.wisp(size) for size in (6.5, 8)])
         | numbered("SWIRL", [light.swirl(i) for i in range(4)]) | numbered("RIPPLE", [light.ripple(i) for i in range(3)])
-        | numbered("LILY", light.lilies()))
+        | numbered("LILY", light.lilies())
+        | numbered("FIREFLY", [light.firefly(i) for i in range(2)]) | {"SWAN_ASLEEP": light.swan(False), "SWAN_AWAKE": light.swan(True)})
 
 array("s8", "WAVES", water.waves(lake.WATER_LINES), 24, None)
 constant("WAVE_LEVELS", water.LEVELS)
@@ -73,6 +74,8 @@ lines.append("static const s16 pond[][2] = {" + ", ".join(f"{{{x}, {lake.WATERLI
 constant("POND_LILIES", len(lake.POND))
 constant("LILY_POND", lake.LILY_POND)
 constant("HOUSE_BY_THE_WATER", lake.HOUSE_BY_THE_WATER)
+constant("DEER_BY_THE_WATER", lake.DEER_BY_THE_WATER)
+constant("SWANS_ON_THE_LAKE", lake.SWANS)
 constant("DARK_COLOUR", lake.TREE_FRONT)
 constant("WINDOW_COLOUR", lake.WINDOW)
 

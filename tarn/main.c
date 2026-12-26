@@ -401,8 +401,10 @@ static s16 onScreen(s16 x) {
 // ---- The light ----
 
 // It waits at places where something sleeps. When you come and rest your oars there, it wakes up.
-static const s16 places[] = {LILY_POND, HOUSE_BY_THE_WATER};
-#define PLACES 2
+typedef enum { LILIES, HOUSE, FIREFLIES, SWANS, PLACES } Place;
+static const s16 places[] = {LILY_POND, HOUSE_BY_THE_WATER, DEER_BY_THE_WATER, SWANS_ON_THE_LAKE};
+#define ONE_BY_ONE SECONDS(0.5)
+#define IN_A_GROUP 7
 #define NEARBY 45
 #define TOO_FAR_PAST 80
 #define ARRIVED SECONDS(1.3)
@@ -434,12 +436,13 @@ static s16 invite(void) {
 }
 
 static void wakeUp(u16 which) {
-    // Each lily opens with a note, and the house lights up with a whole chord.
-    static const u8 melody[] = {57, 60, 62, 65, 69, 72, 74};
+    // Each lily and each firefly has a note.
+    static const u8 rising[IN_A_GROUP] = {57, 60, 62, 65, 69, 72, 74}, dancing[IN_A_GROUP] = {74, 69, 72, 65, 69, 62, 65};
     const u16 before = waking;
     waking = waking > tick ? waking - tick : 0;
-    const u16 was = divu(WAKING - before, SECONDS(0.5)), now = divu(WAKING - waking, SECONDS(0.5));
-    if (which == 0 && now != was && now && now <= POND_LILIES) playNote(now & 1 ? LIGHT : YOU, melody[now - 1], SOFTLY);
+    const u16 was = divu(WAKING - before, ONE_BY_ONE), now = divu(WAKING - waking, ONE_BY_ONE);
+    if ((which != LILIES && which != FIREFLIES) || now == was || !now || now > IN_A_GROUP) return;
+    playNote(now & 1 ? LIGHT : YOU, (which == LILIES ? rising : dancing)[now - 1], SOFTLY);
 }
 
 static void beginToWake(u16 which) {
@@ -447,8 +450,9 @@ static void beginToWake(u16 which) {
     wakingPlace = which;
     isAwake[which] = TRUE;
     awake++;
-    if (which != 1) return;
-    playNote(YOU, 50, 4);
+    if (which != HOUSE && which != SWANS) return;
+    // The house and the swans have a whole chord.
+    playNote(YOU, which == HOUSE ? 50 : 53, 4);
     playNote(LIGHT, 65, SOFTLY);
     playNote(LIGHT, 69, SOFTLY);
     playNote(LIGHT, 74, SOFTLY);
@@ -467,8 +471,15 @@ static u16 nextPlace(void) {
     return nearest;
 }
 
+#define ON_THE_JETTY 30
+
+static bool isHome(void) {
+    return hasComeRound && you.rest > ARRIVED && abs(pixel(you.x) - ON_THE_JETTY) < 110;
+}
+
 static s16 howFarAheadTheLightWantsToBe(void) {
     if (!hasRowed) return invite();
+    if (isHome()) return ON_THE_JETTY - pixel(you.x);
     if (waking) {
         wakeUp(wakingPlace);
         return max(distanceTo(places[wakingPlace]), 0) + 40;
@@ -592,7 +603,7 @@ static inline u16 mix(u16 from, u16 to, u16 part, u16 bits) {
 
 // The windows have a colour of their own, so the house can sleep in the colour of its walls.
 static bool isAWindowAsleep(u16 number) {
-    return !isAwake[1] && (number == WINDOW_COLOUR || number == 16 + WINDOW_COLOUR);
+    return !isAwake[HOUSE] && (number == WINDOW_COLOUR || number == 16 + WINDOW_COLOUR);
 }
 
 // Which of the northern lights' colours a colour turns into.
@@ -803,14 +814,42 @@ static void drawTheLight(void) {
 // They open one after the other, from the middle of the pond and outwards.
 static void drawLilies(void) {
     static const u16 pictures[] = {LILY_0_TILE, LILY_1_TILE, LILY_2_TILE};
-    const bool isOpening = waking && wakingPlace == 0;
+    const bool isOpening = waking && wakingPlace == LILIES;
     for (u16 i = 0; i < POND_LILIES; i++) {
-        u16 opened = isAwake[0] ? 2 : 0;
+        u16 opened = isAwake[LILIES] ? 2 : 0;
         if (isOpening) {
-            const u16 time = WAKING - waking, begins = (i + 1) * SECONDS(0.5);
+            const u16 time = WAKING - waking, begins = (i + 1) * ONE_BY_ONE;
             opened = time < begins ? 0 : time < begins + SECONDS(0.4) ? 1 : 2;
         }
         addSprite(onScreen(LILY_POND + pond[i][0]) - 8, pond[i][1] - 5, SPRITE_SIZE(2, 1), TILE_ATTR(THINGS, FALSE, FALSE, FALSE) + pictures[opened]);
+    }
+}
+
+// They come out one after the other, and then each drifts and glimmers in its own time.
+static void drawFireflies(void) {
+    static const s8 around[16] = {0, 3, 6, 8, 9, 8, 6, 3, 0, -3, -6, -8, -9, -8, -6, -3};
+    static const s16 homes[IN_A_GROUP][2] = {{-34, 122}, {52, 106}, {8, 130}, {96, 118}, {-70, 104}, {74, 140}, {28, 98}};
+    if (!isAwake[FIREFLIES]) return;
+    const u16 out = waking && wakingPlace == FIREFLIES ? divu(WAKING - waking, ONE_BY_ONE) : IN_A_GROUP;
+    for (u16 i = 0; i < min(out, IN_A_GROUP); i++) {
+        const u16 time = (probeFrame >> 4) + i * 5;
+        const s16 x = onScreen(DEER_BY_THE_WATER + homes[i][0]) + around[(time >> 1) & 15], y = homes[i][1] + (around[time & 15] >> 1);
+        addSprite(x, y, SPRITE_SIZE(1, 1), TILE_ATTR(THINGS, FALSE, FALSE, FALSE) + (time & 4 ? FIREFLY_1_TILE : FIREFLY_0_TILE));
+    }
+}
+
+#define SWIMS 220 // pixels, before they rest again
+
+static void drawSwans(void) {
+    static const s16 swans[2][2] = {{-26, 116}, {18, 124}};
+    static u16 swum;
+    const bool areAwake = isAwake[SWANS];
+    if (areAwake && !(waking && wakingPlace == SWANS) && swum < SWIMS && probeFrame % 5 == 0) swum++;
+    const u16 tile = areAwake ? SWAN_AWAKE_TILE : SWAN_ASLEEP_TILE;
+    for (u16 i = 0; i < 2; i++) {
+        const s16 x = onScreen(SWANS_ON_THE_LAKE + swans[i][0] + swum), y = swans[i][1];
+        addSprite(x, y - 24, SPRITE_SIZE(3, 3), TILE_ATTR(THINGS, FALSE, FALSE, FALSE) + tile);
+        addSprite(x + waveAt(y + 8), y, SPRITE_SIZE(3, 3), TILE_ATTR(REFLECTIONS, FALSE, TRUE, FALSE) + tile);
     }
 }
 
@@ -827,6 +866,8 @@ static void drawSprites(void) {
     drawBoat(x, y);
     drawJetty();
     drawLilies();
+    drawFireflies();
+    drawSwans();
     drawSwirls();
     drawReflection(x, y);
     vdpSpriteCache[spriteCount - 1].link = 0;

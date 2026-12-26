@@ -24,8 +24,12 @@ test("splashing about on the lake never fills a line with sprites or makes a pic
   expectRoomForSplashing(await rowerIn((source) => source));
 });
 
-test("nor does it among the lilies while they wake up", async () => {
-  const rower = await rowerIn((source) => source.replace("#define START_X 84", "#define START_X 230"));
+test.each([
+  ["lilies", 230],
+  ["fireflies", 1400],
+  ["swans", 2370],
+])("nor does it among the %s while they wake up", async (_, x) => {
+  const rower = await rowerIn((source) => source.replace("#define START_X 84", `#define START_X ${x}`));
   rower.stroke(right, 3);
   expect(rower.console.u16("probeAwake")).toBe(1);
   expectRoomForSplashing(rower);

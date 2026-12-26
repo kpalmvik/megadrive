@@ -1,8 +1,8 @@
-"""What glows on the lake: the light that waits for you, the swirls behind the oars, and the water lilies."""
+"""What glows or wakes up on the lake: the light, the swirls behind the oars, the lilies, the fireflies and the swans."""
 
 import math
 
-from boat import COAT_BAND, FLAME, GLOW, HOOD, RING, RING_FAINT, SKIN
+from boat import COAT_BAND, FEATHER, FEATHER_SHADE, FLAME, GLOW, HOOD, OUTLINE, RING, RING_FAINT, SKIN
 from canvas import Canvas
 from lake import dither
 
@@ -93,3 +93,35 @@ def lilies():
         canvas.text(0, 0, rows, {"w": COAT_BAND, "s": SKIN, "h": HOOD, "g": GLOW, "f": FLAME})
         pictures.append(canvas.rows)
     return pictures
+
+
+def firefly(brightness):
+    canvas = Canvas(8, 8)
+    for x, y in ((3, 2), (4, 2), (2, 3), (5, 3), (2, 4), (5, 4), (3, 5), (4, 5)) if brightness else ():
+        canvas.dot(x, y, GLOW)
+    canvas.box(3, 3, 2, 2, FLAME if brightness else GLOW)
+    return canvas.rows
+
+
+def swan(is_awake):
+    """Sits on the last line of the picture, so that its reflection can begin right under it."""
+    canvas = Canvas(24, 24)
+    canvas.ellipse(10, 20, 9.5, 5, FEATHER)
+    canvas.polygon([(0, 14), (6, 16), (3, 20)], FEATHER)
+    canvas.line(5, 19, 13, 20, FEATHER_SHADE)
+    canvas.line(4, 21, 12, 22, FEATHER_SHADE)
+    canvas.box(3, 23, 14, 1, FEATHER_SHADE)
+    if is_awake:
+        bends = [(17, 18), (19, 15), (18, 12), (16, 9), (16, 6), (18, 4)]
+        for (x0, y0), (x1, y1) in zip(bends, bends[1:]):
+            canvas.line(x0, y0, x1, y1, FEATHER, 2.6)
+        canvas.ellipse(19, 4, 2.6, 2.2, FEATHER)
+        canvas.box(21, 4, 3, 1, GLOW)
+        canvas.box(21, 5, 2, 1, GLOW)
+        canvas.dot(20, 3, OUTLINE)
+    else:
+        canvas.line(17, 18, 17, 14, FEATHER, 2.6)
+        canvas.ellipse(14, 13.5, 3.6, 2.2, FEATHER)
+        canvas.line(9, 15, 13, 16, FEATHER_SHADE)
+        canvas.box(10, 14, 2, 1, GLOW)
+    return canvas.rows

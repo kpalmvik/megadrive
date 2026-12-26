@@ -200,7 +200,7 @@ def mist(height=WATERLINE):
 
 WATER_ROWS = 21
 NEAR_ROW = 10  # the first water row that belongs to the near water
-LILY_POND, HOUSE_BY_THE_WATER = 260, 800
+LILY_POND, HOUSE_BY_THE_WATER, DEER_BY_THE_WATER, SWANS = 260, 800, 1430, 2400
 # Where the lilies in the pond are, in pixels from its middle, and from the waterline.
 POND = [(42, 138), (66, 84), (4, 146), (96, 122), (22, 78), (124, 92), (150, 140)]
 PADS = [(LILY_POND + x, y + 3) for x, y in POND] + [(20, 146), (420, 90), (436, 134), (500, 142), (622, 92), (668, 138), (742, 84), (770, 142), (884, 94), (960, 136), (1052, 88), (1090, 140), (1196, 128), (1262, 86), (1350, 142), (1420, 96), (1530, 132), (1640, 90), (1730, 140), (1816, 94)]

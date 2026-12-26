@@ -45,7 +45,7 @@ test("a whole lap at a calm pace takes a few minutes", async () => {
     last = rower.x;
     rower.stroke(right, 3.6);
   }
-  expect(rower.console.u16("probeAwake")).toBeGreaterThanOrEqual(2);
+  expect(rower.console.u16("probeAwake")).toBe(4);
   expect(seconds).toBeGreaterThan(120);
   expect(seconds).toBeLessThan(260);
   expect(rower.console.u16("probeLateFrames")).toBe(0);

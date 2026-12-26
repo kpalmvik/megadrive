@@ -6,11 +6,11 @@ there, and the fourth is what the water reflects of it.
 """
 
 MIST_AND_WATER = "backdrop sky1 sky2 sky3 sky4 sky5 hill hill_haze tree_back tree_front tree_edge house window star moon pad".split()
-BOATS = "none outline hull_dark hull coat_dark coat coat_band skin hood oar flame glow ring ring_faint".split()
+BOATS = "none outline hull_dark hull coat_dark coat coat_band skin hood oar flame glow ring ring_faint feather feather_shade".split()
 
 
 def palette(names, **colours):
-    return [colours.get(name, (0, 0, 0)) for name in names] + [(0, 0, 0)] * (16 - len(names))
+    return [colours.get(name, (0, 0, 0)) for name in names]
 
 
 def mist(thick, thin, behind, ghost, faint):
@@ -21,12 +21,13 @@ def mist(thick, thin, behind, ghost, faint):
 def boat(shade):
     dim = lambda *c: tuple(v * shade for v in c)
     return palette(BOATS, outline=dim(0, 0, 1), hull_dark=dim(2, 1, 2), hull=dim(4, 3, 3), coat_dark=dim(1, 2, 3), coat=dim(2, 3, 5), coat_band=dim(6, 6, 6),
-                   skin=dim(5, 4, 4), hood=dim(2, 3, 4), oar=dim(6, 4.9, 3.2), flame=(7, 7, 4), glow=(7, 4, 1), ring=dim(6, 6, 7), ring_faint=dim(4, 4, 6))
+                   skin=dim(5, 4, 4), hood=dim(2, 3, 4), oar=dim(6, 4.9, 3.2), flame=(7, 7, 4), glow=(7, 4, 1), ring=dim(6, 6, 7), ring_faint=dim(4, 4, 6),
+                   feather=(6, 6, 7), feather_shade=(4, 4, 6))
 
 
 def mirrored(water, strength):
     """The boats' reflections: their own colours, taken towards the water's."""
-    names = ("outline hull_dark hull coat_dark coat coat_band skin hood oar ring ring_faint").split()
+    names = ("outline hull_dark hull coat_dark coat coat_band skin hood oar ring ring_faint feather feather_shade").split()
     own = dict(zip(BOATS, boat(1)))
     # Darker, and a little bluer. With eight steps of each colour, plain darkening turns grey into green.
     mixed = {n: tuple(w + (o * 0.6 + tint - w) * strength for o, w, tint in zip(own[n], water, (0, -0.3, 0.6))) for n in names}

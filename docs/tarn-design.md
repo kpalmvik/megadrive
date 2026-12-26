@@ -224,6 +224,8 @@ The light “feels like it is flashing a bit, shifting up and down in intensity 
 
 After that, the sea was taken out and the lake was made round and more than twice as long. A tarn has no way out, so the journey ends where it began, and nobody is told to stop.
 
+There are now four places where something wakes up when you rest: the lilies, the house, fireflies where a deer stands on the shore, and two sleeping swans that swim along for a while. If you pass one, it is there on the next lap. When you have come round and rest at the jetty, the light settles there, and the lake slowly goes dark.
+
 ### Trying it on people
 
 Build with `npm run build` in `tarn/`, hand over `tarn.html` and say nothing. Watch whether they row on after the first stroke, and whether they stop at the pond or only happen to rest there.

@@ -7,7 +7,7 @@ from lake import dither
 
 # Colour numbers. The reflections use the same tiles with a palette of their own.
 OUTLINE, HULL_DARK, HULL, COAT_DARK, COAT, COAT_BAND, SKIN, HOOD, OAR = range(1, 10)
-FLAME, GLOW, RING, RING_FAINT = range(10, 14)
+FLAME, GLOW, RING, RING_FAINT, FEATHER, FEATHER_SHADE = range(10, 16)
 
 WIDTH, HEIGHT = 48, 32
 KEEL = 31
