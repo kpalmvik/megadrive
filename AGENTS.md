@@ -6,6 +6,8 @@ Mega Drive games in C on SGDK, one folder per game. [README.md](README.md) expla
 
 **Changing how Mondrava plays?** Read [docs/mondrava-gameplay.md](docs/mondrava-gameplay.md) first. It has the goals, what the game should not become, the build order and the ideas that were dropped. Update it when a decision changes.
 
+**Changing Tarn?** Read [docs/tarn-design.md](docs/tarn-design.md) first. "What is built" says how the design became rules, and what must be playtested before more is built.
+
 **Refactoring, or adding a file or module?** Follow "Structure" below. [docs/structuring-code.md](docs/structuring-code.md) has the reasons and the measurements.
 
 The owner is here to learn how the console works. Explain hardware concepts when they come up, and prefer code that shows what the machine does over code that hides it.
@@ -100,6 +102,14 @@ The same ROM, frames and buttons give the same files, byte for byte. If neither 
 - In MML, `mmlc` drops a loop point at time zero, and the music then stops after one pass. That's why every track plays the intro before `L`.
 - Drum letters in MML are resolved per track. A macro with drums needs its own `D20` or `D40`, even if the track calling it has one.
 - On the FM channels, MML `o5 a` is A4, 440 Hz: octaves are one lower than the number suggests.
+
+### Tarn
+
+- **Time is counted in 300ths of a second**, not frames, so that 50 Hz consoles row equally fast. Add `tick` per frame and write durations with `SECONDS()`.
+- **All art is in video memory at once**, 1,342 tiles of about 1,425. Another place needs its own tiles loaded, in the dark between two places.
+- **`FIRST_PLACE` and `FIRST_CHAPTER` in `main.c` are where the tests cut in.** `buildRom` replaces them to start at sea or after the duet.
+- **Don't load a sound driver.** The 68000 keeps the sound processor's bus so that it can play the FM chip itself.
+- **Keep the ending secret** in the README's pictures and texts.
 
 ### Browser page
 

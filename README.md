@@ -2,7 +2,7 @@
 
 Small games for the Sega Mega Drive (Genesis), written in C with an AI coding agent. The point is to learn how the console works, not only to end up with games.
 
-There is one game and one tech demo.
+There is one game, the beginning and end of another, and one tech demo.
 
 **[Mondrava](mondrava/)** is a working title. You fly a worn-out freighter and tow the parcels you catch behind it on a swinging rope through a field of rocks, to a soundtrack played by the console's own sound chips.
 
@@ -11,6 +11,14 @@ There is one game and one tech demo.
 ![A small patched-up freighter flying between grey rocks in space, towing eight parcels in red, green, yellow and blue on a swinging rope. A picture of a platform in the corner shows that nothing is missing](mondrava/screenshot.png)
 
 [Mondrava's gameplay](docs/mondrava-gameplay.md) describes the game it's meant to become, which is quite different from what you can play today.
+
+**[Tarn](tarn/)** is a quiet journey by rowing boat. You follow another boat through the mist, and can only see its lantern in still water. Each stroke takes you closer and breaks up the reflection. So far there is a forest lake and the last scene, about five minutes in all.
+
+![A rowing boat with a hooded rower by a jetty at dusk. The forest, a house with lit windows and the moon are upside down in the water. Another boat is only a grey smudge, but its lantern shines in the water](tarn/title.png)
+
+![The same lake, darker. The other boat's lantern shines in the water beside some reeds, and the stars are out](tarn/screenshot.png)
+
+[Tarn's design](docs/tarn-design.md) describes the whole night, and what to find out before building the rest of it.
 
 **[Sprillora](sprillora/)** isn't a game but a firework show over a harbour town, about 90 seconds long, that loops for ever. It's there to find out how much the console can do with colours alone.
 
@@ -36,6 +44,8 @@ The build takes a couple of seconds and makes two files:
 The first build after `npm ci` also downloads the browser emulator, so it needs a connection.
 
 Sprillora is built the same way, in `sprillora/`. It plays by itself.
+
+So is Tarn, in `tarn/`. An arrow key is one stroke in that direction. The game explains nothing, on purpose. `npm run build 2` makes the water start to clear after two seconds instead of three, for trying other timings.
 
 In Mondrava, press Start, which is the Enter key, to leave the title screen. The left and right arrow keys steer the ship. The ship starts in Mondrava's launch tunnel, which hasn't been serviced for a while. It falls apart in time with the drums, in a different way each time, while undelivered parcels tumble towards you. Fly into them, or swing the end of your rope into them, and they're tied on. When the music's intro is over, what's left of the tunnel blows away and you're in space, where the rocks are. Missing an ordered parcel costs nothing: the same one falls again.
 
@@ -81,6 +91,17 @@ Sprillora has the same `build.ts`, `page.html` and `test/`. The rest differs:
 | [res/make_samples.py](sprillora/res/make_samples.py) | Generates the sounds |
 | [art.h](sprillora/art.h) | What the scripts above drew, as C arrays. `npm run art` writes it, so don't edit it |
 | [measure.ts](sprillora/measure.ts), [record.ts](sprillora/record.ts) | `npm run measure` finds the heaviest frames, and `npm run record` makes a video with sound (needs `ffmpeg`) |
+
+Tarn has the same `build.ts`, `page.html` and `test/` too, but no sound files, because it plays all its sounds live:
+
+| File in `tarn/` | What it is |
+|---|---|
+| [main.c](tarn/main.c) | The whole game: strokes, water, notes, the lake and the sea |
+| [res/lake.py](tarn/res/lake.py), [res/sea.py](tarn/res/sea.py), [res/boat.py](tarn/res/boat.py) | Draw the places and the boats |
+| [res/colours.py](tarn/res/colours.py) | The colours of each place, in still and in broken water, from its beginning to its end |
+| [res/water.py](tarn/res/water.py) | How far each line of water is pushed, at eight levels of unrest |
+| [art.h](tarn/art.h) | What the scripts above drew. `npm run art` writes it, so don't edit it |
+| [measure.ts](tarn/measure.ts) | `npm run measure` rows along the lake and finds the heaviest frames |
 
 [Structuring the code](docs/structuring-code.md) explains when to split `main.c` or refactor it, and what that costs on this console.
 
@@ -140,6 +161,10 @@ Keep the core and the recordings outside the repo, or delete them afterwards.
 - **A wall is cheaper as a background.** Customs would need at least ten sprites side by side, half of what the VDP can show on a line. Drawn on a background, it's free. But a background moves as one piece, and the opening has to slide sideways while the wall comes down. So the game redraws the wall's three rows whenever the opening has moved eight pixels, and two sprites hide the jumps.
 - **The music can be the clock.** The Z80 counts the frames it has played, so the first parcel in space falls on the tune's first beat, at 50 Hz too. But starting a tune only leaves the Z80 a message, and until it's read, the clock still shows the previous tune's time.
 - **Wide sprites run out before many ones do.** Each line shows at most 20 sprites, but also at most 320 sprite pixels. The two stamps are 224 and 160 pixels wide, so when they shared a few lines, the end of one was cut off.
+- **The FM chip can be played by hand.** Tarn has no music and no sound driver. The 68000 borrows the sound chip and writes each note itself, about ten numbers per stroke. The rest is the chip's own envelope, which rings for ten seconds without any help.
+- **Silence has a last step.** The FM chip's output has only nine bits. A note that fades too slowly gets stuck on the smallest steps and turns into a faint buzz. Fading faster at the end hides it.
+- **The processor can only multiply 16-bit numbers.** One innocent `u32` in Tarn's ripples called a helper routine for every strip of every boat. That and the colour mixing took a quarter of each frame until both were kept to 16 bits.
+- **Mixed colours take detours.** Each colour has eight steps of red, green and blue. Darkening a grey can turn it green, because the three don't step down together. Yellow light fading into blue water also passes through green, unless it's sent another way.
 - **The limits shape the design.** There is 64 KB of RAM and no floating point hardware. The screen shows at most 80 sprites, 20 on any one line, and only about 7 KB of graphics can be sent per frame. [Designing a game](docs/designing-a-game.md) has the full list, with measured costs.
 
 - **Two tunes can be one story.** The title music ends on E major, which wants to move to A minor, and the game's theme starts there. Pressing Start gives the answer the title was waiting for.
@@ -160,12 +185,13 @@ Keep the core and the recordings outside the repo, or delete them afterwards.
 
 ## Known gaps
 
-- Both have only run in one emulator, Genesis Plus GX. They're untested in others and on real hardware.
+- All three have only run in one emulator, Genesis Plus GX. They're untested in others and on real hardware.
 - Sprillora runs a sixth slower on 50 Hz European consoles, and it has no music.
 - The build can't import images yet, only music and WAV files. It also compiles only `main.c`.
+- Tarn has no title, only its first screen, and the five stretches between the lake and the sea are missing. Nobody has playtested it yet.
 - The rope doesn't affect how the ship flies, only how high up the screen it is.
 - The song is still titled "Catch the Coins", from when you caught coins.
 
 ## Before sharing a build
 
-The emulator inside `mondrava.html` and `sprillora.html` has a non-commercial licence. Check the [Genesis Plus GX](https://github.com/ekeeke/Genesis-Plus-GX) terms before publishing the page. The ROM doesn't contain the emulator.
+The emulator inside `mondrava.html`, `sprillora.html` and `tarn.html` has a non-commercial licence. Check the [Genesis Plus GX](https://github.com/ekeeke/Genesis-Plus-GX) terms before publishing the page. The ROM doesn't contain the emulator.

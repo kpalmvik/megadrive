@@ -10,7 +10,9 @@ Mist hides the world, but still water shows it. Every stroke moves you forward a
 
 That one exchange is the whole game. Doing takes you onward, and not doing lets you see.
 
-Above the mist line, the other boat is only a smudge. In the water, you can see its lantern. Concept art in the console’s resolution and colours, not yet checked against its palette and tile limits.
+![The first screen: a jetty, a rowing boat, and the forest upside down in the water](../tarn/title.png)
+
+Above the mist line, the other boat is only a smudge. In the water, you can see its lantern. This is the game itself, running in an emulator.
 
 ## Goals
 
@@ -49,8 +51,6 @@ So Tarn makes no health claims. It promises an experience, not a treatment.
 Point the D-pad and the boat takes one stroke in that direction. There are no other controls.
 
 A stroke moves you forward, sounds one note and breaks up the reflection. The water starts to clear after about three seconds, and the glide runs out after about ten. Both numbers are starting points for testing.
-
-The same water just after a stroke, and once it has settled.
 
 The best stroke comes just as the glide ends. It carries you furthest and leaves the longest clear view. Pressing faster only makes splashes: the boat slows down and the water stays blind. It’s Track & Field in reverse.
 
@@ -102,11 +102,11 @@ Everything in the cartridge belongs to 1994: a standard Mega Drive, a three-butt
 
 | Part of the game | How a Mega Drive does it | Status |
 | --- | --- | --- |
-| Ripples | Each screen line is shifted sideways by its own amount | Tested in an emulator: under 2% of a frame |
-| Reflections | The same tiles drawn upside down, at half brightness | Tested in an emulator |
-| Dusk to dawn | Colours in the palette change one at a time | Standard technique |
-| Depth | Banks scroll at different speeds while the moon stays with you | Standard technique |
-| The boats’ notes | Played live on the FM sound chip | Untested |
+| Ripples | Each screen line is shifted sideways by its own amount | Built. 12% of a frame, now that banks also pass at different speeds |
+| Reflections | The same tiles drawn upside down, with colours of their own | Built |
+| Dusk to dawn | Colours in the palette change a few at a time | Built |
+| Depth | Banks scroll at different speeds while the moon stays with you | Built |
+| The boats’ notes | Played live on the FM sound chip | Built. They ring for ten seconds, but nobody has judged how they sound |
 
 The journey fits in one sitting, so the cartridge needs no battery for saving. Strokes and glides are timed in seconds, not frames, because European consoles run a sixth slower.
 
@@ -132,3 +132,31 @@ Build the first lake and the last scene before anything in between. If either fa
 | The FM notes sound thin | Two boats, one scale, no picture | People want to keep playing the notes |
 
 **Open question:** the rain and the open lake depend on hearing the tune. For players who can’t hear it, the other rower’s strokes could also send a faint swell that rocks your boat.
+
+## What is built
+
+The first lake and the last scene, as "What to test first" asks for. They follow each other directly, and take about five minutes. The river, the village, the ferry, the rain and the open lake wait until people have played these two.
+
+### How the design became rules
+
+These numbers and rules were chosen while building. They’re guesses until someone has played.
+
+| In the design | In the game |
+| --- | --- |
+| The best stroke comes just as the glide ends | A stroke’s strength is the square of how long you have rested, up to ten seconds. Half the rest gives a quarter of the push |
+| Pressing faster only makes splashes | A stroke within two seconds of the last one also halves your speed. The water can stay blind for up to six seconds |
+| Any press is a stroke | The A, B, C and Start buttons row the way the boat is pointing |
+| If you fall behind, the other boat waits | It answers your stroke as the water begins to clear, so you see it move away just when you can see again |
+| Reeds slow you down | To a quarter of your speed. The other boat’s course goes around them, so following it is also the easy way |
+| Your notes fill the gaps in theirs | The old rower plays a note and waits for your stroke. If it doesn’t come, the same note is played again |
+| When you stop rowing, the sun rises | After twelve seconds without a stroke. The morning moves on only while you stay still, and pauses if you row |
+| The game ends in the dark | The screen stays black and silent. The next press starts the night again |
+
+### Trying it on people
+
+Build with `npm run build` in `tarn/`, hand over `tarn.html` and say nothing. `npm run build 2` and `npm run build 4` make the water start to clear after two or four seconds instead of three.
+
+### Still open
+
+- **There is no title.** The first screen is the jetty, as described above, and the word Tarn is nowhere in the game.
+- **Twelve seconds may be too short or too long.** Someone who rows slowly could set off the sunrise without meaning to stop. Someone who stops may wonder if anything will happen.
