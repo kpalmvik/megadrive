@@ -107,7 +107,7 @@ The same ROM, frames and buttons give the same files, byte for byte. If neither 
 ### Tarn
 
 - **Time is counted in 300ths of a second**, not frames, so that 50 Hz consoles row equally fast. Add `tick` per frame and write durations with `SECONDS()`.
-- **All art is in video memory at once**, 1,399 tiles of about 1,425. Another place needs its own tiles loaded, in the dark between two places.
+- **All art is in video memory at once**, 1,402 tiles of about 1,425. Another place needs its own tiles loaded, in the dark between two places.
 - **`FIRST_PLACE` and `FIRST_CHAPTER` in `main.c` are where the tests cut in.** `buildRom` replaces them to start at sea or after the duet.
 - **Don't load a sound driver.** The 68000 keeps the sound processor's bus so that it can play the FM chip itself.
 - **Keep the ending secret** in the README's pictures and texts.

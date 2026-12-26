@@ -324,7 +324,7 @@ static void addRing(s16 x, s16 y) {
 }
 
 static void addStrokeRing(const Boat *boat) {
-    addRing(pixel(boat->x) + (boat->facesLeft ? -9 : 9), pixel(boat->y) + 6);
+    addRing(pixel(boat->x) + (boat->facesLeft ? -12 : 12), pixel(boat->y) + 6);
 }
 
 static void breakTheWater(void) {
@@ -748,7 +748,7 @@ static void drawBlade(const Boat *boat, s16 x, s16 y) {
     static const u16 tiles[] = {BLADE_0_TILE, BLADE_1_TILE, BLADE_2_TILE};
     const Pose pose = poseOf(boat);
     if (pose == HOLD_OARS_UP) return;
-    addSprite(x - 12, y + 2, SPRITE_SIZE(3, 1), TILE_ATTR(THINGS, FALSE, FALSE, boat->facesLeft) + tiles[pose]);
+    addSprite(x - 16, y + 2, SPRITE_SIZE(4, 1), TILE_ATTR(THINGS, FALSE, FALSE, boat->facesLeft) + tiles[pose]);
 }
 
 static void drawRings(void) {

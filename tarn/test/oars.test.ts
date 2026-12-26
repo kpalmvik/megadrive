@@ -26,7 +26,10 @@ function oars({ console, x, y }: Rower) {
       }
     return { count: found.length, left: Math.min(...found), right: Math.max(...found) };
   };
-  return { farSide: find(WOOD, -28, -9), nearSide: find(WOOD, 2, 10), ring: find(RING, 2, 14) };
+  const shaft = Array.from({ length: 16 }, (_, i) => find(WOOD, i - 12, i - 11))
+    .filter(({ count }) => count > 0)
+    .map(({ left, right }) => (left + right) / 2);
+  return { shaft, farSide: find(WOOD, -28, -9), nearSide: find(WOOD, 2, 10), ring: find(RING, 2, 14) };
 }
 
 async function during(stroke: Buttons, seconds: number) {
@@ -63,5 +66,15 @@ test("the ring in the water starts where the blade dips in", async () => {
     const { nearSide, ring } = await during(stroke, REACHING);
     expect(ring.count).toBeGreaterThan(0);
     expect(Math.abs(ring.left + ring.right - nearSide.left - nearSide.right) / 2).toBeLessThan(5);
+  }
+});
+
+test("the oars are stiff", async () => {
+  for (const seconds of [0.3, REACHING, FINISHING, 3]) {
+    const { shaft } = await during({ right: true }, seconds);
+    expect(shaft.length).toBeGreaterThan(6);
+    const perLine = (shaft[shaft.length - 1] - shaft[0]) / (shaft.length - 1);
+    const bend = Math.max(...shaft.map((dx, line) => Math.abs(dx - shaft[0] - line * perLine)));
+    expect(bend, `after ${seconds} seconds`).toBeLessThan(1.5);
   }
 });
