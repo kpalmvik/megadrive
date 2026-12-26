@@ -4,7 +4,7 @@
 
 You fly for Mondrava, an interplanetary shipping company with a grand name and hopeless service. Parcels trail behind you on a long, heavy rope. You steer left and right, and that's all the controls there are.
 
-This describes the game we're building towards, as of 25 December 2026. [What exists today](#what-exists-today) is much less. Everything else is a plan to be tested one step at a time.
+This describes the game we're building towards, as of 26 December 2026. All of it is [built](#what-exists-today), but only the first step has been judged by playing. The rest is a guess until then.
 
 ## Goals
 
@@ -81,7 +81,9 @@ The rope is the special effect.
 
 ## The journey
 
-It takes 10-15 minutes, about seven flights, and it ends. The rules stay the same while the orders get longer and the rocks denser. Along the way, customs is a gate that slides sideways while your rope is still passing through.
+It takes ten minutes, seven flights, and it ends. The rules stay the same while the orders get longer and the rocks denser. Along the way, customs is a gate that slides sideways while your rope is still passing through.
+
+**The ending is the proud pile.** Every parcel that reached a hatch rains down into one pile, large or small, and the pile gets the same stamp as always. There's nothing to steer. If nothing ever arrived, the empty floor gets DELIVERED (ELSEWHERE).
 
 ## Build order
 
@@ -90,8 +92,8 @@ One playable step at a time. Stop and rethink if a step doesn't pass.
 1. **Parcels instead of fruit** (built). In the launch tunnel they stick to the rope instead of being smashed. *You can tell the colours apart while flying.*
 2. **Rocks that cut the rope,** and the lost cargo tumbling away (built, not judged yet). *You can say why you lost each parcel, and you want another go.*
 3. **The end of the rope catches** (built, not judged yet). *You swing it on purpose.*
-4. **One whole flight** with an order, a handover and a stamp. *It feels finished, and a missed parcel is your own fault.*
-5. **More flights,** customs and the ending. *The last flight is hard without any new rules.*
+4. **One whole flight** with an order, a handover and a stamp (built, not judged yet). *It feels finished, and a missed parcel is your own fault.*
+5. **More flights,** customs and the ending (built, not judged yet). *The last flight is hard without any new rules.*
 
 Step 2 has about eight rocks on screen. A single rock proves nothing, because cargo follows the ship's path and nearly always clears it. With a full rope in the finished step, a simulated pilot who only protects the ship was hit about 12 times a minute, and one who protects the rope too about once. If it feels too empty or too crowded, change `density` in `main.c`.
 
@@ -102,7 +104,8 @@ The owner decides whether a step passes. It also helps to hand the controller to
 - **Is it fun to protect a long rope while watching for rocks ahead?** This is the biggest risk. Step 2 is built, so now it can be answered by playing.
 - Is it funny or annoying to miss the hatch after a whole flight? It should start out wide enough that it's hard to miss everything.
 - Does the same tune wear out after seven flights?
-- What is the ending? It should grow from what turns out to be funny, and use what you actually delivered.
+- Is customs clear the first time you meet it? The first one is slow on purpose.
+- Is the pile a good enough ending, or does it need one more joke?
 
 ## What exists today
 
@@ -121,9 +124,9 @@ The owner decides whether a step passes. It also helps to hand the controller to
 - **The journey.** Seven flights, in `flightPlans` in `main.c`. The orders grow from three to seven parcels, the rocks get denser and the hatch narrower.
 - **Customs,** from the third flight. The opening is 64 pixels wide, and its speed decides how hard it is. Up to half a pixel per frame the rope usually just follows the ship through. At ¾, reaching the opening at the last moment costs 1-3 parcels, and at 1, the fastest we use, about 3. Wherever the ship is, it has a third of a second to react and still reach the opening.
 
-`npm run measure` shows how hard each flight is. In one round, the pilot who only protects the ship was hit 5 times in the first flight and 11-14 times in the others, and the one who protects the rope at most twice.
+`npm run measure` shows how hard each flight is. In one round, the pilot who only protects the ship was hit 5 times in the first flight and 9-14 times in the others, and the one who protects the rope at most once. That pilot never tires or panics, so it shows that there is a way through, not that the last flight is easy.
 
-There is no end yet. The seventh flight repeats.
+- **The ending.** The pile builds up in time with the theme, which plays on after the last flight and gets fuller with every parcel. In two whole journeys, the pilot who protects the rope ended with 56 parcels, which is all there's room for, and the one who doesn't with 16. Pressing Start leads back to the title screen.
 
 ## Why it looks like this
 

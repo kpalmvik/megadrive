@@ -39,6 +39,8 @@ A rock cuts the rope where it hits. The game stops for a moment and shows the ro
 
 At the music's climax, after a little more than a minute, the company's platform slides past below you. Steer so that your parcels pass over its hatch. Each one that touches it falls in, and the ones the company ordered are ticked off. Then the ship flies off, and you get to see how the company thinks it went.
 
+A journey is seven flights and takes ten minutes. It ends with everything you delivered in one pile. Press Start to go again.
+
 ## How it fits together
 
 | File in `mondrava/` | What it is |
@@ -101,6 +103,8 @@ Keep the core and the recordings outside the repo, or delete them afterwards.
 - **A small background can be endless.** The platform and the empty space after it are 50 rows high, but the background only has 32. So each row is drawn just before it slides in at the top, over one that has just left at the bottom. Big scrolling levels work the same way.
 - **A sprite can't rotate.** The floor plates that tumble through the air are three drawings, squashed more and more, and one of them mirrored.
 - **A flash is only another palette.** When a rock hits, the rock and the lost parcels turn white. Their tiles don't change. The sprites switch to a palette where every colour is white, which takes two bits each.
+- **Dimming a pile takes 16 numbers.** At the end, the pile of parcels darkens so that the red stamp stands out. It has a copy of the parcels' colours in a palette of its own, and halving each of them changes the whole pile at once.
+- **Only what moves has to be a sprite.** The pile at the end can be 11 big parcels wide, more than half of what the VDP can show on a line. So each parcel is a sprite while it falls, and is drawn on the background when it lands.
 - **The same picture can be two things.** The title's letters become the paint on the launch tunnel's floor. They are the same sprites with the same tiles, and only the palette fades to other colours.
 - **A rope has to pull back.** Everything on the rope glides freely until its link is tight, and then the link pulls equally on both ends. An earlier version only pulled the lower parcel. That made energy from nothing, and the end of the rope cracked like a whip in quick turns.
 - **Right isn't always calm.** A real rope whips at its loose end too, so neighbours on ours also even out their speeds, as if it were a little stiff.

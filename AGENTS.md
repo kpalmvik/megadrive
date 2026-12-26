@@ -49,6 +49,7 @@ The tests in `mondrava/test/` build the ROM from `main.c`, press buttons and rea
 ## Checking a change
 
 - **Refactoring, renaming or comments:** builds are reproducible, so compare `shasum mondrava.bin` before and after. The same hash means the same game. A different hash after extracting functions isn't necessarily wrong, but needs [a replay](docs/structuring-code.md#proving-that-nothing-changed) with `npm run compare`. The exception is recompiled music: `mmlc` embeds its own build time, so another build of it changes a few bytes of the ROM.
+- **Difficulty:** `flightPlans` in `main.c` has one line per flight. Change the numbers there and run `npm run measure`.
 - **Behaviour:** run `mondrava.html` in headless Chrome, press real keys and look at screenshots. The game starts on the title screen, so press Enter first. `probeFrame` stays 0 until play begins.
 - **Rules:** add or change a test in `test/`. `buildRom` takes a function that edits the source first, for example to remove the rocks.
 - **Speed:** measure it in Node, as described in [the design guide](docs/designing-a-game.md#measuring-in-node). Look at the worst frame. `SYS_getCPULoad()` misses work done during the vertical blank.

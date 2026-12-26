@@ -17,10 +17,17 @@ function change(source: string, from: RegExp, to: string) {
 export const withoutRocks = (source: string) => change(source, /isGateDue \? NO_MORE_ROCKS : flight->musicTime/, "NO_MORE_ROCKS");
 
 export const withShortField = (source: string) =>
-  change(source, /#define HANDOVER_TIME .*/, "#define HANDOVER_TIME (THEME_INTRO_FRAMES + 400)");
+  change(
+    change(source, /#define HANDOVER_TIME .*/, "#define HANDOVER_TIME (THEME_INTRO_FRAMES + 400)"),
+    /#define THEME_END .*/,
+    "#define THEME_END HANDOVER_TIME",
+  );
 
 export const startingWithFlight = (number: number) => (source: string) =>
   change(source, /u16 number = 0;/, `u16 number = ${number} - 1;`);
+
+export const withJourneyOf = (flights: number) => (source: string) =>
+  change(source, /#define JOURNEY_FLIGHTS \d+/, `#define JOURNEY_FLIGHTS ${flights}`);
 
 export const withOnlyRedOrdered = (source: string) =>
   change(source, /order\.kinds\[i\] = randomBelow\(PARCEL_KIND_COUNT\);/, "order.kinds[i] = RED_PARCEL;");

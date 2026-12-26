@@ -138,6 +138,11 @@ enum { ORDERED_PARCEL, STRAY_PARCEL, FALLING_COUNT };
 
 #define ORDER_MAX 8
 
+// Everything delivered on the whole journey ends up in one pile.
+#define JOURNEY_FLIGHTS 7
+#define PILE_MAX (JOURNEY_FLIGHTS * TOWED_MAX)
+#define RAIN_MAX 8
+
 // The sound driver can mix three samples, one per channel, with the music. The
 // drums use channel 1. A new sample cuts off the last one on the same channel.
 #define CATCH_CHANNEL SOUND_PCM_CH2
@@ -167,7 +172,8 @@ enum
     DROPPED_SPRITES = LIST_SPRITES + ORDER_MAX,
     GATE_POST_SPRITES = ROCK_SPRITES + ROCK_COUNT,
 
-    // The stamp comes when the flight is over, so it can use any of them.
+    // The pile and the stamp come when the flight is over, so they can use any of them.
+    RAIN_SPRITES = 0,
     DELIVERED_SPRITES = 0,
     ELSEWHERE_SPRITES = DELIVERED_SPRITES + DELIVERED_STAMP_BLOCKS
 };
@@ -208,11 +214,13 @@ enum
 _Static_assert(FIRST_FREE_TILE - TILE_USER_INDEX <= ROOM_FOR_TILES, "The VDP's memory is full");
 
 // The VDP has four palettes. The game uses the first, and the title the others. When
-// the title is over, the launch tunnel takes two of them and the last one turns white.
+// the title is over, the launch tunnel takes two of them and the last one turns white. In the end, the
+// pile takes over the letters' palette.
 #define STILL_LETTER_PALETTE PAL1
 #define EVEN_LETTER_GLINT_PALETTE PAL2
 #define ODD_LETTER_GLINT_PALETTE PAL3
 #define PAINT_PALETTE STILL_LETTER_PALETTE
+#define PILE_PALETTE STILL_LETTER_PALETTE
 #define FLOOR_PALETTE PAL2
 #define WHITE_PALETTE PAL3
 
@@ -256,6 +264,8 @@ volatile u16 probeHatchWidth;
 volatile u16 probeDeliveredCount;
 volatile u16 probeTickedCount;
 volatile u16 probeStampCount;
+volatile u16 probePileCount;
+volatile u16 probeJourneyCount;
 volatile u16 probeTowedCount;
 volatile s16 probeRopeEndX;
 volatile u16 probeHitCount;
@@ -2531,23 +2541,23 @@ static void writeTexts(u16* tiles, u16 row)
 }
 
 // The big parcels were made for sprites, so their tiles go down each column first.
-static u16 bigParcelTile(u16 kind, u16 column, u16 row)
+static u16 bigParcelTile(u16 palette, u16 kind, u16 column, u16 row)
 {
-    return TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, BIG_PARCEL_TILES + kind * TILES_PER_BIG_PARCEL + column * BIG_PARCEL_SIDE_TILES + row);
+    return TILE_ATTR_FULL(palette, FALSE, FALSE, FALSE, BIG_PARCEL_TILES + kind * TILES_PER_BIG_PARCEL + column * BIG_PARCEL_SIDE_TILES + row);
 }
 
-static void drawBigParcel(u16 kind, u16 column, u16 row)
+static void drawBigParcel(u16 palette, u16 kind, u16 column, u16 row)
 {
     for (u16 y = 0; y < BIG_PARCEL_SIDE_TILES; y++)
         for (u16 x = 0; x < BIG_PARCEL_SIDE_TILES; x++)
-            VDP_setTileMapXY(BG_A, bigParcelTile(kind, x, y), column + x, row + y);
+            VDP_setTileMapXY(BG_A, bigParcelTile(palette, kind, x, y), column + x, row + y);
 }
 
 static void drawOrder(u16* tiles, const Order* order, u16 row)
 {
     if (row < ORDERED_ROW || row >= ORDERED_ROW + BIG_PARCEL_SIDE_TILES) return;
     for (u16 i = 0; i < order->count * BIG_PARCEL_SIDE_TILES; i++)
-        tiles[NOTE_PARCELS_COLUMN + i] = bigParcelTile(order->kinds[i / BIG_PARCEL_SIDE_TILES], i % BIG_PARCEL_SIDE_TILES, row - ORDERED_ROW);
+        tiles[NOTE_PARCELS_COLUMN + i] = bigParcelTile(PAL0, order->kinds[i / BIG_PARCEL_SIDE_TILES], i % BIG_PARCEL_SIDE_TILES, row - ORDERED_ROW);
 }
 
 // The note slides in from the top, so its last row comes first.
@@ -2599,7 +2609,7 @@ static void slideInNote(Stars* stars, const Order* order)
 
 static void drawArrival(u16 kind, u16 slot, u16 row)
 {
-    drawBigParcel(kind, NOTE_LEFT_COLUMN + NOTE_PARCELS_COLUMN + slot * BIG_PARCEL_SIDE_TILES, noteBackgroundRow(row));
+    drawBigParcel(PAL0, kind, NOTE_LEFT_COLUMN + NOTE_PARCELS_COLUMN + slot * BIG_PARCEL_SIDE_TILES, noteBackgroundRow(row));
 }
 
 // One at a time, in time with the music. What nobody ordered is a bonus.
@@ -2683,11 +2693,135 @@ static void showDeliveryNote(Stars* stars, const Order* order, const Handover* h
     waitForMusic(stars, max(THEME_END - FADE_FRAMES, now + SHORTEST_LOOK_FRAMES));
 }
 
+// ---- The end of the journey ----
+
+// Everything you delivered rains down into one pile, and gets the same stamp as always. The
+// theme just plays on, because the journey ends where it starts over.
+typedef struct
+{
+    u8 kinds[PILE_MAX];
+    u16 count;
+} Pile;
+
+#define DEPOT_ROW 26
+#define DEPOT_Y (DEPOT_ROW * BLOCK_SIZE)
+#define DEPOT_ROWS 2
+
+static void addToPile(Pile* pile, const Handover* handover)
+{
+    for (u16 i = 0; i < handover->droppedCount; i++) pile->kinds[pile->count++] = handover->dropped[i].kind;
+}
+
+static u16 pileWidth(u16 count)
+{
+    u16 width = 0;
+    for (u16 room = 0; room < count; room += width) width++;
+    return width;
+}
+
+// Each layer is one parcel narrower than the one below.
+static Vect2D_s16 placeInPile(u16 width, u16 number)
+{
+    s16 y = DEPOT_Y - BIG_PARCEL_SIZE;
+    while (number >= width)
+    {
+        number -= width;
+        width--;
+        y -= BIG_PARCEL_SIZE;
+    }
+    return (Vect2D_s16) { .x = SCREEN_WIDTH / 2 - width * BIG_PARCEL_SIZE / 2 + number * BIG_PARCEL_SIZE, .y = y };
+}
+
+static void openDepot(Stars* stars)
+{
+    hideSprites(0, SPRITE_COUNT);
+    VDP_clearTileMapRect(BG_A, 0, 0, SCREEN_COLUMNS, BACKGROUND_ROWS);
+    scrollFloor(0);
+    for (u16 row = 0; row < DEPOT_ROWS; row++)
+        for (u16 column = 0; column < SCREEN_COLUMNS; column++)
+            drawFloorTile(column, DEPOT_ROW + row, row == 0 ? FLOOR_STRIPES : plateTile(column, row - 1));
+    fadeToBayColors();
+    for (u16 frame = 0; frame <= BAY_SETTLE_FRAMES; frame++) showNextFrame(stars);
+    PAL_setPalette(PILE_PALETTE, gameColors, DMA_QUEUE_COPY);
+}
+
+#define FRAMES_PER_RAINDROP (THEME_FRAMES_PER_BEAT / 4)
+static s16 fallenAfter(u16 frames)
+{
+    return frames * frames / 8;
+}
+#define LONGEST_FALL_FRAMES (RAIN_MAX * FRAMES_PER_RAINDROP)
+_Static_assert(LONGEST_FALL_FRAMES * LONGEST_FALL_FRAMES / 8 > DEPOT_Y, "Every parcel must land before its sprite is needed again");
+
+// A pile of sprites would be ten parcels wide, more than half of what the VDP can show on a
+// line. So a parcel is only a sprite while it falls, and becomes part of the background when
+// it lands.
+static void rainParcels(Stars* stars, const Pile* pile)
+{
+    u16 width = pileWidth(pile->count);
+    u16 start = nextMusicTime(THEME_FRAMES_PER_BAR);
+    waitForMusic(stars, start);
+    for (u16 landed = 0; landed < pile->count;)
+    {
+        u16 time = XGM2_getElapsed() - start;
+        u16 thrown = min(time / FRAMES_PER_RAINDROP + 1, pile->count);
+        hideSprites(RAIN_SPRITES, RAIN_MAX);
+        for (u16 i = landed; i < thrown; i++)
+        {
+            Vect2D_s16 place = placeInPile(width, i);
+            s16 y = fallenAfter(time - i * FRAMES_PER_RAINDROP) - BIG_PARCEL_SIZE;
+            if (y >= place.y && i == landed)
+            {
+                landed++;
+                drawBigParcel(PILE_PALETTE, pile->kinds[i], place.x / BLOCK_SIZE, place.y / BLOCK_SIZE);
+                playDeliverySound(TRUE);
+                setSparkle(TOWED_MAX * landed / PILE_MAX);
+            }
+            else VDP_setSprite(RAIN_SPRITES + i % RAIN_MAX, place.x, min(y, place.y), SPRITE_SIZE(BIG_PARCEL_SIDE_TILES, BIG_PARCEL_SIDE_TILES), TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, BIG_PARCEL_TILES + pile->kinds[i] * TILES_PER_BIG_PARCEL));
+        }
+        showNextFrame(stars);
+    }
+    probePileCount = pile->count;
+}
+
+// A red stamp would drown in a colourful pile. The pile has a copy of the parcels' colours to
+// itself, so halving 16 numbers dims all of it. Each colour has three bits of red, green and
+// blue, and the mask removes the bits that end up in the wrong place.
+static void dimPile(void)
+{
+    u16 dimmed[16];
+    for (u16 i = 0; i < 16; i++) dimmed[i] = (gameColors[i] >> 1) & 0x666;
+    PAL_setPalette(PILE_PALETTE, dimmed, DMA_QUEUE_COPY);
+}
+
+#define FRAMES_BEFORE_PRESS_START 240
+#define PILE_PRESS_START_ROW 3
+static void waitForStart(Stars* stars)
+{
+    for (u32 frame = 0; !isPressed(JOY_readJoypad(JOY_1), BUTTON_START); frame++)
+    {
+        if (frame == FRAMES_BEFORE_PRESS_START) VDP_drawText("PRESS START", PRESS_START_COLUMN, PILE_PRESS_START_ROW);
+        showNextFrame(stars);
+    }
+    while (isPressed(JOY_readJoypad(JOY_1), BUTTON_START)) showNextFrame(stars);
+}
+
+static void showProudPile(Stars* stars, const Pile* pile)
+{
+    openDepot(stars);
+    setSparkle(0);
+    rainParcels(stars, pile);
+    waitForMusic(stars, nextMusicTime(THEME_FRAMES_PER_BAR));
+    dimPile();
+    stampDelivered(stars, pile->count > 0);
+    probeJourneyCount++;
+    waitForStart(stars);
+}
+
 // ---- The game ----
 
 // The journey. The rules stay the same while the orders get longer, the rocks denser and the
 // hatch narrower.
-#define JOURNEY_FLIGHTS 7
 #define GATES_MAX 2
 typedef struct
 {
@@ -2771,7 +2905,7 @@ static void setUpFlight(Flight* flight, u16 number, u32 titleFrame)
 {
     memset(flight, 0, sizeof(*flight));
     flight->number = number;
-    flight->plan = &flightPlans[min(number, JOURNEY_FLIGHTS - 1)];
+    flight->plan = &flightPlans[number];
     flight->gatesLeft = flight->plan->gateCount;
     flight->shipX = PLAYER_START_X;
     flight->shipY = PLAYER_START_Y;
@@ -2985,7 +3119,7 @@ static void updateFlight(Flight* flight, Stars* stars)
     else if (!flight->isTunnelShowing) flyThroughRocks(flight);
 }
 
-static void playFlight(Stars* stars, u16 number, u32 titleFrame)
+static void playFlight(Stars* stars, Pile* pile, u16 number, u32 titleFrame)
 {
     // Too big for the stack, which is only 2.5 KB.
     static Flight flight;
@@ -3006,6 +3140,7 @@ static void playFlight(Stars* stars, u16 number, u32 titleFrame)
         SYS_doVBlankProcess();
     }
     showDeliveryNote(stars, &flight.order, &flight.handover);
+    addToPile(pile, &flight.handover);
 }
 
 static void fadeToBlack(void)
@@ -3013,23 +3148,45 @@ static void fadeToBlack(void)
     PAL_fadeOut(paletteColor(PAL0, 0), paletteColor(FLOOR_PALETTE, 15), FADE_FRAMES, FALSE);
 }
 
+static void clearForTitle(void)
+{
+    hideSprites(0, SPRITE_COUNT);
+    sendSprites();
+    VDP_clearTileMapRect(BG_A, 0, 0, SCREEN_COLUMNS, BACKGROUND_ROWS);
+    scrollFloor(0);
+    SYS_doVBlankProcess();
+}
+
+static void goOnJourney(Stars* stars)
+{
+    Pile pile = { .count = 0 };
+    u32 titleFrame = showTitleScreen(stars);
+    for (u16 number = 0; number < JOURNEY_FLIGHTS; number++)
+    {
+        playFlight(stars, &pile, number, titleFrame);
+        fadeToBlack();
+        titleFrame = TITLE_LANDED_FRAME;
+    }
+    showProudPile(stars, &pile);
+    fadeToBlack();
+}
+
 // SGDK sets up the console and then calls main.
 int main(bool justSwitchedOn)
 {
     Stars stars = { .drift = { 0 }, .length = 1 };
 
-    PAL_setPalette(PAL0, gameColors, CPU);
-    loadLetterColors();
     loadTiles();
     setUpStars();
+    linkSprites();
 
     probeMagic = PROBE_SETUP_DONE;
 
-    u32 titleFrame = showTitleScreen(&stars);
-    for (u16 number = 0;; number++)
+    while (TRUE)
     {
-        playFlight(&stars, number, titleFrame);
-        fadeToBlack();
-        titleFrame = TITLE_LANDED_FRAME;
+        clearForTitle();
+        PAL_setPalette(PAL0, gameColors, CPU);
+        loadLetterColors();
+        goOnJourney(&stars);
     }
 }
