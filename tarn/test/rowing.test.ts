@@ -2,13 +2,16 @@ import { beforeAll, expect, test } from "vitest";
 import { buildRom } from "../build.ts";
 import { Console } from "./console.ts";
 import { Rower } from "./rower.ts";
+import { atSea } from "./sea.ts";
 
 let game: Awaited<ReturnType<typeof buildRom>>;
 const right = { right: true };
-const newRower = async () => new Rower(await Console.switchOn(game));
+let sea: typeof game;
+const newRower = async (where = game) => new Rower(await Console.switchOn(where));
 
 beforeAll(async () => {
-  game = await buildRom((source) => source.replace(/#define REEDS_SLOW \w+/, "#define REEDS_SLOW FALSE"));
+  game = await buildRom();
+  sea = await buildRom(atSea);
 });
 
 test("a stroke moves the boat, and the glide runs out after seven seconds", async () => {
@@ -24,8 +27,8 @@ test("a stroke moves the boat, and the glide runs out after seven seconds", asyn
   expect(rower.x).toBe(end);
 });
 
-test("a stroke blinds the water, and it is still again three seconds later", async () => {
-  const rower = await newRower();
+test("at sea, a stroke blinds the water, and it is still again three seconds later", async () => {
+  const rower = await newRower(sea);
   expect(rower.clarity).toBe(8);
   rower.stroke(right, 1);
   expect(rower.clarity).toBe(0);
@@ -36,8 +39,8 @@ test("a stroke blinds the water, and it is still again three seconds later", asy
   expect(rower.clarity).toBe(8);
 });
 
-test("after a few strokes in a row, you have to rest to see, while the boat glides on", async () => {
-  const rower = await newRower();
+test("at sea, after a few strokes in a row, you have to rest to see, while the boat glides on", async () => {
+  const rower = await newRower(sea);
   for (let i = 0; i < 4; i++) rower.stroke(right, 2.5);
   expect(rower.clarity).toBeLessThan(6);
   rower.wait(1.5);
@@ -53,7 +56,7 @@ test("up and down let the boat drift towards a shore, without a stroke", async (
   rower.console.play(120, { down: true });
   expect(rower.y).toBeGreaterThan(y + 15);
   expect(rower.x).toBe(x);
-  expect(rower.clarity).toBe(8);
+  expect(rower.clarity).toBe(0);
   rower.console.play(120, { up: true });
   expect(Math.abs(rower.y - y)).toBeLessThanOrEqual(5);
 });

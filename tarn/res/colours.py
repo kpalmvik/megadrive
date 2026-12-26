@@ -5,7 +5,7 @@ The game mixes them. The first palette is the mist, the second the water, the th
 there, and the fourth is the boats' reflections.
 """
 
-MIST_AND_WATER = "backdrop sky1 sky2 sky3 sky4 sky5 hill hill_haze tree_back tree_front tree_edge house window star moon reed".split()
+MIST_AND_WATER = "backdrop sky1 sky2 sky3 sky4 sky5 hill hill_haze tree_back tree_front tree_edge house window star moon pad".split()
 BOATS = "none outline hull_dark hull coat_dark coat coat_band skin hood oar flame glow ring ring_faint smudge smudge_faint".split()
 
 
@@ -15,16 +15,7 @@ def palette(names, **colours):
 
 def mist(thick, thin, behind, ghost, faint):
     return palette(MIST_AND_WATER, backdrop=behind, sky1=thick, sky2=thin, sky3=behind, sky4=behind, sky5=behind, hill=faint, hill_haze=faint,
-                   tree_back=faint, tree_front=ghost, tree_edge=faint, house=ghost, window=faint, star=behind, moon=behind, reed=ghost)
-
-
-def broken(skies, shore, trees_behind):
-    """In broken water, the shore is only a dark shape. What gives the way away takes the colour of the
-    water around it: the lantern, lit windows, reeds, stars and the moon."""
-    names = {f"sky{i + 1}": c for i, c in enumerate(skies)}
-    far, near = skies[1], skies[3]
-    names |= dict(hill=far, hill_haze=far, tree_back=trees_behind, tree_front=shore, tree_edge=shore, house=shore, window=shore, star=near, moon=near, reed=near)
-    return palette(MIST_AND_WATER, **names)
+                   tree_back=faint, tree_front=ghost, tree_edge=faint, house=ghost, window=faint, star=behind, moon=behind, pad=ghost)
 
 
 def boat(shade, smudge, smudge_faint):
@@ -51,22 +42,43 @@ def place(mist_colours, broken_water, still_water, shade, water, smudges):
             mist_colours + still_water + boats + mirrored(water, 1, *smudges)]
 
 
-DUSK_SKIES = [(4, 3, 4), (3.6, 3, 4), (3, 2.4, 4), (2, 2, 4), (2, 2, 3)]
-NIGHT_SKIES = [(2, 2, 3), (1.6, 2, 3), (1, 1.4, 3), (1, 1, 3), (0, 1, 2)]
+def water(skies, shore, trees_behind, hills, star, moon, pad, window):
+    return palette(MIST_AND_WATER, **{f"sky{i + 1}": c for i, c in enumerate(skies)}, hill=hills[0], hill_haze=hills[1], tree_back=trees_behind,
+                   tree_front=shore, tree_edge=shore, house=shore, window=window, star=star, moon=moon, pad=pad)
 
-LAKE_DUSK = place(
-    mist((5, 4, 5), (4, 4, 5), (4, 3, 5), (3, 2, 4), (3.6, 3, 4)),
-    broken(DUSK_SKIES, (1, 1, 3), (2, 1.4, 3)),
-    palette(MIST_AND_WATER, sky1=(7, 5, 3), sky2=(6, 4, 4), sky3=(4, 3, 4), sky4=(3, 2, 4), sky5=(1, 1, 3), hill=(3, 2, 4), hill_haze=(4, 3, 4),
-            tree_back=(1, 1, 3), tree_front=(0, 0, 1), tree_edge=(1, 2, 2), house=(2, 1, 1), window=(7, 5, 1), star=(6, 5, 5), moon=(7, 7, 5), reed=(0, 1, 1)),
-    1, (2, 2, 4), ((3, 3, 5), (6, 5, 4)))
 
-LAKE_NIGHT = place(
-    mist((2, 3, 4), (2, 2, 4), (1, 2, 3), (1, 1, 2), (1, 1, 3)),
-    broken(NIGHT_SKIES, (0, 0, 2), (0, 1, 2)),
-    palette(MIST_AND_WATER, sky1=(2, 3, 5), sky2=(1, 2, 4), sky3=(1, 1, 4), sky4=(0, 1, 3), sky5=(0, 0, 2), hill=(1, 1, 3), hill_haze=(1, 2, 4),
-            tree_back=(0, 1, 2), tree_front=(0, 0, 1), tree_edge=(0, 1, 1), house=(0, 0, 1), window=(7, 5, 1), star=(5, 5, 7), moon=(7, 7, 6), reed=(0, 0, 1)),
-    0.8, (1, 1, 3), ((2, 2, 4), (4, 4, 4)))
+LIT_WINDOW = (7, 5, 1)
+MOONLIGHT = dict(ring=(4, 7, 7), ring_faint=(1, 5, 6))
+
+
+def lake(night_mist, lit_mist, dark_skies, glowing_skies, shore, trees, hills, pad):
+    """The water is dark until something stirs it. When it glows, everything on the shore is a dark shape against it."""
+    def state(mist_colours, skies, water_colours, reflections):
+        boats = boat(0.85, *SMUDGES)
+        for name, colour in MOONLIGHT.items():
+            boats[BOATS.index(name)] = colour
+        return mist(*mist_colours) + water_colours + boats + reflections
+    dark = water(dark_skies, (0, 0, 1), (0, 0, 1.6), ((0, 0.4, 2), (0, 0.8, 2)), (5, 5, 7), (6, 6, 5), (0, 1, 1), LIT_WINDOW)
+    glowing = water(glowing_skies, shore, trees, hills, glowing_skies[0], (7, 7, 6), pad, LIT_WINDOW)
+    return [state(night_mist, dark_skies, dark, mirrored(dark_skies[3], 0.35, *SMUDGES)),
+            state(lit_mist, glowing_skies, glowing, mirrored(glowing_skies[3], 0.9, *SMUDGES))]
+
+
+SMUDGES = ((2, 2, 4), (4, 4, 4))
+
+LAKE_DUSK = lake(
+    ((1, 1, 3), (1, 1, 2.6), (0, 1, 2), (0, 0, 1.6), (0, 1, 2.4)),
+    ((1, 3, 4), (1, 2, 4), (1, 2, 3), (0, 1, 2), (0, 2, 3)),
+    [(0, 1, 2.6), (0, 0.6, 2.4), (0, 0, 2.2), (0, 0, 2), (0, 0, 1.4)],
+    [(4, 7, 6), (2, 6, 6), (1, 4.6, 6), (0, 3, 5), (0, 1.6, 4)],
+    (0, 1, 2), (0, 2.4, 3.6), ((1, 4, 5), (2, 5, 5.6)), (0, 2, 2))
+
+LAKE_NIGHT = lake(
+    ((1, 1, 3), (1, 1, 2.6), (1, 0.6, 2), (0, 0, 1.6), (1, 0.8, 2.4)),
+    ((3, 2, 5), (2, 2, 4), (2, 1.6, 4), (1, 0.6, 2), (2, 1.6, 3.4)),
+    [(0.6, 0.6, 2.6), (0.4, 0.4, 2.4), (0, 0, 2.2), (0, 0, 2), (0, 0, 1.4)],
+    [(7, 5, 7), (6, 4, 7), (4, 3, 7), (2.4, 2, 6), (1, 1, 4)],
+    (1, 0, 2), (2.4, 1.4, 4), ((3.6, 2.6, 5.6), (4.6, 3.4, 6)), (1, 1, 2.4))
 
 
 def sky(skies, cloud, belly):

@@ -14,7 +14,7 @@ PLANE_WIDTH = 512
 
 # Colour numbers. The same tiles are used in the mist and in the water, with a palette each.
 SKY = [1, 2, 3, 4, 5]
-HILL, HILL_HAZE, TREE_BACK, TREE_FRONT, TREE_EDGE, HOUSE, WINDOW, STAR, MOON, REED = range(6, 16)
+HILL, HILL_HAZE, TREE_BACK, TREE_FRONT, TREE_EDGE, HOUSE, WINDOW, STAR, MOON, PAD = range(6, 16)
 MIST_THICK, MIST_THIN = 1, 2
 
 BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
@@ -147,10 +147,10 @@ def with_deer():
 
 
 def bank():
-    """The whole shore, from the house to the river."""
+    """The whole shore. It passes at half the speed of the boat."""
     plain = [segment(seed).rows for seed in (21, 34, 47)]
     mirrored = [[row[::-1] for row in rows] for rows in plain]
-    order = [with_house().rows, plain[0], plain[1], mirrored[0], plain[2], with_deer().rows, mirrored[1], plain[0], mirrored[2], plain[1], plain[2]]
+    order = [plain[2], plain[0], mirrored[1], with_house().rows, plain[1], with_deer().rows, mirrored[0], mirrored[2]]
     return [sum((part[y] for part in order), []) for y in range(BANK_HEIGHT)]
 
 
@@ -170,42 +170,22 @@ def mist(height=WATERLINE):
     return rows
 
 
-# Reeds and water lilies, in tiles: column, row, columns, rows. The way through is always two rows or more.
 WATER_ROWS = 21
 NEAR_ROW = 10  # the first water row that belongs to the near water
-REEDS = [(66, 10, 6, 4), (92, 16, 7, 4), (118, 10, 5, 5), (126, 18, 7, 2), (150, 13, 5, 6), (176, 10, 7, 4), (186, 17, 6, 3), (206, 10, 5, 6), (222, 10, 6, 4), (234, 15, 6, 6)]
-END = 1990
-LILIES = [(24, 18), (41, 12), (54, 17), (80, 13), (87, 19), (108, 12), (111, 17), (140, 12), (143, 18), (164, 15), (170, 19), (198, 14), (216, 18), (228, 12)]
-NEAR_COLUMNS = 288
+END = 880
+LILY_POND, HOUSE_BY_THE_WATER = 260, 570
+# Where the lilies in the pond are, in pixels from its middle, and from the waterline.
+POND = [(42, 138), (66, 84), (4, 146), (96, 122), (22, 78), (124, 92), (150, 140)]
+PADS = [(LILY_POND + x, y + 3) for x, y in POND] + [(20, 146), (420, 90), (436, 134), (500, 142), (690, 92), (742, 138), (800, 140), (884, 94), (980, 130)]
+NEAR_COLUMNS = 152
 
 
 def near_water():
-    """What floats and grows close to the boat. Sparse, so most of it is empty tiles."""
+    """What floats close to the boat. Sparse, so most of it is empty tiles."""
     canvas = Canvas(NEAR_COLUMNS * 8, (WATER_ROWS - NEAR_ROW) * 8)
-    # A reed hangs down from where it grows, because this is its reflection.
-    clumps = []
-    rng = random.Random(12)
-    for _ in range(3):
-        clump = Canvas(16, 24)
-        for x in range(rng.randint(1, 3), 15, 3):
-            length, lean = rng.randint(9, 22), rng.uniform(-2.5, 2.5)
-            clump.line(x, 0, x + lean, length, REED)
-            if rng.random() < 0.4:
-                clump.box(x + lean, length - 4, 2, 5, TREE_FRONT)
-        clumps.append(clump)
-    for column, row, columns, rows in REEDS:
-        for dy in range(0, rows * 8, 8):
-            # Uneven at the edges, so that a bed looks grown and not built.
-            ragged = 1 if dy in (0, rows * 8 - 8) else 0
-            for dx in range(rng.randint(0, 1 + ragged) * 8, (columns - 1 - rng.randint(0, 1 + ragged)) * 8, 16):
-                clump = clumps[rng.randrange(3)]
-                left, top = column * 8 + dx, (row - NEAR_ROW) * 8 + dy
-                for y in range(24):
-                    for x in range(16):
-                        if clump.rows[y][x]:
-                            canvas.dot(left + x, top + y, clump.rows[y][x])
-    for column, row in LILIES:
-        for dx, dy, size in ((8, 3, 6), (20, 5, 4)):
-            canvas.ellipse(column * 8 + dx, (row - NEAR_ROW) * 8 + dy, size, 2, REED)
-            canvas.line(column * 8 + dx, (row - NEAR_ROW) * 8 + dy - 1, column * 8 + dx + size, (row - NEAR_ROW) * 8 + dy - 2, 0)
+    for x, y in PADS:
+        for dx, dy, size in ((-3, 0, 7), (8, 3, 4)):
+            left, top = x + dx, y + dy - NEAR_ROW * 8
+            canvas.ellipse(left, top, size, 2, PAD)
+            canvas.line(left, top - 1, left + size, top - 2, 0)
     return canvas.rows

@@ -3,8 +3,8 @@ import { buildRom } from "../build.ts";
 import { type Buttons, Console } from "./console.ts";
 import { Rower } from "./rower.ts";
 
-const WOOD = "6,5,3";
-const RING = "6,6,7";
+const WOOD = "5,4,3";
+const RING = "4,7,7";
 const REACHING = 0.1;
 const FINISHING = 0.6;
 let game: Awaited<ReturnType<typeof buildRom>>;

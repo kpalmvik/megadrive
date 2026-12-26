@@ -10,6 +10,7 @@ sys.dont_write_bytecode = True
 import boat
 import colours
 import lake
+import light
 import sea
 import water
 from tiles import Tiles
@@ -53,8 +54,9 @@ constant("SMUDGE_TILE", tiles.add_strips(boat.smudge()))
 further_away, far_away = boat.further_away()
 sprites = {"JETTY": boat.jetty(), "MIST_PATCH": boat.mist_patch(), "FURTHER_AWAY": further_away, "FAR_AWAY": far_away, "SUN": boat.sun()}
 sprites |= {f"STREAK_{i}": boat.lantern_streak(i) for i in range(3)}
-sprites |= {f"FAR_LIGHT_{i}": boat.lantern_streak(i, 0.55) for i in range(3)}
-sprites |= {"GLOW": boat.glow()}
+sprites |= {f"WISP_{i}": light.wisp(size) for i, size in enumerate((6.5, 8))}
+sprites |= {f"SWIRL_{i}": light.swirl(i) for i in range(4)}
+sprites |= {f"LILY_{i}": rows for i, rows in enumerate(light.lilies())}
 sprites |= {f"RING_{i}": boat.ring(radius) for i, radius in enumerate((4, 8, 12, 15))}
 sprites |= {f"BLADE_{i}": rows for i, rows in enumerate(boat.blades())}
 for name, rows in sprites.items():
@@ -68,14 +70,17 @@ constant("WATERLINE", lake.WATERLINE)
 constant("NEAR_ROW", lake.WATERLINE // 8 + lake.NEAR_ROW)
 constant("BANK_ROWS", lake.BANK_HEIGHT // 8)
 
-reeds = ", ".join(f"{{{c * 8}, {(c + w) * 8}, {lake.WATERLINE + r * 8}, {lake.WATERLINE + (r + h) * 8}}}" for c, r, w, h in lake.REEDS)
-lines.append(f"static const Reeds reeds[] = {{{reeds}}};")
-constant("REED_BEDS", len(lake.REEDS))
+lines.append("static const s16 pond[][2] = {" + ", ".join(f"{{{x}, {lake.WATERLINE + y}}}" for x, y in lake.POND) + "};")
+constant("POND_LILIES", len(lake.POND))
+constant("LILY_POND", lake.LILY_POND)
+constant("HOUSE_BY_THE_WATER", lake.HOUSE_BY_THE_WATER)
+constant("HOUSE_COLOUR", lake.HOUSE)
+constant("WINDOW_COLOUR", lake.WINDOW)
 constant("LAKE_END", lake.END)
 
 # Colours are stored 32 times finer than the console can show, so that mixing them is smooth.
 for name in ("LAKE_DUSK", "LAKE_NIGHT", "SEA_FIRST_LIGHT", "SEA_SUNRISE"):
-    for state, palettes in zip(("BROKEN", "STILL"), getattr(colours, name)):
+    for state, palettes in zip(("DARK", "GLOWING") if name.startswith("LAKE") else ("BROKEN", "STILL"), getattr(colours, name)):
         array("u8", f"{name}_{state}", [max(0, min(224, round(part * 32))) for colour in palettes for part in colour], 24, None)
 
 array("u32", "artTiles", [int("".join(f"{p:x}" for p in row), 16) for tile in tiles.rows for row in tile], 8, 8)

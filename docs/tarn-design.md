@@ -14,6 +14,8 @@ That one exchange is the whole game. Doing takes you onward, and not doing lets 
 
 Above the mist line, there is only a faint glow. In the water, you can see the light by the far shore. This is the game itself, running in an emulator.
 
+**The lake no longer works this way.** Playtesting showed that a rule which takes something away with each stroke gives nobody a reason to row. See "What the fourth playtest changed". The rest of this document describes the original idea, which the sea still follows.
+
 ## Goals
 
 Tarn succeeds if a player who starts out pressing buttons ends up choosing not to.
@@ -139,17 +141,15 @@ The first lake and the last scene, as "What to test first" asks for. They follow
 
 ### How the design became rules
 
-These numbers and rules were chosen while building. They’re guesses until someone has played.
+These numbers and rules were chosen while building. They’re guesses until someone has played. The rows about broken water now only apply at sea.
 
 | In the design | In the game |
 | --- | --- |
 | A few calm strokes and then a rest | A stroke has full strength after three seconds of rest, and the glide lasts seven. Resting four seconds after every third stroke costs less than a quarter of your speed |
 | Pressing faster only makes splashes | A stroke a second is slower than one every three. The water can stay blind for up to three and a half seconds. The splashes never brake the boat |
-| A stroke breaks up the reflection | The shore stays as a dark, wobbling shape, so you can see that you’re moving. The light, lit windows, reeds, stars and moon vanish |
-| Above the mist line, there is only a faint glow | On the lake you never see what carries the light. At sea it’s a silhouette in a patch of mist until you come close |
+| A stroke breaks up the reflection | The shore stays as a dark, wobbling shape, so you can see that you’re moving. The other boat’s light vanishes |
+| Above the mist line, there is only a faint glow | At sea, the other boat is a silhouette in a patch of mist until you come close |
 | Any press is a stroke | The A, B, C and Start buttons row the way the boat is pointing |
-| The light always keeps the same distance | It falls back a little while you row, and moves on when you rest. Every five seconds it sounds a note, but only in still water |
-| Reeds slow you down | To a quarter of your speed. You see them when you rest, and drifting around them doesn’t disturb the water |
 | Your notes fill the gaps in theirs | The old rower plays a note and waits for your stroke. If it doesn’t come, the same note is played again |
 | When you stop rowing, the sun rises | After twelve seconds without a stroke. The morning moves on only while you stay still, and pauses if you row |
 | The game ends in the dark | The screen stays black and silent. The next press starts the night again |
@@ -176,12 +176,28 @@ A view from behind the boat was suggested, with up to row and left and right to 
 
 Kristofer also suggested the Wind Down in the Balance app as inspiration. It combines [eye movement and tapping](https://themindcompany.com/blog/bilateral-stimulation) with controlled breathing. Three ways to use it were considered: left and right as one oar each, with every note in that ear, a light that sways from side to side while you rest, and a light that swells and fades like a slow breath. The controls stay as they are, and the breathing waits.
 
+### What the fourth playtest changed
+
+“There is nothing instructing or inviting a first-time user to keep rowing. There is no obvious calm to be had. There is no pull in any direction.”
+
+Measuring the first minute showed why. The best moment came before the first press, with still water, a light and its notes. Every stroke took that away, and resting only gave it back. The light stayed within the same 40 pixels whatever you did, so it could be neither reached nor lost. The shore was three drawings repeated, and the reeds only slowed you down.
+
+The rule was meant to make you choose not to row, but it punished rowing before rowing had felt good. So the lake is now a one-minute prototype of the opposite:
+
+- **Rowing gives something.** The water is dark. Each stroke lights it up and leaves a swirl, like sea sparkle. Strokes one and a half to five seconds apart build a rhythm, which keeps the water glowing between them and adds a deep note and then a high one.
+- **The light invites you.** Until you press something, it comes close, turns back and waits. After nine seconds the oars take one stroke by themselves.
+- **There are places to reach.** The light waits by a pond and then by a dark house. When you rest for two seconds there, the water lilies open one by one, or the windows light up. Then it goes on ahead.
+- **Nothing is punished.** The reeds are gone. Hurrying still moves you less, but you can only miss things. If you pass a place, the light comes after you.
+
+If this doesn’t draw anyone in either, throw it away.
+
 ### Trying it on people
 
-Build with `npm run build` in `tarn/`, hand over `tarn.html` and say nothing. `npm run build 1` and `npm run build 3` make the water start to clear after one or three seconds instead of 1.8.
+Build with `npm run build` in `tarn/`, hand over `tarn.html` and say nothing. Watch whether they row on after the first stroke, and whether they stop at the pond or only happen to rest there.
 
 ### Still open
 
-- **What is the light?** “Does it have to be a boat?” Nothing on the lake says so any more. The last scene still answers with a boat and an old rower.
-- **There is no title.** The first screen is the jetty, as described above, and the word Tarn is nowhere in the game.
+- **What is the light?** On the lake it now behaves like a being that wants to show you something. The last scene still answers with a boat and an old rower.
+- **The sea has the old rule.** There, strokes still break up the reflection. If the lake works, the last scene has to be rethought.
+- **There is no title.** The first screen is the jetty, and the word Tarn is nowhere in the game.
 - **Twelve seconds may be too short or too long.** Someone who rows slowly could set off the sunrise without meaning to stop. Someone who stops may wonder if anything will happen.

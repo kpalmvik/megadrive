@@ -12,11 +12,11 @@ There is one game, the beginning and end of another, and one tech demo.
 
 [Mondrava's gameplay](docs/mondrava-gameplay.md) describes the game it's meant to become, which is quite different from what you can play today.
 
-**[Tarn](tarn/)** is a quiet journey by rowing boat. You follow a light through the mist, and can only see it in still water. Each stroke takes you onward and breaks up the reflection. So far there is a forest lake and the last scene, about four minutes in all.
+**[Tarn](tarn/)** is a quiet journey by rowing boat. A small light invites you out on a dark lake. Each stroke makes the water glow, and things wake up where the light stops. So far there is a one-minute lake and the last scene.
 
-![A rowing boat with a hooded rower by a jetty at dusk. The forest, a house with lit windows and the moon are upside down in the water. By the far shore, a small light is reflected among the trees](tarn/title.png)
+![A rowing boat with a hooded rower by a jetty at night. The forest and the moon are upside down in the dark water, and a small round light floats close to the boat](tarn/title.png)
 
-![The same lake, darker. The light shines in the water by the far shore, and reeds grow ahead](tarn/screenshot.png)
+![The same lake, glowing turquoise. White water lilies are open around the boat, and the light is on its way ahead](tarn/screenshot.png)
 
 [Tarn's design](docs/tarn-design.md) describes the whole night, and what to find out before building the rest of it.
 
@@ -45,7 +45,7 @@ The first build after `npm ci` also downloads the browser emulator, so it needs 
 
 Sprillora is built the same way, in `sprillora/`. It plays by itself.
 
-So is Tarn, in `tarn/`. The left and right arrow keys take a stroke, and up and down let the boat drift sideways. The game explains nothing, on purpose. `npm run build 3` makes the water start to clear after three seconds instead of 1.8, for trying other timings.
+So is Tarn, in `tarn/`. The left and right arrow keys take a stroke, and up and down let the boat drift sideways. The game explains nothing, on purpose. `npm run build 3` makes the sea start to clear after three seconds instead of 1.8, for trying other timings.
 
 In Mondrava, press Start, which is the Enter key, to leave the title screen. The left and right arrow keys steer the ship. The ship starts in Mondrava's launch tunnel, which hasn't been serviced for a while. It falls apart in time with the drums, in a different way each time, while undelivered parcels tumble towards you. Fly into them, or swing the end of your rope into them, and they're tied on. When the music's intro is over, what's left of the tunnel blows away and you're in space, where the rocks are. Missing an ordered parcel costs nothing: the same one falls again.
 
@@ -101,8 +101,8 @@ Tarn has the same `build.ts`, `page.html` and `test/` too, but no sound files, b
 | File in `tarn/` | What it is |
 |---|---|
 | [main.c](tarn/main.c) | The whole game: strokes, water, notes, the lake and the sea |
-| [res/lake.py](tarn/res/lake.py), [res/sea.py](tarn/res/sea.py), [res/boat.py](tarn/res/boat.py) | Draw the places and the boats |
-| [res/colours.py](tarn/res/colours.py) | The colours of each place, in still and in broken water, from its beginning to its end |
+| [res/lake.py](tarn/res/lake.py), [res/sea.py](tarn/res/sea.py), [res/boat.py](tarn/res/boat.py), [res/light.py](tarn/res/light.py) | Draw the places, the boats and what glows |
+| [res/colours.py](tarn/res/colours.py) | The colours of each place, from its beginning to its end: the lake dark and glowing, the sea broken and still |
 | [res/water.py](tarn/res/water.py) | How far each line of water is pushed, at eight levels of unrest |
 | [art.h](tarn/art.h) | What the scripts above drew. `npm run art` writes it, so don't edit it |
 | [measure.ts](tarn/measure.ts) | `npm run measure` rows along the lake and finds the heaviest frames |

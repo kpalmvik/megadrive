@@ -59,21 +59,27 @@ test("a hurried stroke is weaker than a rested one", async () => {
   expect(decibels(ear.loudestNote(ear.listen(0.4)).strength, rested)).toBeLessThan(-4);
 });
 
-test("the light has notes of its own, higher and further away, and only when you rest", async () => {
+test("while it waits, the light calls with a note of its own, higher and softer than yours", async () => {
   const { rower, ear } = await listener(together);
-  const highest = (seconds: number) => ear.loudestNote(ear.listen(seconds), HIGHEST_OF_YOURS + 1, 80);
-  for (let i = 0; i < 4; i++) rower.stroke(right, 2);
   rower.stroke(right, 0.3);
   const yours = ear.loudestNote(ear.listen(0.5));
-  const whileRowing = highest(0.5);
-  rower.wait(0.7);
-  let theirs = highest(1);
-  for (let i = 0; i < 6; i++) {
-    const heard = highest(1);
+  let theirs = { note: 0, strength: 0 };
+  for (let i = 0; i < 7; i++) {
+    const heard = ear.loudestNote(ear.listen(1), HIGHEST_OF_YOURS + 1, 80);
     if (heard.strength > theirs.strength) theirs = heard;
   }
   expect(isInScale(theirs.note)).toBe(true);
-  expect(theirs.strength).toBeGreaterThan(whileRowing.strength * 2);
   expect(decibels(theirs.strength, yours.strength)).toBeLessThan(-3);
   expect(decibels(theirs.strength, yours.strength)).toBeGreaterThan(-30);
+});
+
+test("a steady rhythm brings in a deep note under yours", async () => {
+  const { rower, ear } = await listener(alone);
+  const deepest = () => ear.strength(ear.listen(0.5), 440 * 2 ** ((38 - 69) / 12));
+  rower.stroke(right, 0.2);
+  const first = deepest();
+  rower.wait(2.3);
+  for (let i = 0; i < 2; i++) rower.stroke(right, 3);
+  rower.stroke(right, 0.2);
+  expect(deepest()).toBeGreaterThan(first * 4);
 });

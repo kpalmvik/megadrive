@@ -29,18 +29,22 @@ function shoreContrast(rower: Rower) {
 
 const litWindows = (rower: Rower) => shorePixels(rower).filter(([red, green, blue]) => red > 200 && green > 120 && blue < 100).length;
 
-test("the shore stays visible in broken water, so you can see that you are moving", async () => {
+test("the shore shows against the glow, so you can see that you are moving", async () => {
   const rower = await newRower();
-  rower.stroke(right, 1.5);
-  expect(rower.clarity).toBe(0);
+  const dark = shoreContrast(rower);
+  rower.stroke(right, 1);
   expect(shoreContrast(rower)).toBeGreaterThan(45);
+  expect(shoreContrast(rower)).toBeGreaterThan(dark * 2);
 });
 
-test("the light in the windows is only there in still water", async () => {
-  const rower = await newRower();
-  expect(litWindows(rower)).toBeGreaterThan(50);
+test("the house sleeps until you rest beside it, and then its windows light up", async () => {
+  const nearby = await buildRom((source) => source.replace("#define START_X 84", "#define START_X 480"));
+  const rower = new Rower(await Console.switchOn(nearby));
   rower.stroke(right, 1.5);
   expect(litWindows(rower)).toBe(0);
+  for (let i = 0; i < 4; i++) rower.stroke(right, 3);
+  expect(rower.console.u16("probeAwake")).toBe(1);
+  expect(litWindows(rower)).toBeGreaterThan(50);
 });
 
 test("you can't row out of the lake behind the jetty", async () => {

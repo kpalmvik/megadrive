@@ -1,9 +1,5 @@
 #include <genesis.h>
 
-typedef struct {
-    s16 left, right, top, bottom;
-} Reeds;
-
 #include "art.h"
 
 // ---- Time ----
@@ -16,7 +12,7 @@ typedef struct {
 #define CALM_REST SECONDS(3)
 #define GLIDE SECONDS(7)
 
-// How long the water stays blind after a stroke, and how long it then takes to clear. Together they
+// At sea: how long the water stays blind after a stroke, and how long it then takes to clear. Together they
 // are one calm rest, so that whoever keeps rowing gets only a glimpse.
 #define BLIND_SECONDS 1.8
 #define CLEARING SECONDS(1.2)
@@ -25,7 +21,14 @@ typedef struct {
 // A stroke this soon after the last one splashes.
 #define SPLASH SECONDS(1)
 
-#define REEDS_SLOW TRUE
+// On the lake: how long a stroke keeps the dark water glowing. A steady rhythm adds to it.
+#define FULL_GLOW SECONDS(6)
+#define STROKE_GLOW SECONDS(3.6)
+#define HURRIED_GLOW SECONDS(0.8)
+#define RHYTHM_GLOW SECONDS(0.6)
+#define FULL_RHYTHM 4
+#define SOONEST_BEAT SECONDS(1.5)
+#define LATEST_BEAT SECONDS(5)
 
 // ---- What the hardware is used for ----
 
@@ -80,6 +83,7 @@ static u16 dawn;
 static u16 tilt; // how far the view has turned up from the water
 static u16 darkness;
 #define JOURNEY 32
+static u16 awake; // how many places on the lake you have woken
 static u16 journey; // how far the place has come, from its first colours to its last
 #define PITCH_DARK 8
 
@@ -158,6 +162,17 @@ static u16 yourNextNote(void) {
     return yourScale[place];
 }
 
+static u16 rhythm;
+
+// A steady rhythm brings in more voices: first a deep D under every stroke, and then a higher note above it.
+static void playYourStroke(u16 quieter) {
+    const u16 note = yourNextNote();
+    playNote(YOU, note, YOUR_VOLUME + quieter);
+    if (place != LAKE) return;
+    if (rhythm >= 2) playNote(YOU, 38, 6);
+    if (rhythm >= FULL_RHYTHM) playNote(OTHER, note + 12, THEIR_VOLUME + 8);
+}
+
 // The tune takes two. The other rower only has every second note.
 typedef struct {
     u8 theirs;
@@ -216,12 +231,9 @@ static void makeWaterSounds(void) {
 #define WESTERN_SHORE 36
 #define START_Y 158
 #define YOUR_PLACE 72 // on the screen
+#define YOUR_PLACE_ON_THE_LAKE 104
 #define SHARED_PLACE 130
 
-// How far ahead the light is. It's by the far shore, and what's far away seems to move half as much.
-#define LIGHT_LEAD 200
-#define LIGHT_START_LEAD 120
-#define LIGHT_PLAYS_EVERY SECONDS(5)
 #define SEA_LEAD 215
 
 typedef struct {
@@ -240,8 +252,10 @@ typedef struct {
     bool visible;
 } Ring;
 
-#define RINGS 3 // one more, and splashing beside the mist would fill a line with sprites
+#define RINGS 5
+#define RINGS_AT_SEA 3 // one more, and splashing beside the mist would fill a line with sprites
 #define RING_LIFE SECONDS(1.6)
+#define SWIRL_LIFE SECONDS(5)
 
 static u16 tick;
 static Boat you;
@@ -250,7 +264,7 @@ static s16 yourDrift;
 static u16 strokePower;
 static u16 sinceYourStroke;
 static u16 unrest; // time until the water is still
-static u16 clarity;
+static u16 clarity; // of the water at sea, and on the lake how brightly it glows
 static u16 rippleReach;
 static u8 bandLevels[BANDS];
 static const s8 *bandWaves[BANDS];
@@ -263,6 +277,7 @@ u16 probeX;
 u16 probeY;
 u16 probeClarity;
 u16 probeCamera;
+u16 probeAwake;
 u16 probeOtherX;
 u16 probeLightX;
 u16 probeOtherStrokes;
@@ -288,14 +303,9 @@ static inline s16 speedAfter(s16 push, u16 rest) {
     return pushLeft(push, rest) >> PUSH_BITS;
 }
 
-static void moveBoat(Boat *boat, s16 farthest, bool isSlowed) {
-    s32 stepX = (s32)speedAfter(boat->pushX, boat->rest) * (s16)tick;
-    s32 stepY = (s32)speedAfter(boat->pushY, boat->rest) * (s16)tick;
-    if (isSlowed) {
-        stepX >>= 2;
-        stepY >>= 2;
-    }
-    boat->x += stepX;
+static void moveBoat(Boat *boat, s16 farthest) {
+    const s32 stepY = (s32)speedAfter(boat->pushY, boat->rest) * (s16)tick;
+    boat->x += (s32)speedAfter(boat->pushX, boat->rest) * (s16)tick;
     boat->y = clamp(boat->y + stepY, PIXELS(farthest), PIXELS(NEAR_SHORE));
     boat->rest = min(boat->rest + tick, GLIDE);
 }
@@ -303,13 +313,6 @@ static void moveBoat(Boat *boat, s16 farthest, bool isSlowed) {
 // The push that takes a boat this far before the glide runs out.
 static s16 pushFor(s16 distance) {
     return (s32)distance * FULL_PUSH / FULL_STROKE;
-}
-
-static bool isInReeds(const Boat *boat) {
-    const s16 x = pixel(boat->x), y = pixel(boat->y);
-    for (const Reeds *bed = reeds; bed < &reeds[REED_BEDS]; bed++)
-        if (x > bed->left - 8 && x < bed->right + 8 && y > bed->top && y < bed->bottom) return TRUE;
-    return FALSE;
 }
 
 // ---- Strokes ----
@@ -320,17 +323,31 @@ static void fillTheGap(void);
 static void addRing(s16 x, s16 y) {
     static u16 next;
     rings[next] = (Ring){x, y, 0, TRUE};
-    next = (next + 1) % RINGS;
+    next = next + 1 < (place == LAKE ? RINGS : RINGS_AT_SEA) ? next + 1 : 0;
 }
 
 static void addStrokeRing(const Boat *boat) {
     addRing(pixel(boat->x) + (boat->facesLeft ? -12 : 12), pixel(boat->y) + 6);
 }
 
+static u16 glow; // how long until the water is dark
+static u16 sinceTheBeat;
+
+static u16 lastingGlow(void) {
+    return rhythm * RHYTHM_GLOW;
+}
+
+static void lightUpTheWater(u16 rest) {
+    const bool isOnTheBeat = rest >= SOONEST_BEAT && rest <= LATEST_BEAT;
+    if (isOnTheBeat) rhythm = min(rhythm + 1, FULL_RHYTHM);
+    sinceTheBeat = 0;
+    glow = min(max(glow, lastingGlow()) + (rest < SOONEST_BEAT ? HURRIED_GLOW : STROKE_GLOW), FULL_GLOW);
+}
+
 static void breakTheWater(void) {
     const u16 blindLeft = unrest > CLEARING ? unrest - CLEARING : 0;
+    if (place == LAKE) return;
     unrest = CLEARING + min(SECONDS(BLIND_SECONDS) + blindLeft / 2, MOST_BLIND);
-    rippleReach = 0;
 }
 
 // A calm stroke has full strength. Quicker ones are so much weaker that hurrying is slower, but they
@@ -350,10 +367,12 @@ static void takeStroke(u16 pad) {
     addStrokeRing(&you);
     // Rested strokes ring out, and hurried ones are weak.
     if (fillsTheGap()) fillTheGap();
-    else playNote(YOU, yourNextNote(), YOUR_VOLUME + ((FULL_POWER - strokePower) >> 8) + (you.rest < SPLASH ? 8 : 0));
+    else playYourStroke(((FULL_POWER - strokePower) >> 8) + (you.rest < SPLASH ? 8 : 0));
     splash(you.rest < SPLASH ? 5 : 9);
+    lightUpTheWater(you.rest);
     you.rest = 0;
     sinceYourStroke = 0;
+    rippleReach = 0;
     breakTheWater();
 }
 
@@ -364,6 +383,8 @@ static void lean(s16 wanted) {
     you.y = clamp(you.y + (s32)yourDrift * (s16)tick, PIXELS(FAR_SHORE), PIXELS(NEAR_SHORE));
 }
 
+static bool hasRowed;
+
 static void listenToThePad(void) {
     static u16 previous;
     const u16 pad = JOY_readJoypad(JOY_1);
@@ -371,6 +392,7 @@ static void listenToThePad(void) {
     previous = pad;
     if (pressed && chapter == DARK) SYS_hardReset();
     if (pressed & ~(BUTTON_UP | BUTTON_DOWN)) takeStroke(pad);
+    if (pressed) hasRowed = TRUE;
     lean(pad & BUTTON_UP ? -DRIFT : pad & BUTTON_DOWN ? DRIFT : 0);
 }
 
@@ -388,21 +410,87 @@ static void rowOther(s16 along, s16 across) {
 
 // ---- The light ----
 
-// It keeps its distance however you row. While you row it falls back a little, and when you rest it moves
-// on, so it's always on its way somewhere. In still water you can also hear it.
+// It waits at places where something sleeps. When you come and rest your oars there, it wakes up.
+static const s16 places[] = {LILY_POND, HOUSE_BY_THE_WATER};
+#define PLACES 2
+#define NEARBY 45
+#define TOO_FAR_PAST 80
+#define ARRIVED SECONDS(2)
+#define WAKING SECONDS(5)
+#define FARTHEST_LEAD 150 // or it would leave the picture
+#define LIGHT_START_LEAD 60
+#define LIGHT_Y 142
+
+#define COMES_CLOSE 36
+#define TURNS_BACK 112
+#define INVITATION SECONDS(7)
+#define SHOWS_HOW SECONDS(9)
+
+static u16 nextPlace;
+static u16 waking; // time left
+static bool isAwake[PLACES];
+
+// Before the first stroke, it comes up to you, turns back and waits. If that isn't enough, the oars show you.
+static s16 invite(void) {
+    static u16 waited, step;
+    const bool wasClose = step < INVITATION / 2;
+    step = step + tick >= INVITATION ? 0 : step + tick;
+    const bool isClose = step < INVITATION / 2;
+    if (isClose != wasClose) playNote(OTHER, isClose ? 69 : 74, THEIR_VOLUME);
+    const bool hadShown = waited >= SHOWS_HOW;
+    waited = min(waited + tick, SHOWS_HOW);
+    if (waited == SHOWS_HOW && !hadShown) takeStroke(0);
+    return pixel(you.x) + (isClose ? COMES_CLOSE : TURNS_BACK);
+}
+
+static void wakeUp(u16 which) {
+    // Each lily opens with a note, and the house lights up with a whole chord.
+    static const u8 melody[] = {57, 60, 62, 65, 69, 72, 74};
+    const u16 before = waking;
+    waking = waking > tick ? waking - tick : 0;
+    const u16 was = divu(WAKING - before, SECONDS(0.5)), now = divu(WAKING - waking, SECONDS(0.5));
+    if (which == 0 && now != was && now && now <= POND_LILIES) playNote(now & 1 ? OTHER : YOU, melody[now - 1], THEIR_VOLUME);
+    if (waking) return;
+    nextPlace++;
+}
+
+static void beginToWake(u16 which) {
+    waking = WAKING;
+    isAwake[which] = TRUE;
+    awake++;
+    if (which != 1) return;
+    playNote(YOU, 50, 4);
+    playNote(OTHER, 65, THEIR_VOLUME);
+    playNote(OTHER, 69, THEIR_VOLUME);
+    playNote(OTHER, 74, THEIR_VOLUME);
+}
+
+static s16 whereTheLightWantsToBe(void) {
+    const s16 yourX = pixel(you.x);
+    if (!hasRowed) return invite();
+    if (nextPlace == PLACES) return yourX + FARTHEST_LEAD;
+    const s16 place = places[nextPlace];
+    if (waking) {
+        wakeUp(nextPlace);
+        return max(place, yourX) + 40;
+    }
+    if (yourX > place + TOO_FAR_PAST) nextPlace++;
+    else if (abs(yourX - place) < NEARBY && you.rest > ARRIVED) beginToWake(nextPlace);
+    return min(place + 20, yourX + FARTHEST_LEAD);
+}
+
 static void moveTheLight(void) {
-    static const s8 sway[16] = {0, 5, 9, 12, 13, 12, 9, 5, 0, -5, -9, -12, -13, -12, -9, -5};
-    const s16 lead = LIGHT_LEAD + sway[(probeFrame >> 6) & 15];
-    other.x += (you.x + PIXELS(lead) - other.x) >> 7;
-    if (clarity < FULL_CLARITY || other.rest < LIGHT_PLAYS_EVERY) return;
+    static const s8 bob[16] = {0, 1, 2, 3, 3, 3, 2, 1, 0, -1, -2, -3, -3, -3, -2, -1};
+    other.x += (PIXELS(whereTheLightWantsToBe()) - other.x) >> 5;
+    other.y = PIXELS(LIGHT_Y + bob[(probeFrame >> 3) & 15]);
+    const bool isCalling = hasRowed && !waking && nextPlace < PLACES;
+    if (!isCalling || other.rest < SECONDS(5)) return;
     other.rest = 0;
-    playNote(OTHER, tune[phrase].theirs, THEIR_VOLUME + 6);
-    phrase = phrase == PHRASES - 1 ? 0 : phrase + 1;
+    playNote(OTHER, 74, THEIR_VOLUME + 4);
 }
 
 static s16 lightX(void) {
-    const s16 lead = pixel(other.x) - pixel(you.x);
-    return pixel(you.x) - camera + LIGHT_LEAD + ((lead - LIGHT_LEAD) >> 1);
+    return pixel(other.x) - camera;
 }
 
 // ---- The last scene ----
@@ -501,6 +589,34 @@ static void playTheLastScene(void) {
 // ---- Water ----
 
 #define SWELL 1 // the sea is never quite still
+#define GENTLE 2
+
+static void approach(u16 *level, u16 wanted) {
+    if (*level < wanted) ++*level;
+    else if (*level > wanted) --*level;
+}
+
+// A stroke's ripples start at the boat and spread. The water is restless where they have been.
+static void spreadRipples(u16 restless) {
+    rippleReach++;
+    const s16 boatBand = (pixel(you.y) - WATERLINE) / 8;
+    for (s16 band = 0; band < BANDS; band++) {
+        const bool reached = abs(band - boatBand) <= rippleReach;
+        if (bandLevels[band] > restless) bandLevels[band]--;
+        else if (reached && bandLevels[band] < restless) bandLevels[band]++;
+    }
+}
+
+static void letTheGlowFade(void) {
+    sinceTheBeat += tick;
+    if (sinceTheBeat > LATEST_BEAT) {
+        sinceTheBeat -= SECONDS(1.5);
+        if (rhythm) rhythm--;
+    }
+    glow = waking ? FULL_GLOW : max(glow > tick ? glow - tick : 0, lastingGlow());
+    if (probeFrame & 1) approach(&clarity, divu(times(glow, FULL_CLARITY) + FULL_GLOW / 2, FULL_GLOW));
+    if (probeFrame % 3 == 0) spreadRipples(you.rest < SECONDS(2.5) ? GENTLE : 0);
+}
 
 static void calmTheWater(void) {
     unrest = unrest > tick ? unrest - tick : 0;
@@ -512,16 +628,7 @@ static void calmTheWater(void) {
     }
     if (probeFrame % 3) return;
 
-    // A stroke's ripples start at the boat and spread. The water is restless where they have been.
-    rippleReach++;
-    const s16 boatBand = (pixel(you.y) - WATERLINE) / 8;
-    const u16 calmest = place == SEA ? SWELL : 0;
-    const u16 restless = max(divu(min(unrest, CLEARING) * (WAVE_LEVELS - 1), CLEARING), calmest);
-    for (s16 band = 0; band < BANDS; band++) {
-        const bool reached = abs(band - boatBand) <= rippleReach;
-        if (bandLevels[band] > restless) bandLevels[band]--;
-        else if (reached && bandLevels[band] < restless) bandLevels[band]++;
-    }
+    spreadRipples(max(divu(min(unrest, CLEARING) * (WAVE_LEVELS - 1), CLEARING), SWELL));
 }
 
 // Finding a band's waves takes a multiplication, so it's done once per frame. The numbers are kept to
@@ -564,13 +671,13 @@ static void scrollEverything(void) {
 // ---- Colours ----
 
 typedef struct {
-    const u8 *broken;
-    const u8 *still;
+    const u8 *before; // dark, or broken by a stroke
+    const u8 *after;  // glowing, or still
 } Colours;
 
 // How each place begins and ends.
-static const Colours beginnings[] = {[LAKE] = {LAKE_DUSK_BROKEN, LAKE_DUSK_STILL}, [SEA] = {SEA_FIRST_LIGHT_BROKEN, SEA_FIRST_LIGHT_STILL}};
-static const Colours ends[] = {[LAKE] = {LAKE_NIGHT_BROKEN, LAKE_NIGHT_STILL}, [SEA] = {SEA_SUNRISE_BROKEN, SEA_SUNRISE_STILL}};
+static const Colours beginnings[] = {[LAKE] = {LAKE_DUSK_DARK, LAKE_DUSK_GLOWING}, [SEA] = {SEA_FIRST_LIGHT_BROKEN, SEA_FIRST_LIGHT_STILL}};
+static const Colours ends[] = {[LAKE] = {LAKE_NIGHT_DARK, LAKE_NIGHT_GLOWING}, [SEA] = {SEA_SUNRISE_BROKEN, SEA_SUNRISE_STILL}};
 
 static u16 colours[COLOURS];
 
@@ -578,13 +685,18 @@ static inline u16 mix(u16 from, u16 to, u16 part, u16 bits) {
     return (u16)(times(from, (1 << bits) - part) + times(to, part)) >> bits;
 }
 
+// The windows have a colour of their own, so the house can sleep in the colour of its walls.
+static bool isAWindowAsleep(u16 number) {
+    return place == LAKE && !isAwake[1] && (number == WINDOW_COLOUR || number == 16 + WINDOW_COLOUR);
+}
+
 static u16 mixColour(u16 number) {
-    const u16 at = number * 3;
+    const u16 at = (isAWindowAsleep(number) ? number + HOUSE_COLOUR - WINDOW_COLOUR : number) * 3;
     const Colours *beginning = &beginnings[place], *end = &ends[place];
     u16 parts[3];
     for (u16 i = 0; i < 3; i++) {
-        const u16 before = mix(beginning->broken[at + i], beginning->still[at + i], clarity, 3);
-        const u16 after = mix(end->broken[at + i], end->still[at + i], clarity, 3);
+        const u16 before = mix(beginning->before[at + i], beginning->after[at + i], clarity, 3);
+        const u16 after = mix(end->before[at + i], end->after[at + i], clarity, 3);
         parts[i] = (mix(mix(before, after, journey, 5), 0, darkness, 3) + 16) >> 5;
     }
     return RGB3_3_3_TO_VDPCOLOR(parts[0], parts[1], parts[2]);
@@ -641,7 +753,7 @@ static void followYou(void) {
         if (chapter < DEPARTURE) camera = pixel(you.x) - yourPlace;
         return;
     }
-    camera = clamp(pixel(you.x) - yourPlace, 0, NEAR_WATER_COLUMNS * 8 - COLUMNS * 8);
+    camera = clamp(pixel(you.x) - YOUR_PLACE_ON_THE_LAKE, 0, NEAR_WATER_COLUMNS * 8 - COLUMNS * 8);
     drawColumnsUpTo(&firstNearColumn, (camera >> 3) - MARGIN, drawNearColumn);
     drawColumnsUpTo(&firstBankColumn, (camera >> 4) - MARGIN, drawBankColumn);
 }
@@ -753,11 +865,16 @@ static void drawBlade(const Boat *boat, s16 x, s16 y) {
 
 static void drawRings(void) {
     static const u16 tiles[] = {RING_0_TILE, RING_1_TILE, RING_2_TILE, RING_3_TILE};
+    static const u16 swirls[] = {SWIRL_0_TILE, SWIRL_1_TILE, SWIRL_2_TILE, SWIRL_3_TILE};
     for (Ring *ring = rings; ring < &rings[RINGS]; ring++) {
         if (!ring->visible) continue;
-        addSprite(ring->x - camera - 16, ring->y - 4, SPRITE_SIZE(4, 1), TILE_ATTR(THINGS, FALSE, FALSE, FALSE) + tiles[divu(ring->age, RING_LIFE / 4)]);
+        const u16 life = place == LAKE ? SWIRL_LIFE : RING_LIFE;
+        const u16 picture = divu(ring->age, life / 4);
+        const u16 swirl = ring->age < SECONDS(0.2) ? 0 : ring->age < SECONDS(0.7) ? 1 : ring->age < SECONDS(2.2) ? 2 : 3;
+        if (place == LAKE) addSprite(ring->x - camera - 16, ring->y - 8, SPRITE_SIZE(4, 2), TILE_ATTR(THINGS, FALSE, FALSE, FALSE) + swirls[swirl]);
+        else addSprite(ring->x - camera - 16, ring->y - 4, SPRITE_SIZE(4, 1), TILE_ATTR(THINGS, FALSE, FALSE, FALSE) + tiles[picture]);
         ring->age += tick;
-        if (ring->age >= RING_LIFE) ring->visible = FALSE;
+        if (ring->age >= life) ring->visible = FALSE;
     }
 }
 
@@ -822,15 +939,26 @@ static void drawSun(void) {
     addSprite(SUN_X - 16, WATERLINE + 2 - height, SPRITE_SIZE(4, 4), TILE_ATTR(THINGS, FALSE, FALSE, FALSE) + SUN_TILE);
 }
 
-// All there is to see of the other one, on the lake: a glow in the mist, and a light in still water.
 static void drawTheLight(void) {
-    static const u16 streaks[] = {FAR_LIGHT_2_TILE, FAR_LIGHT_2_TILE, FAR_LIGHT_1_TILE, FAR_LIGHT_1_TILE, FAR_LIGHT_0_TILE};
-    const s16 x = lightX() - 8, y = WATERLINE + 1;
-    addSprite(x, WATERLINE - 10, SPRITE_SIZE(2, 1), TILE_ATTR(THINGS, TRUE, FALSE, FALSE) + GLOW_TILE);
-    if (clarity < FULL_CLARITY / 2) return;
-    // It shines a little brighter with each note.
-    const u16 tile = other.rest < SECONDS(0.5) ? STREAK_0_TILE : streaks[clarity - FULL_CLARITY / 2];
-    addSprite(x + waveAt(y + 12), y, SPRITE_SIZE(2, 4), TILE_ATTR(REFLECTIONS, FALSE, FALSE, FALSE) + tile);
+    static const u16 streaks[] = {STREAK_0_TILE, STREAK_1_TILE};
+    const s16 x = lightX() - 8, y = pixel(other.y);
+    const u16 flicker = (probeFrame >> 4) & 1;
+    addSprite(x, y - 8, SPRITE_SIZE(2, 2), TILE_ATTR(THINGS, FALSE, FALSE, FALSE) + (flicker || waking ? WISP_1_TILE : WISP_0_TILE));
+    addSprite(x, LIGHT_Y + 12, SPRITE_SIZE(2, 4), TILE_ATTR(REFLECTIONS, FALSE, FALSE, FALSE) + streaks[flicker]);
+}
+
+// They open one after the other, from the middle of the pond and outwards.
+static void drawLilies(void) {
+    static const u16 pictures[] = {LILY_0_TILE, LILY_1_TILE, LILY_2_TILE};
+    const bool isOpening = waking && nextPlace == 0;
+    for (u16 i = 0; i < POND_LILIES; i++) {
+        u16 opened = isAwake[0] ? 2 : 0;
+        if (isOpening) {
+            const u16 time = WAKING - waking, begins = (i + 1) * SECONDS(0.5);
+            opened = time < begins ? 0 : time < begins + SECONDS(0.4) ? 1 : 2;
+        }
+        addSprite(LILY_POND + pond[i][0] - camera - 8, pond[i][1] - 5, SPRITE_SIZE(2, 1), TILE_ATTR(THINGS, FALSE, FALSE, FALSE) + pictures[opened]);
+    }
 }
 
 static void drawJetty(void) {
@@ -848,7 +976,10 @@ static void drawSprites(void) {
     drawBlade(&you, x, y);
     drawBoat(x, y, rowingTile(&you), you.facesLeft);
     if (place == SEA && y >= pixel(other.y)) drawOther();
-    if (place == LAKE) drawJetty();
+    if (place == LAKE) {
+        drawJetty();
+        drawLilies();
+    }
     drawRings();
     if (place == SEA) drawOtherReflection();
     drawReflection(x, y, rowingTile(&you), you.facesLeft);
@@ -870,7 +1001,7 @@ static void arriveAt(Place next) {
     phrase = 0;
     journey = 0;
     unrest = 0;
-    clarity = FULL_CLARITY;
+    clarity = place == LAKE ? 0 : FULL_CLARITY;
     if (place == LAKE) {
         drawLake();
     } else {
@@ -917,13 +1048,14 @@ int main(bool hard) {
     u32 lastFrame = vtimer;
     while (TRUE) {
         listenToThePad();
-        moveBoat(&you, FAR_SHORE, REEDS_SLOW && place == LAKE && isInReeds(&you));
-        moveBoat(&other, OUT_OF_SIGHT, FALSE);
+        moveBoat(&you, FAR_SHORE);
+        moveBoat(&other, OUT_OF_SIGHT);
         if (place == LAKE) crossTheLake();
         else playTheLastScene();
         followYou();
         lookUp();
-        calmTheWater();
+        if (place == LAKE) letTheGlowFade();
+        else calmTheWater();
         makeWaterSounds();
         makeWaves();
         scrollEverything();
@@ -936,6 +1068,7 @@ int main(bool hard) {
         probeY = pixel(you.y);
         probeClarity = clarity;
         probeCamera = camera;
+        probeAwake = awake;
         probeOtherX = pixel(other.x);
         probeLightX = lightX();
         probePlace = place;

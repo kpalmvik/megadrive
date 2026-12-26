@@ -12,7 +12,7 @@ function shifts({ console }: Rower) {
 }
 
 test("the mist slides the other way when you turn around, even if you hurry", async () => {
-  const game = await buildRom((source) => source.replace(/#define START_X \d+/, "#define START_X 800"));
+  const game = await buildRom((source) => source.replace(/#define START_X \d+/, "#define START_X 400"));
   for (const buttons of [{ left: true }, { right: true }]) {
     const rower = new Rower(await Console.switchOn(game));
     const before = shifts(rower);

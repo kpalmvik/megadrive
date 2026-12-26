@@ -3,7 +3,7 @@ import { buildRom } from "../build.ts";
 import { Console } from "./console.ts";
 import { Rower } from "./rower.ts";
 
-const game = buildRom((source) => source.replace(/#define REEDS_SLOW \w+/, "#define REEDS_SLOW FALSE"));
+const game = buildRom();
 
 /** Pixels per second when these rests between strokes are repeated, once the first strong stroke has run out. */
 async function speed(...rests: number[]) {

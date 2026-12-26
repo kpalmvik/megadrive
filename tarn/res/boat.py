@@ -168,16 +168,6 @@ def lantern_streak(broken, size=1):
     return canvas.rows
 
 
-def glow():
-    """What the mist lets through of a light far away."""
-    canvas = Canvas(16, 8)
-    for y in range(8):
-        for x in range(16):
-            if 1.3 * (1 - math.hypot((x - 7.5) / 8, (y - 4) / 4)) > dither(x, y):
-                canvas.dot(x, y, SMUDGE_FAINT)
-    return canvas.rows
-
-
 def ring(radius):
     canvas = Canvas(32, 8)
     for i in range(160):
