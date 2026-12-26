@@ -16,6 +16,7 @@
 #define SCREEN_HEIGHT 224
 #define BLOCK_SIZE 8
 #define RIGHTMOST_X (SCREEN_WIDTH - BLOCK_SIZE)
+#define PLAYER_START_X ((SCREEN_WIDTH - 2 * BLOCK_SIZE) / 2)
 #define PLAYER_START_Y 200
 #define PLAYER_HIGHEST_Y (SCREEN_HEIGHT / 2)
 #define JUST_ABOVE_SCREEN (-BLOCK_SIZE)
@@ -104,12 +105,15 @@ enum
     ROPE_KNOT_SPRITES = TOWED_SPRITES + TOWED_MAX,
     LOST_SPRITES = ROPE_KNOT_SPRITES + TOWED_MAX,
     LOST_KNOT_SPRITES = LOST_SPRITES + LOST_MAX,
-    ROCK_SPRITES = LOST_KNOT_SPRITES + LOST_MAX,
-    TUNNEL_PARCEL_SPRITES = ROCK_SPRITES + ROCK_COUNT,
+    TUNNEL_PARCEL_SPRITES = LOST_KNOT_SPRITES + LOST_MAX,
     PLATE_SPRITES = TUNNEL_PARCEL_SPRITES + TUNNEL_PARCELS,
     LOOSE_LETTER_SPRITES = PLATE_SPRITES + FLYING_PLATES,
-    SPRITE_COUNT = LOOSE_LETTER_SPRITES + TITLE_LENGTH
+    SPRITE_COUNT = LOOSE_LETTER_SPRITES + TITLE_LENGTH,
+
+    // The rocks come when the tunnel is gone, so they can use the same sprites.
+    ROCK_SPRITES = TUNNEL_PARCEL_SPRITES
 };
+_Static_assert(ROCK_SPRITES + ROCK_COUNT <= SPRITE_COUNT, "The rocks must fit among the tunnel's sprites");
 _Static_assert(SPRITE_COUNT <= SAT_MAX_SIZE, "The VDP only has room for 80 sprites");
 
 // Tiles are numbered by their place in the VDP's memory. SGDK's own come first.
@@ -958,20 +962,23 @@ typedef struct
 
 #define KNOCK_SPEED FIX32(2.5)
 
-static void cutRope(Rope* rope, LostCargo* lost, const Hit* hit)
+static void loseCargo(Rope* rope, LostCargo* lost, u16 parcelsLeft, fix32 knockSpeed)
 {
-    if (hit->parcelsLeft == rope->count) return;
-    TowedParcel* first = &rope->parcels[hit->parcelsLeft];
-    bool isRockToTheLeft = FIX32(hit->rock->x + (ROCK_SIZE - BLOCK_SIZE) / 2) < first->x;
-    first->speedX += isRockToTheLeft ? KNOCK_SPEED : -KNOCK_SPEED;
-
-    for (u16 i = hit->parcelsLeft; i < rope->count && lost->count < LOST_MAX; i++)
+    if (parcelsLeft == rope->count) return;
+    rope->parcels[parcelsLeft].speedX += knockSpeed;
+    for (u16 i = parcelsLeft; i < rope->count && lost->count < LOST_MAX; i++)
     {
         lost->parcels[lost->count] = rope->parcels[i];
-        lost->isTiedToPrevious[lost->count] = i > hit->parcelsLeft;
+        lost->isTiedToPrevious[lost->count] = i > parcelsLeft;
         lost->count++;
     }
-    rope->count = hit->parcelsLeft;
+    rope->count = parcelsLeft;
+}
+
+static void cutRope(Rope* rope, LostCargo* lost, const Hit* hit)
+{
+    bool isRockToTheLeft = FIX32(hit->rock->x + (ROCK_SIZE - BLOCK_SIZE) / 2) < rope->parcels[hit->parcelsLeft].x;
+    loseCargo(rope, lost, hit->parcelsLeft, isRockToTheLeft ? KNOCK_SPEED : -KNOCK_SPEED);
 }
 
 static void moveLostCargo(LostCargo* lost)
@@ -1599,20 +1606,16 @@ static void openTunnel(const Tunnel* tunnel)
 
 // ---- The game ----
 
-static void flyThroughRocks(Rocks* rocks, Rope* rope, LostCargo* lost, s16 playerX, s16 playerY)
+typedef struct
 {
-    moveLostCargo(lost);
-    placeLostCargo(lost);
-    placeRocks(rocks);
-
-    Hit hit = findHit(rocks, rope, playerX, playerY);
-    if (!hit.rock) return;
-    showHit(&hit, rocks, rope);
-    hit.rock->hasHit = TRUE;
-    probeHitCount++;
-    probeLostCount += rope->count - hit.parcelsLeft;
-    cutRope(rope, lost, &hit);
-}
+    s16 shipX, shipY;
+    Rope rope;
+    LostCargo lost;
+    Parcel parcel;
+    Tunnel tunnel;
+    bool isTunnelShowing;
+    Rocks rocks;
+} Flight;
 
 static void loadWhitePalette(void)
 {
@@ -1621,69 +1624,103 @@ static void loadWhitePalette(void)
     PAL_setPalette(WHITE_PALETTE, white, DMA_QUEUE_COPY);
 }
 
+static void placeShipAndCargo(const Flight* flight)
+{
+    placeSprite(PLAYER_SPRITE, flight->shipX, flight->shipY, PLAYER_TILE);
+    placeSprite(PARCEL_SPRITE, flight->parcel.x, flight->parcel.y, PARCEL_TILES + flight->parcel.kind);
+    placeRope(&flight->rope, flight->shipX, flight->shipY);
+}
+
+static void setUpFlight(Flight* flight, u32 titleFrame)
+{
+    memset(flight, 0, sizeof(*flight));
+    flight->shipX = PLAYER_START_X;
+    flight->shipY = PLAYER_START_Y;
+    flight->rope.shipX = FIX32(PLAYER_START_X);
+    flight->rope.shipY = FIX32(PLAYER_START_Y);
+    flight->parcel = (Parcel) { .x = 240, .y = JUST_ABOVE_SCREEN, .kind = RED_PARCEL };
+    flight->isTunnelShowing = TRUE;
+    setUpTunnel(&flight->tunnel, titleFrame);
+
+    placeShipAndCargo(flight);
+    placeLostCargo(&flight->lost);
+    setUpRocks(&flight->rocks);
+    linkSprites();
+    openTunnel(&flight->tunnel);
+    loadWhitePalette();
+}
+
+static void hitRocks(Flight* flight)
+{
+    Hit hit = findHit(&flight->rocks, &flight->rope, flight->shipX, flight->shipY);
+    if (!hit.rock) return;
+    showHit(&hit, &flight->rocks, &flight->rope);
+    hit.rock->hasHit = TRUE;
+    probeHitCount++;
+    probeLostCount += flight->rope.count - hit.parcelsLeft;
+    cutRope(&flight->rope, &flight->lost, &hit);
+}
+
+static void leaveTunnel(Flight* flight)
+{
+    updateTunnel(&flight->tunnel, flight->shipX);
+    catchParcels(&flight->tunnel, &flight->rope, flight->shipX, flight->shipY);
+    flight->isTunnelShowing = !isShowOver(&flight->tunnel);
+}
+
+static void updateParcel(Flight* flight)
+{
+    Parcel* parcel = &flight->parcel;
+    if (flight->tunnel.isInSpace) parcel->y += FALL_SPEED;
+    if (isCaught(parcel, flight->shipX, flight->shipY))
+    {
+        collect(&flight->rope, parcel->kind);
+        pickNextParcel(parcel);
+    }
+    if (isBelowScreen(parcel) && isClearOfRocks(&flight->rocks, parcel->x + BLOCK_SIZE / 2, BLOCK_SIZE / 2)) returnToTop(parcel);
+}
+
+static void updateProbes(const Flight* flight)
+{
+    const Rope* rope = &flight->rope;
+    probePlayerX = flight->shipX;
+    probePlayerY = flight->shipY;
+    probeParcelX = flight->parcel.x;
+    probeParcelY = flight->parcel.y;
+    probeTowedCount = rope->count;
+    probeRopeEndX = rope->count == 0 ? flight->shipX : F32_toRoundedInt(rope->parcels[rope->count - 1].x);
+    probeFrame++;
+}
+
 static void playGame(Stars* stars, u32 titleFrame)
 {
-    s16 playerX = 152;
-    s16 playerY = PLAYER_START_Y;
-    Rope rope = { .count = 0, .shipX = FIX32(playerX), .shipY = FIX32(playerY) };
-    Parcel parcel = { .x = 240, .y = JUST_ABOVE_SCREEN, .kind = RED_PARCEL };
     // Too big for the stack, which is only 2.5 KB.
-    static Tunnel tunnel;
-    static Rocks rocks;
-    static LostCargo lost;
-    bool isTunnelShowing = TRUE;
-    setUpTunnel(&tunnel, titleFrame);
-
-    placeSprite(PLAYER_SPRITE, playerX, playerY, PLAYER_TILE);
-    placeSprite(PARCEL_SPRITE, parcel.x, parcel.y, PARCEL_TILES + parcel.kind);
-    placeRope(&rope, playerX, playerY);
-    placeLostCargo(&lost);
-    setUpRocks(&rocks);
-    linkSprites();
-    openTunnel(&tunnel);
-    loadWhitePalette();
+    static Flight flight;
+    setUpFlight(&flight, titleFrame);
     startTheme();
 
     while (TRUE)
     {
-        u16 joy = JOY_readJoypad(JOY_1);
+        flight.shipX = movePlayer(flight.shipX, JOY_readJoypad(JOY_1));
+        flight.shipY = makeRoomForRope(flight.shipY, flight.rope.count);
 
-        playerX = movePlayer(playerX, joy);
-        playerY = makeRoomForRope(playerY, rope.count);
+        if (flight.isTunnelShowing) leaveTunnel(&flight);
+        else moveRocks(&flight.rocks, &flight.parcel);
 
-        if (isTunnelShowing)
+        updateParcel(&flight);
+        swingRope(&flight.rope, flight.shipX, flight.shipY);
+        moveStars(stars, flight.tunnel.starRush);
+        placeShipAndCargo(&flight);
+
+        if (!flight.isTunnelShowing)
         {
-            updateTunnel(&tunnel, playerX);
-            catchParcels(&tunnel, &rope, playerX, playerY);
-            isTunnelShowing = !isShowOver(&tunnel);
+            moveLostCargo(&flight.lost);
+            placeLostCargo(&flight.lost);
+            placeRocks(&flight.rocks);
+            hitRocks(&flight);
         }
-        else moveRocks(&rocks, &parcel);
-
-        if (tunnel.isInSpace) parcel.y += FALL_SPEED;
-        if (isCaught(&parcel, playerX, playerY))
-        {
-            collect(&rope, parcel.kind);
-            pickNextParcel(&parcel);
-        }
-        if (isBelowScreen(&parcel) && isClearOfRocks(&rocks, parcel.x + BLOCK_SIZE / 2, BLOCK_SIZE / 2)) returnToTop(&parcel);
-
-        swingRope(&rope, playerX, playerY);
-
-        moveStars(stars, tunnel.starRush);
-
-        placeSprite(PLAYER_SPRITE, playerX, playerY, PLAYER_TILE);
-        placeSprite(PARCEL_SPRITE, parcel.x, parcel.y, PARCEL_TILES + parcel.kind);
-        placeRope(&rope, playerX, playerY);
-        if (!isTunnelShowing) flyThroughRocks(&rocks, &rope, &lost, playerX, playerY);
         sendSprites();
-
-        probePlayerX = playerX;
-        probePlayerY = playerY;
-        probeParcelX = parcel.x;
-        probeParcelY = parcel.y;
-        probeTowedCount = rope.count;
-        probeRopeEndX = rope.count == 0 ? playerX : F32_toRoundedInt(rope.parcels[rope.count - 1].x);
-        probeFrame++;
+        updateProbes(&flight);
 
         // Wait until the VDP has finished drawing the current picture. In the short
         // pause before the next one (the "vertical blank"), SGDK sends what we
