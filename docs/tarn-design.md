@@ -12,7 +12,7 @@ That one exchange is the whole game. Doing takes you onward, and not doing lets 
 
 ![The first screen: a jetty, a rowing boat, and the forest upside down in the water](../tarn/title.png)
 
-Above the mist line, the other boat is only a smudge. In the water, you can see its lantern. This is the game itself, running in an emulator.
+Above the mist line, there is only a faint glow. In the water, you can see the light by the far shore. This is the game itself, running in an emulator.
 
 ## Goals
 
@@ -33,7 +33,7 @@ Mindfulness here means paying attention to what is in front of you, on purpose a
 | Paying attention | The small things, like a child waving, are only visible in still water |
 | Drifting off and coming back | You row too much and lose sight. You glide, and it returns, as often as you need |
 | Not judging | No score, no failure and no praise |
-| Following the breath | Stroke, glide, look: a cycle of about ten seconds that is never pointed out |
+| Following the breath | Row a little, glide, look: a cycle of about ten seconds that is never pointed out |
 | Letting go | The last thing you do is stop rowing |
 
 ### What the research supports
@@ -48,13 +48,13 @@ So Tarn makes no health claims. It promises an experience, not a treatment.
 
 ## How it plays
 
-Point the D-pad and the boat takes one stroke in that direction. There are no other controls.
+Right and left take one stroke. Up and down let the boat drift sideways, without a stroke and without disturbing the water. There are no other controls.
 
-A stroke moves you forward, sounds one note and breaks up the reflection. The water starts to clear after about three seconds, and the glide runs out after about ten. Both numbers are starting points for testing.
+A stroke moves you forward, sounds one note and breaks up the reflection. You row at a natural pace, a stroke every three seconds or so, and the water never quite clears. When you rest the oars, it’s still again within three seconds of the last stroke, and the boat glides on for another four. The numbers are starting points for testing.
 
-The best stroke comes just as the glide ends. It carries you furthest and leaves the longest clear view. Pressing faster only makes splashes: the boat slows down and the water stays blind. It’s Track & Field in reverse.
+A few calm strokes and then a rest take you almost as far as rowing without a pause, and you see where you are going. Pressing faster only makes splashes: the boat slows down and the water stays blind. It’s Track & Field in reverse.
 
-**You can’t lose.** Reeds slow you down and let you push off again. If you fall behind, the other boat waits. What you can do is miss things, and that is the right stake for a game about attention.
+**You can’t lose.** Reeds slow you down and let you push off again. The light always keeps the same distance, so there is nothing to race. What you can do is miss things, and that is the right stake for a game about attention.
 
 **Nothing is explained.** On the first screen there is mist, a jetty and a lantern in the water, moving away. Any press is a stroke, and the lantern vanishes. Wait, and it comes back. That is the whole lesson.
 
@@ -135,7 +135,7 @@ Build the first lake and the last scene before anything in between. If either fa
 
 ## What is built
 
-The first lake and the last scene, as "What to test first" asks for. They follow each other directly, and take about five minutes. The river, the village, the ferry, the rain and the open lake wait until people have played these two.
+The first lake and the last scene, as "What to test first" asks for. They follow each other directly, and take about four minutes. The river, the village, the ferry, the rain and the open lake wait until people have played these two.
 
 ### How the design became rules
 
@@ -143,13 +143,13 @@ These numbers and rules were chosen while building. They’re guesses until some
 
 | In the design | In the game |
 | --- | --- |
-| The best stroke comes just as the glide ends | A stroke’s strength is the square of how long you have rested, up to ten seconds. Half the rest gives a quarter of the push. However quickly you row, you travel at about a third of the speed of gliding |
-| Pressing faster only makes splashes | The water can stay blind for up to six seconds. The splashes never brake the boat |
-| A stroke breaks up the reflection | The shore stays as a dark, wobbling shape, so you can see that you’re moving. The lantern, lit windows, reeds, stars and moon vanish |
-| The other boat is only a smudge | A pale silhouette in a patch of mist that follows it |
+| A few calm strokes and then a rest | A stroke has full strength after three seconds of rest, and the glide lasts seven. Resting four seconds after every third stroke costs less than a quarter of your speed |
+| Pressing faster only makes splashes | A stroke a second is slower than one every three. The water can stay blind for up to three and a half seconds. The splashes never brake the boat |
+| A stroke breaks up the reflection | The shore stays as a dark, wobbling shape, so you can see that you’re moving. The light, lit windows, reeds, stars and moon vanish |
+| Above the mist line, there is only a faint glow | On the lake you never see what carries the light. At sea it’s a silhouette in a patch of mist until you come close |
 | Any press is a stroke | The A, B, C and Start buttons row the way the boat is pointing |
-| If you fall behind, the other boat waits | It answers your stroke as the water begins to clear, so you see it move away just when you can see again |
-| Reeds slow you down | To a quarter of your speed. The other boat’s course goes around them, so following it is also the easy way |
+| The light always keeps the same distance | It falls back a little while you row, and moves on when you rest. Every five seconds it sounds a note, but only in still water |
+| Reeds slow you down | To a quarter of your speed. You see them when you rest, and drifting around them doesn’t disturb the water |
 | Your notes fill the gaps in theirs | The old rower plays a note and waits for your stroke. If it doesn’t come, the same note is played again |
 | When you stop rowing, the sun rises | After twelve seconds without a stroke. The morning moves on only while you stay still, and pauses if you row |
 | The game ends in the dark | The screen stays black and silent. The next press starts the night again |
@@ -162,11 +162,20 @@ Kristofer rowed the way anyone would at first: quickly. The boat hardly moved, t
 - **Hide the way, not the movement.** The shore was the only sign that the boat moved.
 - **The mist has to follow you.** Its own wind was stronger than quick rowing, so it kept drifting the same way when you turned around.
 
+### What the second playtest changed
+
+- **It felt like playing tag.** The other boat was as large as yours and sometimes only a boat’s length ahead. Now there is only a small light by the far shore, which keeps its distance.
+- **Nobody waits ten seconds between strokes.** Ten seconds came from breathing, not from rowing. Now it’s the whole cycle: a few strokes and a rest.
+- **Up and down shouldn’t row.** They now only move the boat sideways.
+
+A view from behind the boat was suggested, with up to row and left and right to steer. Kristofer chose to keep the side view.
+
 ### Trying it on people
 
-Build with `npm run build` in `tarn/`, hand over `tarn.html` and say nothing. `npm run build 2` and `npm run build 4` make the water start to clear after two or four seconds instead of three.
+Build with `npm run build` in `tarn/`, hand over `tarn.html` and say nothing. `npm run build 1` and `npm run build 3` make the water start to clear after one or three seconds instead of 1.8.
 
 ### Still open
 
+- **What is the light?** “Does it have to be a boat?” Nothing on the lake says so any more. The last scene still answers with a boat and an old rower.
 - **There is no title.** The first screen is the jetty, as described above, and the word Tarn is nowhere in the game.
 - **Twelve seconds may be too short or too long.** Someone who rows slowly could set off the sunrise without meaning to stop. Someone who stops may wonder if anything will happen.

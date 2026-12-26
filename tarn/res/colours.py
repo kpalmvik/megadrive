@@ -59,14 +59,14 @@ LAKE_DUSK = place(
     broken(DUSK_SKIES, (1, 1, 3), (2, 1.4, 3)),
     palette(MIST_AND_WATER, sky1=(7, 5, 3), sky2=(6, 4, 4), sky3=(4, 3, 4), sky4=(3, 2, 4), sky5=(1, 1, 3), hill=(3, 2, 4), hill_haze=(4, 3, 4),
             tree_back=(1, 1, 3), tree_front=(0, 0, 1), tree_edge=(1, 2, 2), house=(2, 1, 1), window=(7, 5, 1), star=(6, 5, 5), moon=(7, 7, 5), reed=(0, 1, 1)),
-    1, (2, 2, 4), ((3, 3, 5), (4, 4, 6)))
+    1, (2, 2, 4), ((3, 3, 5), (6, 5, 4)))
 
 LAKE_NIGHT = place(
     mist((2, 3, 4), (2, 2, 4), (1, 2, 3), (1, 1, 2), (1, 1, 3)),
     broken(NIGHT_SKIES, (0, 0, 2), (0, 1, 2)),
     palette(MIST_AND_WATER, sky1=(2, 3, 5), sky2=(1, 2, 4), sky3=(1, 1, 4), sky4=(0, 1, 3), sky5=(0, 0, 2), hill=(1, 1, 3), hill_haze=(1, 2, 4),
             tree_back=(0, 1, 2), tree_front=(0, 0, 1), tree_edge=(0, 1, 1), house=(0, 0, 1), window=(7, 5, 1), star=(5, 5, 7), moon=(7, 7, 6), reed=(0, 0, 1)),
-    0.8, (1, 1, 3), ((2, 2, 4), (3, 3, 5)))
+    0.8, (1, 1, 3), ((2, 2, 4), (4, 4, 4)))
 
 
 def sky(skies, cloud, belly):

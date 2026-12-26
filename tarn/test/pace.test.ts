@@ -3,20 +3,35 @@ import { buildRom } from "../build.ts";
 import { Console } from "./console.ts";
 import { Rower } from "./rower.ts";
 
-const travelledInHalfAMinute = async (rest: number) => {
-  const rower = new Rower(await Console.switchOn(await game));
-  const start = rower.x;
-  for (let time = 0; time < 30; time += rest) rower.stroke({ right: true }, rest);
-  return rower.x - start;
-};
 const game = buildRom((source) => source.replace(/#define REEDS_SLOW \w+/, "#define REEDS_SLOW FALSE"));
 
-test("waiting for the glide to end takes you furthest", async () => {
-  const hurried = await travelledInHalfAMinute(3);
-  const soon = await travelledInHalfAMinute(6);
-  const glided = await travelledInHalfAMinute(10);
-  const late = await travelledInHalfAMinute(15);
-  expect(hurried).toBeLessThan(soon);
-  expect(soon).toBeLessThan(glided);
-  expect(late).toBeLessThan(glided);
+/** Pixels per second when these rests between strokes are repeated, once the first strong stroke has run out. */
+async function speed(...rests: number[]) {
+  const rower = new Rower(await Console.switchOn(await game));
+  const cycle = rests.reduce((sum, rest) => sum + rest, 0);
+  const rowFor = (seconds: number) => {
+    const cycles = Math.round(seconds / cycle);
+    for (let i = 0; i < cycles; i++) for (const rest of rests) rower.stroke({ right: true }, rest);
+    return cycles * cycle;
+  };
+  rowFor(10);
+  const before = rower.x;
+  const seconds = rowFor(12);
+  return (rower.x - before) / seconds;
+}
+
+test("a calm stroke every three seconds is the fastest, and hurrying is slower but never stops you", async () => {
+  const hammering = await speed(0.3);
+  const hurrying = await speed(1);
+  const rowing = await speed(3);
+  expect(hammering).toBeGreaterThan(9);
+  expect(hurrying).toBeGreaterThan(hammering);
+  expect(rowing).toBeGreaterThan(hurrying * 1.2);
+});
+
+test("resting after every third stroke costs very little speed", async () => {
+  const rowing = await speed(3);
+  const rowingAndResting = await speed(3, 3, 4);
+  expect(rowingAndResting).toBeGreaterThan(rowing * 0.75);
+  expect(rowingAndResting).toBeLessThan(rowing);
 });

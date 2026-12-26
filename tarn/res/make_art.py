@@ -53,6 +53,8 @@ constant("SMUDGE_TILE", tiles.add_strips(boat.smudge()))
 further_away, far_away = boat.further_away()
 sprites = {"JETTY": boat.jetty(), "MIST_PATCH": boat.mist_patch(), "FURTHER_AWAY": further_away, "FAR_AWAY": far_away, "SUN": boat.sun()}
 sprites |= {f"STREAK_{i}": boat.lantern_streak(i) for i in range(3)}
+sprites |= {f"FAR_LIGHT_{i}": boat.lantern_streak(i, 0.55) for i in range(3)}
+sprites |= {"GLOW": boat.glow()}
 sprites |= {f"RING_{i}": boat.ring(radius) for i, radius in enumerate((4, 8, 12, 15))}
 for name, rows in sprites.items():
     constant(f"{name}_TILE", tiles.add_sprite(rows))
@@ -68,7 +70,6 @@ constant("BANK_ROWS", lake.BANK_HEIGHT // 8)
 reeds = ", ".join(f"{{{c * 8}, {(c + w) * 8}, {lake.WATERLINE + r * 8}, {lake.WATERLINE + (r + h) * 8}}}" for c, r, w, h in lake.REEDS)
 lines.append(f"static const Reeds reeds[] = {{{reeds}}};")
 constant("REED_BEDS", len(lake.REEDS))
-array("u16", "WAY_THROUGH", [part for point in lake.WAY_THROUGH for part in point], 2, None)
 constant("LAKE_END", lake.END)
 
 # Colours are stored 32 times finer than the console can show, so that mixing them is smooth.

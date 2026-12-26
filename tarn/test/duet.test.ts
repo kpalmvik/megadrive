@@ -23,3 +23,10 @@ test("beside the other boat, your strokes fill the gaps in the tune until it is 
   expect(filled).toBe(PHRASES);
   expect(chapter(rower)).toBe(DEPARTURE);
 });
+
+test("someone who keeps rowing calmly meets the other boat instead of passing it", async () => {
+  const rower = await rowerIn(atSea);
+  for (let i = 0; i < 9; i++) rower.stroke(right, 3);
+  expect(chapter(rower)).toBe(DUET);
+  expect(Math.abs(rower.console.u16("probeOtherX") - rower.x)).toBeLessThan(90);
+});

@@ -24,7 +24,7 @@ async function listener(game: typeof alone) {
 test("every stroke sounds a note from the same scale, whichever way you row", async () => {
   const { rower, ear } = await listener(alone);
   const notes: number[] = [];
-  for (const buttons of [right, right, { up: true }, right, { down: true }, { left: true }]) {
+  for (const buttons of [right, right, right, { a: true }, right, { left: true }]) {
     rower.stroke(buttons, 0.3);
     const { note, strength } = ear.loudestNote(ear.listen(0.7));
     expect(decibels(strength)).toBeGreaterThan(-45);
@@ -54,21 +54,26 @@ test("a hurried stroke is weaker than a rested one", async () => {
   rower.stroke(right, 0.2);
   const rested = ear.loudestNote(ear.listen(0.4)).strength;
   rower.wait(12);
-  rower.stroke(right, 1);
+  for (let i = 0; i < 4; i++) rower.stroke(right, 0.5);
   rower.stroke(right, 0.2);
-  rower.wait(1);
-  rower.stroke({ down: true }, 0.2);
   expect(decibels(ear.loudestNote(ear.listen(0.4)).strength, rested)).toBeLessThan(-4);
 });
 
-test("the other rower's strokes sound higher than yours, and from further away", async () => {
+test("the light has notes of its own, higher and further away, and only when you rest", async () => {
   const { rower, ear } = await listener(together);
-  rower.wait(12);
+  const highest = (seconds: number) => ear.loudestNote(ear.listen(seconds), HIGHEST_OF_YOURS + 1, 80);
+  for (let i = 0; i < 4; i++) rower.stroke(right, 2);
   rower.stroke(right, 0.3);
   const yours = ear.loudestNote(ear.listen(0.5));
-  rower.wait(3);
-  const theirs = ear.loudestNote(ear.listen(1), HIGHEST_OF_YOURS + 1, 80);
+  const whileRowing = highest(0.5);
+  rower.wait(0.7);
+  let theirs = highest(1);
+  for (let i = 0; i < 6; i++) {
+    const heard = highest(1);
+    if (heard.strength > theirs.strength) theirs = heard;
+  }
   expect(isInScale(theirs.note)).toBe(true);
+  expect(theirs.strength).toBeGreaterThan(whileRowing.strength * 2);
   expect(decibels(theirs.strength, yours.strength)).toBeLessThan(-3);
   expect(decibels(theirs.strength, yours.strength)).toBeGreaterThan(-30);
 });

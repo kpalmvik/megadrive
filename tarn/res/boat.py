@@ -115,11 +115,11 @@ def mist_patch():
     return canvas.rows
 
 
-def lantern_streak(broken):
+def lantern_streak(broken, size=1):
     """A lantern in still water is a long streak of light. Ripples cut it into pieces."""
     canvas = Canvas(16, 32)
     for y in range(32):
-        half = 2.4 - y * 0.05
+        half = (2.4 - y * 0.05) * size
         middle = 8 + broken * 2.2 * math.sin(y * 1.3)
         if broken and y % (6 - broken) < broken:
             continue
@@ -129,6 +129,16 @@ def lantern_streak(broken):
                 canvas.dot(x, y, FLAME)
             elif distance < half and (y < 14 or (x + y) % 2):
                 canvas.dot(x, y, GLOW)
+    return canvas.rows
+
+
+def glow():
+    """What the mist lets through of a light far away."""
+    canvas = Canvas(16, 8)
+    for y in range(8):
+        for x in range(16):
+            if 1.3 * (1 - math.hypot((x - 7.5) / 8, (y - 4) / 4)) > dither(x, y):
+                canvas.dot(x, y, SMUDGE_FAINT)
     return canvas.rows
 
 

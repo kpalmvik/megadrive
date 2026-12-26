@@ -87,6 +87,7 @@ The same ROM, frames and buttons give the same files, byte for byte. If neither 
 - `int` is 32 bits, and dividing 32-bit numbers is about four times slower than `u16 / u16`. That includes `50000 / x`, even with the literal cast to `u16`. Use `divu()` and `modu()` when the quotient fits in 16 bits.
 - `fix16` only holds values within ±512. Use `fix32` for positions in a scrolling level.
 - `F32_toRoundedInt()` and its relatives are real function calls, because only SGDK's own files see their code. In a loop, add and shift instead, as `nearestPixel` does.
+- `clamp()`, `min()`, `max()` and `abs()` are macros that repeat their arguments. `clamp(x + table[i++], 0, 9)` runs `i++` several times.
 - `random()` is a fixed sequence. It only varies between plays because SGDK seeds it from the clock at the first button press, usually Start on the title screen. A test that presses its first button on the same frame always sees the same parcels.
 
 ### Resources and sound
@@ -106,7 +107,7 @@ The same ROM, frames and buttons give the same files, byte for byte. If neither 
 ### Tarn
 
 - **Time is counted in 300ths of a second**, not frames, so that 50 Hz consoles row equally fast. Add `tick` per frame and write durations with `SECONDS()`.
-- **All art is in video memory at once**, 1,358 tiles of about 1,425. Another place needs its own tiles loaded, in the dark between two places.
+- **All art is in video memory at once**, 1,390 tiles of about 1,425. Another place needs its own tiles loaded, in the dark between two places.
 - **`FIRST_PLACE` and `FIRST_CHAPTER` in `main.c` are where the tests cut in.** `buildRom` replaces them to start at sea or after the duet.
 - **Don't load a sound driver.** The 68000 keeps the sound processor's bus so that it can play the FM chip itself.
 - **Keep the ending secret** in the README's pictures and texts.

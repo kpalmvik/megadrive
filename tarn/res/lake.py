@@ -173,10 +173,8 @@ def mist(height=WATERLINE):
 # Reeds and water lilies, in tiles: column, row, columns, rows. The way through is always two rows or more.
 WATER_ROWS = 21
 NEAR_ROW = 10  # the first water row that belongs to the near water
-REEDS = [(66, 10, 6, 4), (92, 16, 7, 4), (118, 10, 5, 5), (126, 18, 7, 2), (150, 13, 5, 6), (176, 10, 7, 4), (186, 17, 6, 3), (206, 10, 5, 6)]
-# The course the other boat keeps past the reeds: up to this x, make for this y.
-WAY_THROUGH = [(570, 184), (810, 160), (990, 188), (1240, 146), (1540, 180), (1690, 192), (9999, 166)]
-END = 1600
+REEDS = [(66, 10, 6, 4), (92, 16, 7, 4), (118, 10, 5, 5), (126, 18, 7, 2), (150, 13, 5, 6), (176, 10, 7, 4), (186, 17, 6, 3), (206, 10, 5, 6), (222, 10, 6, 4), (234, 15, 6, 6)]
+END = 1990
 LILIES = [(24, 18), (41, 12), (54, 17), (80, 13), (87, 19), (108, 12), (111, 17), (140, 12), (143, 18), (164, 15), (170, 19), (198, 14), (216, 18), (228, 12)]
 NEAR_COLUMNS = 288
 

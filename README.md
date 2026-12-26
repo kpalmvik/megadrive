@@ -12,11 +12,11 @@ There is one game, the beginning and end of another, and one tech demo.
 
 [Mondrava's gameplay](docs/mondrava-gameplay.md) describes the game it's meant to become, which is quite different from what you can play today.
 
-**[Tarn](tarn/)** is a quiet journey by rowing boat. You follow another boat through the mist, and can only see its lantern in still water. Each stroke takes you closer and breaks up the reflection. So far there is a forest lake and the last scene, about five minutes in all.
+**[Tarn](tarn/)** is a quiet journey by rowing boat. You follow a light through the mist, and can only see it in still water. Each stroke takes you onward and breaks up the reflection. So far there is a forest lake and the last scene, about four minutes in all.
 
-![A rowing boat with a hooded rower by a jetty at dusk. The forest, a house with lit windows and the moon are upside down in the water. Another boat is only a pale shape in a patch of mist, but its lantern shines in the water](tarn/title.png)
+![A rowing boat with a hooded rower by a jetty at dusk. The forest, a house with lit windows and the moon are upside down in the water. By the far shore, a small light is reflected among the trees](tarn/title.png)
 
-![The same lake, darker. The other boat's lantern shines in the water beside some reeds, and the stars are out](tarn/screenshot.png)
+![The same lake, darker. The light shines in the water by the far shore, and reeds grow ahead](tarn/screenshot.png)
 
 [Tarn's design](docs/tarn-design.md) describes the whole night, and what to find out before building the rest of it.
 
@@ -45,7 +45,7 @@ The first build after `npm ci` also downloads the browser emulator, so it needs 
 
 Sprillora is built the same way, in `sprillora/`. It plays by itself.
 
-So is Tarn, in `tarn/`. An arrow key is one stroke in that direction. The game explains nothing, on purpose. `npm run build 2` makes the water start to clear after two seconds instead of three, for trying other timings.
+So is Tarn, in `tarn/`. The left and right arrow keys take a stroke, and up and down let the boat drift sideways. The game explains nothing, on purpose. `npm run build 3` makes the water start to clear after three seconds instead of 1.8, for trying other timings.
 
 In Mondrava, press Start, which is the Enter key, to leave the title screen. The left and right arrow keys steer the ship. The ship starts in Mondrava's launch tunnel, which hasn't been serviced for a while. It falls apart in time with the drums, in a different way each time, while undelivered parcels tumble towards you. Fly into them, or swing the end of your rope into them, and they're tied on. When the music's intro is over, what's left of the tunnel blows away and you're in space, where the rocks are. Missing an ordered parcel costs nothing: the same one falls again.
 
