@@ -51,7 +51,8 @@
 #define ROCK_KINDS 3
 #define ROCK_COUNT 16
 #define GATE_POST_COUNT 2
-#define DROP_OFF_HATCH_COLUMNS 6
+#define DROP_OFF_HATCH_COLUMNS 3
+#define DROP_OFF_HATCH_ROWS 3
 
 // Lost cargo is gone from the screen in a second, so only a few more than a full rope can
 // be falling at once.
@@ -2503,8 +2504,6 @@ static void openTunnel(const Tunnel* tunnel)
 // The platform slides past below the ship, with a hatch in it. Every parcel that touches the
 // hatch falls in, but the rope stays. Its rows are counted from the bottom, because that's
 // the end that comes first.
-#define HATCH_ROWS 5
-#define HATCH_HEIGHT (HATCH_ROWS * BLOCK_SIZE)
 #define PLATFORM_SPEED 1
 #define SHRINK_FRAMES 6
 
@@ -2520,7 +2519,8 @@ typedef struct
 typedef struct
 {
     u16 firstColumn, columns, rows;
-    u16 hatchColumn, hatchColumns, hatchRow;
+    u16 hatchColumn, hatchColumns;
+    u16 hatchRow, hatchRows;
 } Platform;
 
 typedef struct
@@ -2544,12 +2544,13 @@ static u16 platformTile(const Platform* platform, u16 column, u16 row)
 {
     if (row >= platform->rows || column < platform->firstColumn || column >= platform->firstColumn + platform->columns) return 0;
     s16 columns = platform->hatchColumns;
+    s16 rows = platform->hatchRows;
     s16 besideHatch = column - platform->hatchColumn;
     s16 aboveHatch = row - platform->hatchRow;
     bool isInHatchColumns = besideHatch >= 0 && besideHatch < columns;
-    if (isInHatchColumns && aboveHatch >= 0 && aboveHatch < HATCH_ROWS) return floorAttributes(FLOOR_HATCH, FALSE);
+    if (isInHatchColumns && aboveHatch >= 0 && aboveHatch < rows) return floorAttributes(FLOOR_HATCH, FALSE);
     if (row == 0 || row == platform->rows - 1) return floorAttributes(FLOOR_STRIPES, FALSE);
-    if (besideHatch >= -1 && besideHatch <= columns && aboveHatch >= -1 && aboveHatch <= HATCH_ROWS) return floorAttributes(FLOOR_STRIPES, FALSE);
+    if (besideHatch >= -1 && besideHatch <= columns && aboveHatch >= -1 && aboveHatch <= rows) return floorAttributes(FLOOR_STRIPES, FALSE);
 
     bool isArrowRow = aboveHatch < -2 && (row % 3 == 1);
     if (isArrowRow && besideHatch == columns / 2 - 1) return floorAttributes(FLOOR_ARROW, FALSE);
@@ -2586,7 +2587,8 @@ static void setUpHandover(Handover* handover, u16 hatchColumns)
         .rows = 22,
         .hatchColumn = HATCH_MARGIN_COLUMNS + randomBelow(SCREEN_COLUMNS - hatchColumns - 2 * HATCH_MARGIN_COLUMNS),
         .hatchColumns = hatchColumns,
-        .hatchRow = 13
+        .hatchRow = 13,
+        .hatchRows = 5
     };
     hideSprites(TICK_SPRITES, 2 * ORDER_MAX + TOWED_MAX);
 }
@@ -2601,10 +2603,11 @@ static void setUpDropOff(Handover* handover, s16 shipX)
     handover->platform = (Platform) {
         .firstColumn = isOnTheLeft ? 0 : SCREEN_COLUMNS - columns,
         .columns = columns,
-        .rows = 11,
+        .rows = DROP_OFF_HATCH_ROWS + 2,
         .hatchColumn = isOnTheLeft ? 2 : SCREEN_COLUMNS - 2 - DROP_OFF_HATCH_COLUMNS,
         .hatchColumns = DROP_OFF_HATCH_COLUMNS,
-        .hatchRow = 4
+        .hatchRow = 1,
+        .hatchRows = DROP_OFF_HATCH_ROWS
     };
     hideSprites(DROPPED_SPRITES, TOWED_MAX);
 }
@@ -2613,7 +2616,7 @@ static Vect2D_s16 hatchPlace(const Handover* handover)
 {
     return (Vect2D_s16) {
         .x = handover->platform.hatchColumn * BLOCK_SIZE,
-        .y = handover->scroll - (handover->platform.hatchRow + HATCH_ROWS) * BLOCK_SIZE
+        .y = handover->scroll - (handover->platform.hatchRow + handover->platform.hatchRows) * BLOCK_SIZE
     };
 }
 
@@ -2651,7 +2654,7 @@ static bool isInHatch(const Handover* handover, Vect2D_s16 parcel)
     Vect2D_s16 hatch = hatchPlace(handover);
     s16 x = parcel.x + BLOCK_SIZE / 2 - hatch.x;
     s16 y = parcel.y + BLOCK_SIZE / 2 - hatch.y;
-    return x >= 0 && x < (s16) handover->platform.hatchColumns * BLOCK_SIZE && y >= 0 && y < HATCH_HEIGHT;
+    return x >= 0 && x < (s16) handover->platform.hatchColumns * BLOCK_SIZE && y >= 0 && y < (s16) handover->platform.hatchRows * BLOCK_SIZE;
 }
 
 static s16 tickOff(Handover* handover, const Order* order, u16 kind)

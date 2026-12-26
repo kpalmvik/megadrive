@@ -80,16 +80,16 @@ If it's still too easy to sit still, change `rockGap` in `flightPlans`. At 6 ins
 - Parcels keep coming, because you keep handing them over.
 - A cut isn't the end. The loose parcels drift away slowly enough that you have a couple of seconds to swing back and catch them.
 
-**The hatches are built on the first flight, and waiting to be played.** The owner chose what makes you hesitate and what happens to the order:
+**The hatches are built on the first flight, and passed.** The owner thinks they're great, but the first ones, about three times as large, were way too big. It isn't too much to watch. What a hatch wants didn't matter in the slightest: the owner dropped off whatever was on the rope. That makes it a game of hoarding, like Sonic's rings, not of finding the right key for the right door. How they work:
 
-- **Hatches are hard to reach.** They are small docks at the edge farthest from the ship, so you have to cross the field with your whole rope. While one is near, about one rock in six is on its way to it, besides those aimed at you. You have three seconds from when it appears until it reaches a ship with a full rope.
+- **Hatches are hard to reach.** They are small docks, with a hatch of 24x24 pixels, at the edge farthest from the ship, so you have to cross the field with your whole rope. While one is near, about one rock in six is on its way to it, besides those aimed at you. You have three seconds from when it appears until it reaches a ship with a full rope.
 - **Each hatch wants something.** The corner shows what the next one has ordered, one parcel at a time, and the platform when you have it all. The hatch takes anything, but the rest is a bonus.
 - Two hatches come 20 seconds apart, and the big platform at the end works as a third. The delivery note adds up all three.
 - When a hatch has passed, what's left on the rope moves up to close the gaps, and the ship sinks back.
 
-A simulated pilot who dodges rocks on the way got most of its parcels into the hatches and was hit 0-2 times per flight. One who flies straight there lost most of its cargo first, with one or two hits per visit. When half of the rocks went for the hatch, that failed almost every time. `ROCKS_PER_ROCK_TO_HATCH` sets how many do.
+A simulated pilot who dodges rocks on the way got about 70% of its parcels into the hatches and was hit 0-2 times per flight. One who flies straight there lost most of its cargo first, with one or two hits per visit. When half of the rocks went for the hatch, that failed almost every time. `ROCKS_PER_ROCK_TO_HATCH` sets how many do.
 
-**Saving loose cargo is built too,** on the same flight. What a rock cuts off is shoved aside and drifts away slower than the ship sinks back. After half a second, the ship and the end of the rope can catch it again, one parcel at a time. Simulated pilots got back 2 of 42 parcels by sitting still and 28 by going after them. Without the shove, sitting still saved a third, and a cut cost almost nothing.
+**Saving loose cargo is built too,** on the same flight. What a rock cuts off is shoved aside and drifts away slower than the ship sinks back. After half a second, the ship and the end of the rope can catch it again, one parcel at a time. Out of 194 lost parcels, a simulated pilot got back 11% by sitting still and 68% by going after them. Without the shove, sitting still saved a third, and a cut cost almost nothing.
 
 ### Three alike
 
@@ -188,7 +188,7 @@ Built and played:
 Next, on a single flight, with the journey, customs, music and ending left alone:
 
 6. **Shifting asteroids.** Passed on 26 December 2026. First, because it's the smallest change and goes straight at the driving through the countryside. *Sitting still is a bad idea, and you still know why you were hit.*
-7. **Drop-offs along the way,** and saving cargo that came loose. Both are built, but not judged yet. *You hesitate at a hatch.*
+7. **Drop-offs along the way,** and saving cargo that came loose. The hatches passed on 26 December 2026, except for their orders. Saving cargo is built, but not judged yet. *You hesitate at a hatch.*
 8. **Three alike become a crate.** *You avoid a parcel on purpose, or cut one off.*
 
 After that, in the order that seems most needed:
@@ -204,9 +204,9 @@ The owner decides whether a step passes. It also helps to hand the controller to
 
 ## Open questions
 
-- **Is it too much to watch?** Rocks ahead, colours falling and the order on the rope behind you. This is the biggest risk with the new ideas.
+- **Is it too much to watch?** Not with rocks and hatches. Ask again when the order on the rope matters.
 - What makes it worth waiting for a longer rope, instead of handing over at every hatch? We're trying hatches that are hard to reach. Crates may help too. If not, a full rope has to be worth more than two half ones.
-- Does it matter enough whether a hatch gets what it wants? Today you only hear it and see it on the delivery note.
+- What should happen to the orders? It doesn't matter at all today whether a hatch gets what it wants.
 - Does a flight still need a big handover at the end?
 - What does an empty rope feel like after a ship hit? It mustn't mean waiting for the flight to end.
 - How do shifting rocks and customs go together?
