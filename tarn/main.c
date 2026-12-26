@@ -284,10 +284,11 @@ typedef struct {
 #define SWEEP_BITS 4
 #define FULL_SWEEP (256 << SWEEP_BITS)
 
-#define RINGS 4 // each is 32 pixels wide, and a line only has room for 320
-#define RINGS_AT_SEA 3 // one more, and splashing beside the mist would fill a line with sprites
+#define SWIRLS 2 // on the lake, where a line only has room for 320 pixels of sprites and the rings are wide
+#define RINGS 3 // at sea. One more, and splashing beside the mist would fill a line with sprites
 #define RING_LIFE SECONDS(1.6)
 #define SWIRL_LIFE SECONDS(5)
+#define RIPPLE_LIFE SECONDS(2.4)
 
 static u16 tick;
 static Boat you;
@@ -361,7 +362,7 @@ static void fillTheGap(void);
 static void addRing(s16 x, s16 y) {
     static u16 next;
     rings[next] = (Ring){x, y, 0, TRUE};
-    next = next + 1 < (place == LAKE ? RINGS : RINGS_AT_SEA) ? next + 1 : 0;
+    next = next + 1 < (place == LAKE ? SWIRLS : RINGS) ? next + 1 : 0;
 }
 
 static void addStrokeRing(const Boat *boat) {
@@ -1040,6 +1041,21 @@ static void drawReflection(const Boat *boat, s16 x, s16 y, u16 firstTile) {
     }
 }
 
+// A quarter of a ring, mirrored four times. The quarters slide apart until the next, larger picture takes over.
+static void drawRipple(s16 x, s16 y, u16 age) {
+    static const struct { u16 tile, width, height; } quarters[] = {{RIPPLE_0_TILE, 2, 1}, {RIPPLE_1_TILE, 3, 1}, {RIPPLE_2_TILE, 4, 2}};
+    if (age >= RIPPLE_LIFE) return;
+    const u16 size = divu(times(age, 3), RIPPLE_LIFE);
+    const s16 apart = divu(times(age - size * (RIPPLE_LIFE / 3), 8), RIPPLE_LIFE / 3), down = apart / 3;
+    const u16 width = quarters[size].width, height = quarters[size].height;
+    const u16 tile = TILE_ATTR(THINGS, FALSE, FALSE, FALSE) + quarters[size].tile;
+    const s16 left = x - apart - width * 8, top = y - down - height * 8;
+    addSprite(x + apart, y + down, SPRITE_SIZE(width, height), tile);
+    addSprite(left, y + down, SPRITE_SIZE(width, height), tile | TILE_ATTR_HFLIP_MASK);
+    addSprite(x + apart, top, SPRITE_SIZE(width, height), tile | TILE_ATTR_VFLIP_MASK);
+    addSprite(left, top, SPRITE_SIZE(width, height), tile | TILE_ATTR_HFLIP_MASK | TILE_ATTR_VFLIP_MASK);
+}
+
 static void drawRings(void) {
     static const u16 tiles[] = {RING_0_TILE, RING_1_TILE, RING_2_TILE, RING_3_TILE};
     static const u16 swirls[] = {SWIRL_0_TILE, SWIRL_1_TILE, SWIRL_2_TILE, SWIRL_3_TILE};
@@ -1048,8 +1064,10 @@ static void drawRings(void) {
         const u16 life = place == LAKE ? SWIRL_LIFE : RING_LIFE;
         const u16 picture = divu(ring->age, life / 4);
         const u16 swirl = ring->age < SECONDS(0.2) ? 0 : ring->age < SECONDS(0.7) ? 1 : ring->age < SECONDS(2.2) ? 2 : 3;
-        if (place == LAKE) addSprite(ring->x - camera - 16, ring->y - 8, SPRITE_SIZE(4, 2), TILE_ATTR(THINGS, FALSE, FALSE, FALSE) + swirls[swirl]);
-        else addSprite(ring->x - camera - 16, ring->y - 4, SPRITE_SIZE(4, 1), TILE_ATTR(THINGS, FALSE, FALSE, FALSE) + tiles[picture]);
+        if (place == LAKE) {
+            addSprite(ring->x - camera - 16, ring->y - 8, SPRITE_SIZE(4, 2), TILE_ATTR(THINGS, FALSE, FALSE, FALSE) + swirls[swirl]);
+            drawRipple(ring->x - camera, ring->y, ring->age);
+        } else addSprite(ring->x - camera - 16, ring->y - 4, SPRITE_SIZE(4, 1), TILE_ATTR(THINGS, FALSE, FALSE, FALSE) + tiles[picture]);
         ring->age += tick;
         if (ring->age >= life) ring->visible = FALSE;
     }

@@ -222,7 +222,7 @@ It takes a little over a minute to cross the lake now, so that there is time to 
 
 The light “feels like it is flashing a bit, shifting up and down in intensity across the whole screen. Not the calm feeling we are after.” Measured, the picture's brightness jumped by up to 7% of full white at once, up and down with every stroke. The console has only eight shades of each primary colour, so a light that changes quickly can't be made smooth.
 
-- **The lake follows your pace, not your strokes.** It brightens over about half a minute of even rowing and stays bright when you rest. It fades only if you stay away. A single stroke leaves its swirl by the oar, and nothing else lights up.
+- **The lake follows your pace, not your strokes.** It brightens over about half a minute of even rowing and stays bright when you rest. It fades only if you stay away. A single stroke only lights up the water by the oar, where a swirl stays behind and a ring spreads.
 - **One shade of one colour changes at a time,** at least seven frames apart. The largest step is now about 1.5% of full white.
 - **The northern lights sway instead of flickering.** Moving is the one thing the console can do smoothly, a pixel at a time.
 

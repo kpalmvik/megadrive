@@ -37,6 +37,21 @@ def swirl(age):
     return canvas.rows
 
 
+RIPPLE_RADII = (14, 22, 30)
+
+
+def ripple(age):
+    """The lower right quarter of a ring that spreads and thins out. The game mirrors it for the others. Age is 0 to 2."""
+    canvas = Canvas(*((16, 8), (24, 8), (32, 16))[age])
+    radius = RIPPLE_RADII[age]
+    for i in range(121):
+        if i % 24 >= (24, 18, 11)[age]:
+            continue
+        angle = i / 120 * math.pi / 2
+        canvas.dot(radius * math.cos(angle), radius * 0.33 * math.sin(angle), RING if age == 0 else RING_FAINT)
+    return canvas.rows
+
+
 LILY = {
     "bud": [
         "                ",
