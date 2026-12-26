@@ -39,7 +39,8 @@ def mirrored(water, strength, smudge, smudge_faint):
     own = dict(zip(BOATS, boat()))
     # Darker, and a little bluer. With eight steps of each colour, plain darkening turns grey into green.
     mixed = {n: tuple(w + (o * 0.6 + tint - w) * strength for o, w, tint in zip(own[n], water, (0, -0.3, 0.6))) for n in names}
-    warm = {n: tuple(w + (o - w) * (1 if strength else 0) for o, w in zip(own[n], water)) for n in ("flame", "glow")}
+    # Not quite the water's colour even when they are gone, or yellow light would come back through green.
+    warm = {n: own[n] if strength else (water[0] + 1, water[1] - 1, water[2] - 1) for n in ("flame", "glow")}
     return palette(BOATS, **mixed, **warm, smudge=smudge, smudge_faint=smudge_faint)
 
 
@@ -64,3 +65,26 @@ LAKE_NIGHT = place(
     palette(MIST_AND_WATER, sky1=(2, 3, 5), sky2=(1, 2, 4), sky3=(1, 1, 4), sky4=(0, 1, 3), sky5=(0, 0, 2), hill=(1, 1, 3), hill_haze=(1, 2, 4),
             tree_back=(0, 1, 2), tree_front=(0, 0, 1), tree_edge=(0, 1, 1), house=(0, 0, 1), window=(7, 5, 1), star=(5, 5, 7), moon=(7, 7, 6), reed=(0, 0, 1)),
     boat(0.8), (1, 1, 3), ((1, 2, 3), (2, 2, 4)))
+
+
+def sky(skies, cloud, belly):
+    """The real sky. Until dawn it's all the colour of mist."""
+    return palette(MIST_AND_WATER, backdrop=skies[0], **{f"sky{i + 1}": c for i, c in enumerate(skies)}, hill=belly, hill_haze=cloud)
+
+
+def sea(skies, cloud, belly, glint):
+    return palette(MIST_AND_WATER, **{f"sky{i + 1}": c for i, c in enumerate(skies)}, hill=belly, hill_haze=cloud, tree_edge=glint)
+
+
+FIRST_LIGHT = (3, 4, 5)
+SEA_FIRST_LIGHT = place(
+    sky([(5, 5, 6), (4, 4, 6), FIRST_LIGHT, FIRST_LIGHT, FIRST_LIGHT], FIRST_LIGHT, FIRST_LIGHT),
+    sea([(3, 4, 5), (3, 4, 5), (2.6, 3, 5), (2, 3, 4.4), (1.4, 2, 4)], (3, 3.6, 5), (3, 3.6, 5), (4, 5, 6)),
+    sea([(6, 5, 6), (5, 5, 6), (3, 4, 6), (2, 3, 5), (1, 2, 4)], (5, 5, 6), (4, 4, 6), (5, 6, 7)),
+    boat(0.9), (2, 3, 5), ((3, 4, 5), (3, 4, 6)))
+
+SEA_SUNRISE = place(
+    sky([(7, 6, 3), (7, 5, 4), (6, 5, 6), (4, 5, 7), (2, 4, 7)], (7, 7, 5), (7, 4, 4)),
+    sea([(6, 5, 4), (5, 4, 5), (4, 4, 6), (3, 4, 6), (2, 3, 5)], (5, 4, 5), (5, 4, 5), (7, 6, 5)),
+    sea([(7, 5, 3), (6, 4, 4), (5, 4, 5), (3, 4, 6), (1, 3, 6)], (7, 6, 5), (6, 3, 4), (7, 7, 5)),
+    boat(), (3, 4, 6), ((3, 4, 5), (3, 4, 6)))

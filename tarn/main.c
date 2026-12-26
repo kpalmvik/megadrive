@@ -53,6 +53,34 @@ static inline u32 times(u16 a, u16 b) {
     return product;
 }
 
+// ---- The night so far ----
+
+typedef enum { LAKE, SEA } Place;
+#define FIRST_PLACE LAKE
+
+// The last scene. Nothing in it can fail, only take longer.
+typedef enum { APPROACH, DUET, DEPARTURE, LETTING_GO, DARK } Chapter;
+#define FIRST_CHAPTER APPROACH
+
+// How long the morning takes. It only moves when you have stopped, which is to let a whole glide run
+// out and then not take the next stroke.
+#define STOPPED SECONDS(12)
+#define SUN_APPEARS SECONDS(12)
+#define TILT_BEGINS SECONDS(7)
+#define TILT_ENDS SECONDS(24)
+#define FULL_DAY SECONDS(26)
+#define LAST_LIGHT SECONDS(38)
+#define TILT 112
+
+static Place place;
+static Chapter chapter;
+static u16 dawn;
+static u16 tilt; // how far the view has turned up from the water
+static u16 darkness;
+#define JOURNEY 32
+static u16 journey; // how far the place has come, from its first colours to its last
+#define PITCH_DARK 8
+
 // ---- Notes ----
 
 // The FM chip makes a tone by letting one wave bend another. Here two such pairs play together: one
@@ -157,6 +185,10 @@ static void makeWaterSounds(void) {
     static u16 clock;
     clock++;
     const u16 lapping = 13 + swells[0][(clock >> 5) & 7] + swells[1][modu(clock >> 4, 7)];
+    if (chapter == DARK) {
+        PSG_setEnvelope(NOISE, SILENCE);
+        return;
+    }
     splashAge = min(splashAge + 1, 255);
     const u16 rushing = splashAge < 6 ? splashVolume + 6 - splashAge : splashVolume + ((splashAge - 6) >> 3);
     PSG_setEnvelope(NOISE, min(min(lapping, rushing), SILENCE));
@@ -174,9 +206,12 @@ static void makeWaterSounds(void) {
 
 #define FAR_SHORE 138
 #define NEAR_SHORE 198
+#define HORIZON (WATERLINE + 8)
+#define OUT_OF_SIGHT (WATERLINE + 3)
 #define START_X 84
 #define START_Y 158
 #define YOUR_PLACE 72 // on the screen
+#define SHARED_PLACE 130
 
 // The other rower answers your stroke when the water begins to clear, and makes for a place this far
 // ahead of where your glide will end. Shorter strokes than half a one aren't worth the trouble.
@@ -210,6 +245,7 @@ static Boat you;
 static Boat other;
 static s16 glideX, glideY; // what was left of your last glide when you made this stroke
 static u16 strokePower;
+static u16 sinceYourStroke;
 static u16 unrest; // time until the water is still
 static u16 clarity;
 static u16 rippleReach;
@@ -226,6 +262,12 @@ u16 probeClarity;
 u16 probeCamera;
 u16 probeOtherX;
 u16 probeOtherY;
+u16 probeOtherStrokes;
+u16 probePlace;
+u16 probeChapter;
+u16 probePhrase;
+u16 probeDawn;
+u16 probeTilt;
 u16 probeLateFrames;
 
 static inline s16 pixel(s32 position) {
@@ -238,7 +280,7 @@ static s16 speedAfter(s16 push, u16 rest) {
     return ((s32)push * (s16)((left * left) >> 8)) >> 8;
 }
 
-static void moveBoat(Boat *boat, bool isSlowed) {
+static void moveBoat(Boat *boat, s16 farthest, bool isSlowed) {
     s32 stepX = (s32)speedAfter(boat->pushX, boat->rest) * (s16)tick;
     s32 stepY = (s32)speedAfter(boat->pushY, boat->rest) * (s16)tick;
     if (isSlowed) {
@@ -246,7 +288,7 @@ static void moveBoat(Boat *boat, bool isSlowed) {
         stepY >>= 2;
     }
     boat->x += stepX;
-    boat->y = clamp(boat->y + stepY, PIXELS(FAR_SHORE), PIXELS(NEAR_SHORE));
+    boat->y = clamp(boat->y + stepY, PIXELS(farthest), PIXELS(NEAR_SHORE));
     boat->rest = min(boat->rest + tick, GLIDE);
 }
 
@@ -268,6 +310,9 @@ static bool isInReeds(const Boat *boat) {
 }
 
 // ---- Strokes ----
+
+static bool fillsTheGap(void);
+static void fillTheGap(void);
 
 static void addRing(s16 x, s16 y) {
     static u16 next;
@@ -315,9 +360,11 @@ static void takeStroke(u16 pad) {
     aim(pad);
     addStrokeRing(&you);
     // Rested strokes ring out, and hurried ones are weak.
-    playNote(YOU, yourNextNote(pad), YOUR_VOLUME + ((256 - strokePower) >> 4) + (you.rest < SPLASH ? 8 : 0));
+    if (fillsTheGap()) fillTheGap();
+    else playNote(YOU, yourNextNote(pad), YOUR_VOLUME + ((256 - strokePower) >> 4) + (you.rest < SPLASH ? 8 : 0));
     splash(you.rest < SPLASH ? 5 : 9);
     you.rest = 0;
+    sinceYourStroke = 0;
     breakTheWater();
 }
 
@@ -327,6 +374,7 @@ static void listenToThePad(void) {
     const u16 pressed = pad & ~previous;
     previous = pad;
     if (!pressed) return;
+    if (chapter == DARK) SYS_hardReset();
     if ((pressed & BUTTON_DIR) && you.rest < SAME_STROKE) aim(pad);
     else takeStroke(pad);
 }
@@ -338,8 +386,9 @@ static void rowOther(s16 along, s16 across) {
     other.pushY = pushFor(across, PUSH_ACROSS, 40);
     addStrokeRing(&other);
     other.rest = 0;
-    playNote(OTHER, tune[phrase].theirs, THEIR_VOLUME + (abs(pixel(other.x) - pixel(you.x)) >> 5));
-    phrase = phrase == PHRASES - 1 ? 0 : phrase + 1;
+    probeOtherStrokes++;
+    const u16 distance = abs(pixel(other.x) - pixel(you.x)) + (pixel(you.y) - pixel(other.y)) * 2;
+    playNote(OTHER, tune[phrase < PHRASES ? phrase : PHRASES - 1].theirs, THEIR_VOLUME + (distance >> 5));
 }
 
 static s16 courseAt(s16 x) {
@@ -352,10 +401,108 @@ static s16 courseAt(s16 x) {
 static void leadTheWay(void) {
     const s16 x = pixel(other.x);
     const s16 distance = min(whereTheGlideEnds(&you) + LEAD - x, FULL_STROKE);
-    if (other.rest == GLIDE && you.rest >= ANSWER_AFTER && distance >= SHORTEST_STROKE) rowOther(distance, courseAt(x) - pixel(other.y));
+    if (other.rest == GLIDE && you.rest >= ANSWER_AFTER && distance >= SHORTEST_STROKE) {
+        rowOther(distance, courseAt(x) - pixel(other.y));
+        phrase = phrase == PHRASES - 1 ? 0 : phrase + 1;
+    }
+}
+
+// ---- The last scene ----
+
+#define BESIDE 90
+#define PATIENCE SECONDS(9.9)
+#define SIDE_BY_SIDE_X 42
+#define SIDE_BY_SIDE_Y 26
+#define SUN_X 200
+
+static bool isYourTurn;
+static u16 sinceYourNote;
+static s16 anchorX, anchorY;
+
+// The other boat keeps pace with yours. Its rower plays, and then leaves a gap that only you can fill.
+static void rowSideBySide(void) {
+    sinceYourNote = min(sinceYourNote + tick, GLIDE);
+    other.x += (you.x + PIXELS(SIDE_BY_SIDE_X) - other.x) >> 5;
+    other.y += (you.y - PIXELS(SIDE_BY_SIDE_Y) - other.y) >> 5;
+    if (phrase == PHRASES) {
+        if (sinceYourNote < SECONDS(7)) return;
+        chapter = DEPARTURE;
+        anchorX = pixel(you.x);
+        anchorY = pixel(you.y);
+        return;
+    }
+    const bool isTimeToPlay = isYourTurn ? other.rest >= PATIENCE : other.rest >= SECONDS(4) && you.rest >= SECONDS(4);
+    if (!isTimeToPlay) return;
+    rowOther(0, 0);
+    isYourTurn = TRUE;
+}
+
+static bool fillsTheGap(void) {
+    return place == SEA && chapter == DUET && isYourTurn;
+}
+
+static void fillTheGap(void) {
+    playNote(YOU, tune[phrase].yours, YOUR_VOLUME);
+    phrase++;
+    isYourTurn = FALSE;
+    sinceYourNote = 0;
+}
+
+// Each stroke takes the other boat closer to the horizon, where strokes look shorter.
+static void rowOutToSea(void) {
+    if (other.rest < SECONDS(7)) return;
+    const s16 left = pixel(other.y) - HORIZON;
+    if (left < 3) {
+        chapter = LETTING_GO;
+        return;
+    }
+    phrase = phrase >= PHRASES - 1 ? 0 : phrase + 1;
+    rowOther((camera + SUN_X - pixel(other.x)) / 3, -max(left / 3, 6));
+}
+
+// You can try to follow, but the swell brings you gently back.
+static void bringYouBack(void) {
+    if (you.rest < SECONDS(1)) return;
+    you.x += (PIXELS(anchorX) - you.x) >> 7;
+    you.y += (PIXELS(anchorY) - you.y) >> 7;
+}
+
+static u16 easeInOut(u16 time, u16 from, u16 to, u16 distance) {
+    if (time <= from) return 0;
+    if (time >= to) return distance;
+    const u16 part = divu((u32)(time - from) << 8, to - from);
+    const u16 eased = part < 128 ? (part * part) >> 7 : 256 - (((256 - part) * (256 - part)) >> 7);
+    return times(eased, distance) >> 8;
+}
+
+// All night, not rowing has been how you found the other boat. Now it's how you let it go.
+static void letTheMorningCome(void) {
+    if (sinceYourStroke < STOPPED) return;
+    dawn += tick;
+    other.y = PIXELS(HORIZON + 2 - easeInOut(dawn, 0, LAST_LIGHT, HORIZON + 2 - OUT_OF_SIGHT));
+    tilt = easeInOut(dawn, TILT_BEGINS, TILT_ENDS, TILT);
+    journey = min(divu(times(dawn, JOURNEY), FULL_DAY), JOURNEY);
+    if (dawn < LAST_LIGHT) return;
+    darkness = min((dawn - LAST_LIGHT) / (u16)SECONDS(0.7), PITCH_DARK);
+    if (dawn >= LAST_LIGHT + SECONDS(8)) chapter = DARK;
+}
+
+static void playTheLastScene(void) {
+    sinceYourStroke = min(sinceYourStroke + tick, STOPPED);
+    if (chapter == APPROACH && abs(pixel(other.x) - pixel(you.x)) < BESIDE && you.rest >= SECONDS(5)) {
+        chapter = DUET;
+        phrase = 0;
+        isYourTurn = FALSE;
+    }
+    if (chapter == DUET) rowSideBySide();
+    if (chapter == DEPARTURE) rowOutToSea();
+    if (chapter == LETTING_GO) letTheMorningCome();
+    if (chapter >= DEPARTURE) bringYouBack();
 }
 
 // ---- Water ----
+
+#define SWELL 1 // the sea is never quite still
 
 static void calmTheWater(void) {
     unrest = unrest > tick ? unrest - tick : 0;
@@ -370,7 +517,8 @@ static void calmTheWater(void) {
     // A stroke's ripples start at the boat and spread. The water is restless where they have been.
     rippleReach++;
     const s16 boatBand = (pixel(you.y) - WATERLINE) / 8;
-    const u16 restless = divu(min(unrest, CLEARING) * (WAVE_LEVELS - 1), CLEARING);
+    const u16 calmest = place == SEA ? SWELL : 0;
+    const u16 restless = max(divu(min(unrest, CLEARING) * (WAVE_LEVELS - 1), CLEARING), calmest);
     for (s16 band = 0; band < BANDS; band++) {
         const bool reached = abs(band - boatBand) <= rippleReach;
         if (bandLevels[band] > restless) bandLevels[band]--;
@@ -393,17 +541,19 @@ static void makeWaves(void) {
 static void scrollEverything(void) {
     static s16 shifts[LINES][2];
     s16 *line = shifts[0];
-    const s16 bank = -(camera >> 1), hills = -(camera >> 3);
-    const s16 drift = -(camera >> 1) - (probeFrame >> 4);
-    for (u16 i = WATERLINE; i; i--) {
-        *line++ = bank;
+    const u16 horizon = WATERLINE + tilt;
+    const s16 bank = -(camera >> 1), hills = place == LAKE ? -(camera >> 3) : 0;
+    const s16 aboveWater = place == LAKE ? bank : 0;
+    const s16 drift = bank - (probeFrame >> 4);
+    for (u16 i = horizon; i; i--) {
+        *line++ = aboveWater;
         *line++ = drift;
     }
-    for (u16 band = 0; band < BANDS; band++) {
+    for (u16 band = 0, start = horizon; start < LINES; band++, start += 8) {
         const s8 *wave = bandWaves[band];
         const s16 front = band < NEAR_BAND ? bank : -camera;
         const s16 back = band < HILL_BANDS ? hills : 0;
-        for (u16 i = 8; i; i--) {
+        for (u16 i = min(8, LINES - start); i; i--) {
             const s16 shift = *wave++;
             *line++ = front + shift;
             *line++ = back + shift;
@@ -419,11 +569,10 @@ typedef struct {
     const u8 *still;
 } Colours;
 
-static const Colours dusk = {LAKE_DUSK_BROKEN, LAKE_DUSK_STILL};
-static const Colours night = {LAKE_NIGHT_BROKEN, LAKE_NIGHT_STILL};
+// How each place begins and ends.
+static const Colours beginnings[] = {[LAKE] = {LAKE_DUSK_BROKEN, LAKE_DUSK_STILL}, [SEA] = {SEA_FIRST_LIGHT_BROKEN, SEA_FIRST_LIGHT_STILL}};
+static const Colours ends[] = {[LAKE] = {LAKE_NIGHT_BROKEN, LAKE_NIGHT_STILL}, [SEA] = {SEA_SUNRISE_BROKEN, SEA_SUNRISE_STILL}};
 
-#define JOURNEY 32
-static u16 journey; // how far the place has come, from its first colours to its last
 static u16 colours[COLOURS];
 
 static inline u16 mix(u16 from, u16 to, u16 part, u16 bits) {
@@ -432,11 +581,12 @@ static inline u16 mix(u16 from, u16 to, u16 part, u16 bits) {
 
 static u16 mixColour(u16 number) {
     const u16 at = number * 3;
+    const Colours *beginning = &beginnings[place], *end = &ends[place];
     u16 parts[3];
     for (u16 i = 0; i < 3; i++) {
-        const u16 before = mix(dusk.broken[at + i], dusk.still[at + i], clarity, 3);
-        const u16 after = mix(night.broken[at + i], night.still[at + i], clarity, 3);
-        parts[i] = (mix(before, after, journey, 5) + 16) >> 5;
+        const u16 before = mix(beginning->broken[at + i], beginning->still[at + i], clarity, 3);
+        const u16 after = mix(end->broken[at + i], end->still[at + i], clarity, 3);
+        parts[i] = (mix(mix(before, after, journey, 5), 0, darkness, 3) + 16) >> 5;
     }
     return RGB3_3_3_TO_VDPCOLOR(parts[0], parts[1], parts[2]);
 }
@@ -484,33 +634,79 @@ static void drawColumnsUpTo(s16 *first, s16 wanted, void (*draw)(s16)) {
     while (*first > wanted) draw(--*first);
 }
 
+// Side by side, you both move to the middle of the picture. When the other boat leaves, the picture stays.
 static void followYou(void) {
-    camera = clamp(pixel(you.x) - YOUR_PLACE, 0, NEAR_WATER_COLUMNS * 8 - COLUMNS * 8);
+    static u16 yourPlace = YOUR_PLACE;
+    if (place == SEA) {
+        if (chapter == DUET && yourPlace < SHARED_PLACE && !(probeFrame & 7)) yourPlace++;
+        if (chapter < DEPARTURE) camera = pixel(you.x) - yourPlace;
+        return;
+    }
+    camera = clamp(pixel(you.x) - yourPlace, 0, NEAR_WATER_COLUMNS * 8 - COLUMNS * 8);
     drawColumnsUpTo(&firstNearColumn, (camera >> 3) - MARGIN, drawNearColumn);
     drawColumnsUpTo(&firstBankColumn, (camera >> 4) - MARGIN, drawBankColumn);
 }
 
-static void drawBackground(void) {
-    for (u16 column = 0; column < PLANE_COLUMNS; column++) {
-        for (u16 row = 0; row < WATER_ROW; row++)
-            VDP_setTileMapXY(BG_B, MIST_MAP[row * PLANE_COLUMNS + column] + TILE_ATTR_FULL(MIST, TRUE, FALSE, FALSE, TILE_USER_INDEX), column, row);
-        for (u16 row = WATER_ROW; row < ROWS; row++)
-            VDP_setTileMapXY(BG_B, LAKE_SKY[(row - WATER_ROW) * PLANE_COLUMNS + column] + TILE_ATTR_FULL(WATER, FALSE, FALSE, FALSE, TILE_USER_INDEX), column, row);
+static void drawRow(VDPPlane plane, u16 row, const u16 *tiles, u16 attributes) {
+    for (u16 column = 0; column < PLANE_COLUMNS; column++) VDP_setTileMapXY(plane, attributes ^ (tiles[column] + TILE_USER_INDEX), column, row);
+}
+
+static void drawMist(void) {
+    for (u16 row = 0; row < WATER_ROW; row++) drawRow(BG_B, row, &MIST_MAP[row * PLANE_COLUMNS], TILE_ATTR(MIST, TRUE, FALSE, FALSE));
+}
+
+static void drawLake(void) {
+    drawMist();
+    for (u16 row = WATER_ROW; row < ROWS; row++) drawRow(BG_B, row, &LAKE_SKY[(row - WATER_ROW) * PLANE_COLUMNS], TILE_ATTR(WATER, FALSE, FALSE, FALSE));
+    firstBankColumn = firstNearColumn = -MARGIN - PLANE_COLUMNS;
+}
+
+// The plane is a loop up and down too. Row -1 is the same as row 31, which is below the picture.
+#define PLANE_ROWS 32
+static u16 skyRowsDrawn;
+
+static void drawSkyRow(u16 height) {
+    const u16 row = (WATER_ROW - 1 - height) & (PLANE_ROWS - 1);
+    drawRow(BG_A, row, &SEA_SKY[height * PLANE_COLUMNS], TILE_ATTR(MIST, FALSE, TRUE, FALSE));
+    if (height >= WATER_ROW) VDP_clearTileMapRect(BG_B, 0, row, PLANE_COLUMNS, 1);
+}
+
+// The water has priority, so that the sun can be a sprite that rises from behind it.
+static void drawSea(void) {
+    drawMist();
+    for (u16 row = WATER_ROW; row < ROWS; row++) {
+        const u16 start = (row - WATER_ROW) * PLANE_COLUMNS;
+        drawRow(BG_B, row, &SEA_SKY[start], TILE_ATTR(WATER, TRUE, FALSE, FALSE));
+        drawRow(BG_A, row, &GLINTS[start], TILE_ATTR(WATER, TRUE, FALSE, FALSE));
     }
+    for (skyRowsDrawn = 0; skyRowsDrawn < WATER_ROW + 2; skyRowsDrawn++) drawSkyRow(skyRowsDrawn);
+}
+
+// The view tilts up by scrolling. New sky is drawn over water that has just left at the bottom.
+static void lookUp(void) {
+    if (place != SEA) return;
+    if (skyRowsDrawn < WATER_ROW + 2 + tilt / 8) drawSkyRow(skyRowsDrawn++);
+    // The mist lifts from the top, a row at a time.
+    static u16 rowsLifted;
+    if (rowsLifted < WATER_ROW && dawn > SECONDS(5) + rowsLifted * (u16)SECONDS(2)) VDP_clearTileMapRect(BG_B, 0, rowsLifted++, PLANE_COLUMNS, 1);
+    VDP_setVerticalScroll(BG_A, -tilt);
+    VDP_setVerticalScroll(BG_B, -tilt);
 }
 
 // ---- Sprites ----
 
 static u16 spriteCount;
+static u16 inFrontOfTheWater;
 
 static void addSprite(s16 x, s16 y, u8 size, u16 attributes) {
+    y += tilt;
     if (x <= -32 || x >= COLUMNS * 8 || y >= LINES) return;
     VDPSprite *sprite = &vdpSpriteCache[spriteCount++];
     sprite->x = x + 0x80;
     sprite->y = y + 0x80;
     sprite->size = size;
     sprite->link = spriteCount;
-    sprite->attribut = attributes + TILE_USER_INDEX;
+    sprite->attribut = (attributes | inFrontOfTheWater) + TILE_USER_INDEX;
 }
 
 static void addStrip(s16 x, s16 y, u16 tile, u16 attributes) {
@@ -551,20 +747,53 @@ static void drawRings(void) {
     }
 }
 
+#define OUT_OF_THE_MIST 110
+#define FURTHER_AWAY 108
+#define FAR_AWAY 84
+
 // In the mist, the other boat is a smudge. In still water, you can see it, and its lantern.
+static u16 otherTile(void) {
+    return rowingTile(&other) + (place == SEA ? OLD_ROWING_TILE - ROWING_TILE : 0);
+}
+
 static void drawOther(void) {
     const s16 x = pixel(other.x) - camera, y = pixel(other.y);
-    drawBoat(x, y, SMUDGE_TILE, other.facesLeft);
+    if (y < FAR_AWAY) {
+        addSprite(x - 8, y - 6, SPRITE_SIZE(2, 1), TILE_ATTR(THINGS, FALSE, FALSE, FALSE) + FAR_AWAY_TILE);
+    } else if (y < FURTHER_AWAY) {
+        addSprite(x - 12, y - 7, SPRITE_SIZE(3, 1), TILE_ATTR(THINGS, FALSE, FALSE, FALSE) + FURTHER_AWAY_TILE);
+    } else {
+        const bool isNear = place == SEA && (chapter > APPROACH || abs(pixel(other.x) - pixel(you.x)) < OUT_OF_THE_MIST);
+        drawBoat(x, y, isNear ? otherTile() : SMUDGE_TILE, other.facesLeft);
+    }
 }
 
 static void drawOtherReflection(void) {
     static const u16 streaks[] = {STREAK_2_TILE, STREAK_2_TILE, STREAK_1_TILE, STREAK_1_TILE, STREAK_0_TILE};
     if (clarity < FULL_CLARITY / 2) return;
     const s16 x = pixel(other.x) - camera, y = pixel(other.y);
-    const s16 top = y + 13;
-    const s16 lantern = x + (other.facesLeft ? -17 : 17);
-    addSprite(lantern - 8 + waveAt(top + 8), top, SPRITE_SIZE(2, 4), TILE_ATTR(REFLECTIONS, FALSE, FALSE, FALSE) + streaks[clarity - FULL_CLARITY / 2]);
-    drawReflection(x, y, rowingTile(&other), other.facesLeft);
+    if (y < FAR_AWAY) {
+        addSprite(x - 8, y + 1, SPRITE_SIZE(2, 1), TILE_ATTR(REFLECTIONS, FALSE, TRUE, FALSE) + FAR_AWAY_TILE);
+    } else if (y < FURTHER_AWAY) {
+        addSprite(x - 12, y + 1, SPRITE_SIZE(3, 1), TILE_ATTR(REFLECTIONS, FALSE, TRUE, FALSE) + FURTHER_AWAY_TILE);
+    } else {
+        const s16 top = y + 13;
+        const s16 lantern = x + (other.facesLeft ? -17 : 17);
+        addSprite(lantern - 8 + waveAt(top + 8), top, SPRITE_SIZE(2, 4), TILE_ATTR(REFLECTIONS, FALSE, FALSE, FALSE) + streaks[clarity - FULL_CLARITY / 2]);
+        drawReflection(x, y, otherTile(), other.facesLeft);
+    }
+}
+
+#define SUN_RISES 26
+
+// Behind the water, so only what is above the horizon shows. Its glitter is in front.
+static void drawSun(void) {
+    const u16 height = easeInOut(dawn, SUN_APPEARS, LAST_LIGHT, SUN_RISES);
+    if (!height) return;
+    for (u16 i = 0; i < 2; i++)
+        addSprite(SUN_X - 8 + waveAt(WATERLINE + 8 + i * 24) * 2, WATERLINE + 2 + i * 26, SPRITE_SIZE(2, min(1 + height / 5, 4)), TILE_ATTR(THINGS, FALSE, FALSE, FALSE) + STREAK_2_TILE);
+    inFrontOfTheWater = FALSE;
+    addSprite(SUN_X - 16, WATERLINE + 2 - height, SPRITE_SIZE(4, 4), TILE_ATTR(THINGS, FALSE, FALSE, FALSE) + SUN_TILE);
 }
 
 static void drawJetty(void) {
@@ -575,38 +804,71 @@ static void drawJetty(void) {
 // The first sprites are in front.
 static void drawSprites(void) {
     spriteCount = 0;
+    inFrontOfTheWater = place == SEA ? TILE_ATTR_PRIORITY_MASK : 0;
     const s16 x = pixel(you.x) - camera, y = pixel(you.y);
     if (y < pixel(other.y)) drawOther();
     drawBoat(x, y, rowingTile(&you), you.facesLeft);
     if (y >= pixel(other.y)) drawOther();
-    drawJetty();
+    if (place == LAKE) drawJetty();
     drawRings();
     drawOtherReflection();
     drawReflection(x, y, rowingTile(&you), you.facesLeft);
+    if (place == SEA) drawSun();
     vdpSpriteCache[spriteCount - 1].link = 0;
     VDP_updateSprites(spriteCount, DMA_QUEUE);
 }
 
 // ---- Putting it together ----
 
+// Happens with the screen off, while it's dark.
+static void arriveAt(Place next) {
+    place = next;
+    VDP_setEnable(FALSE);
+    you = (Boat){PIXELS(START_X), PIXELS(START_Y), 0, 0, GLIDE, FALSE};
+    other = you;
+    other.x += PIXELS(place == LAKE ? OTHER_START_LEAD : LEAD);
+    other.y -= PIXELS(8);
+    phrase = 0;
+    journey = 0;
+    unrest = 0;
+    clarity = FULL_CLARITY;
+    if (place == LAKE) {
+        drawLake();
+    } else {
+        drawSea();
+        chapter = FIRST_CHAPTER;
+        anchorX = START_X;
+        anchorY = START_Y;
+    }
+    followYou();
+    mixSomeColours(COLOURS);
+    VDP_setEnable(TRUE);
+}
+
 static void setUp(void) {
     VDP_setEnable(FALSE);
     VDP_setScrollingMode(HSCROLL_LINE, VSCROLL_PLANE);
     VDP_loadTileData(artTiles, TILE_USER_INDEX, ART_TILE_COUNT, DMA);
     tick = IS_PAL_SYSTEM ? 6 : 5;
-    you = (Boat){PIXELS(START_X), PIXELS(START_Y), 0, 0, GLIDE, FALSE};
-    other = you;
-    other.x += PIXELS(OTHER_START_LEAD);
-    other.y -= PIXELS(8);
-    clarity = FULL_CLARITY;
     splashVolume = SILENCE;
     PSG_setNoise(PSG_NOISE_TYPE_WHITE, PSG_NOISE_FREQ_CLOCK8);
     tuneInstruments();
-    firstBankColumn = firstNearColumn = -MARGIN - PLANE_COLUMNS;
-    drawBackground();
-    followYou();
-    mixSomeColours(COLOURS);
-    VDP_setEnable(TRUE);
+    arriveAt(FIRST_PLACE);
+}
+
+// The lake ends in the dark, and the sea begins there.
+static bool hasLeftTheLake(void) {
+    const bool isLeaving = pixel(you.x) >= LAKE_END;
+    if (probeFrame % 16 == 0) {
+        if (isLeaving && darkness < PITCH_DARK) darkness++;
+        if (!isLeaving && darkness) darkness--;
+    }
+    return darkness == PITCH_DARK && probeFrame % 16 == 15;
+}
+
+static void crossTheLake(void) {
+    leadTheWay();
+    journey = clamp((pixel(you.x) - START_X) / ((LAKE_END - START_X) / JOURNEY), 0, JOURNEY);
 }
 
 int main(bool hard) {
@@ -615,11 +877,12 @@ int main(bool hard) {
     u32 lastFrame = vtimer;
     while (TRUE) {
         listenToThePad();
-        moveBoat(&you, REEDS_SLOW && isInReeds(&you));
-        leadTheWay();
-        moveBoat(&other, FALSE);
+        moveBoat(&you, FAR_SHORE, REEDS_SLOW && place == LAKE && isInReeds(&you));
+        moveBoat(&other, OUT_OF_SIGHT, FALSE);
+        if (place == LAKE) crossTheLake();
+        else playTheLastScene();
         followYou();
-        journey = clamp((pixel(you.x) - START_X) / ((LAKE_END - START_X) / JOURNEY), 0, JOURNEY);
+        lookUp();
         calmTheWater();
         makeWaterSounds();
         makeWaves();
@@ -635,7 +898,14 @@ int main(bool hard) {
         probeCamera = camera;
         probeOtherX = pixel(other.x);
         probeOtherY = pixel(other.y);
+        probePlace = place;
+        probeChapter = chapter;
+        probePhrase = phrase;
+        probeDawn = dawn;
+        probeTilt = tilt;
         probeLateFrames += vtimer - lastFrame - 1;
+        if (place == LAKE && hasLeftTheLake()) arriveAt(SEA);
+        else if (place == SEA && chapter < LETTING_GO && darkness && probeFrame % 16 == 0) darkness--;
         lastFrame = vtimer;
     }
 }

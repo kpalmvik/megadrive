@@ -10,6 +10,7 @@ sys.dont_write_bytecode = True
 import boat
 import colours
 import lake
+import sea
 import water
 from tiles import Tiles
 
@@ -34,23 +35,23 @@ def picture(name, rows):
     print(f"{name:>14}: {len(tiles.rows) - before:4} tiles")
 
 
-def upside_down(rows):
-    return rows[::-1]
-
-
 tiles = Tiles()
 picture("BANK", lake.bank())
 picture("NEAR_WATER", lake.near_water())
 picture("LAKE_SKY", lake.reflected_sky())
 picture("MIST_MAP", lake.mist())
+picture("SEA_SKY", sea.sky())
+picture("GLINTS", sea.glints())
 
 before = len(tiles.rows)
 # Boats are cut into strips, 8 pixels high, so that the water can push each part of a reflection.
 rowing = [tiles.add_strips(rows) for rows in boat.rowing()]
 constant("ROWING_TILE", rowing[0])
 constant("BOAT_TILES", rowing[1] - rowing[0])
+constant("OLD_ROWING_TILE", [tiles.add_strips(rows) for rows in boat.rowing(old=True)][0])
 constant("SMUDGE_TILE", tiles.add_strips(boat.smudge()))
-sprites = {"JETTY": boat.jetty()}
+further_away, far_away = boat.further_away()
+sprites = {"JETTY": boat.jetty(), "FURTHER_AWAY": further_away, "FAR_AWAY": far_away, "SUN": boat.sun()}
 sprites |= {f"STREAK_{i}": boat.lantern_streak(i) for i in range(3)}
 sprites |= {f"RING_{i}": boat.ring(radius) for i, radius in enumerate((4, 8, 12, 15))}
 for name, rows in sprites.items():
@@ -71,9 +72,9 @@ array("u16", "WAY_THROUGH", [part for point in lake.WAY_THROUGH for part in poin
 constant("LAKE_END", lake.END)
 
 # Colours are stored 32 times finer than the console can show, so that mixing them is smooth.
-for name in ("LAKE_DUSK", "LAKE_NIGHT"):
+for name in ("LAKE_DUSK", "LAKE_NIGHT", "SEA_FIRST_LIGHT", "SEA_SUNRISE"):
     for state, palettes in zip(("BROKEN", "STILL"), getattr(colours, name)):
-        array("u8", f"{name}_{state}", [round(part * 32) for colour in palettes for part in colour], 24, None)
+        array("u8", f"{name}_{state}", [max(0, min(224, round(part * 32))) for colour in palettes for part in colour], 24, None)
 
 array("u32", "artTiles", [int("".join(f"{p:x}" for p in row), 16) for tile in tiles.rows for row in tile], 8, 8)
 constant("ART_TILE_COUNT", len(tiles.rows))

@@ -13,8 +13,9 @@ WIDTH, HEIGHT = 48, 32
 KEEL = 31
 
 
-def boat(lean, blade_x, blade_y):
-    """You, on your way to the right. A rower sits with their back to where they are going."""
+def boat(lean, blade_x, blade_y, old=False):
+    """You, on your way to the right. A rower sits with their back to where they are going.
+    The old rower has the same boat and the same coat, but the hood is down."""
     canvas = Canvas(WIDTH, HEIGHT)
     hips, shoulder = (24, 22), (24 + lean, 12)
     canvas.line(29, 23, 18, 22, COAT_DARK, 4)
@@ -22,8 +23,15 @@ def boat(lean, blade_x, blade_y):
     canvas.line(hips[0] + 3, hips[1], shoulder[0] + 3, shoulder[1], COAT_DARK, 3)
     canvas.line(hips[0] - 3, hips[1] - 4, hips[0] + 4 + lean * 0.4, hips[1] - 5, COAT_BAND, 2)
     head = (shoulder[0] - 0.5, shoulder[1] - 6)
-    canvas.ellipse(*head, 4.6, 4.8, HOOD)
-    canvas.box(head[0] - 4, head[1] - 1, 2, 3, SKIN)
+    if old:
+        canvas.ellipse(head[0] + 1, head[1] + 4, 4, 2, HOOD)
+        canvas.ellipse(head[0], head[1], 3.6, 4.2, SKIN)
+        canvas.ellipse(head[0] + 1, head[1] - 2, 3.8, 3, COAT_BAND)
+        canvas.box(head[0] + 1, head[1] - 2, 3, 5, COAT_BAND)
+        canvas.box(head[0] - 4, head[1] + 2, 4, 3, COAT_BAND)
+    else:
+        canvas.ellipse(*head, 4.6, 4.8, HOOD)
+        canvas.box(head[0] - 4, head[1] - 1, 2, 3, SKIN)
     hand = (17 + lean * 0.8, 17)
     canvas.line(shoulder[0] - 1, shoulder[1] + 1, *hand, COAT_DARK, 3)
     canvas.line(*hand, blade_x, blade_y, OAR)
@@ -44,9 +52,48 @@ def boat(lean, blade_x, blade_y):
     return canvas.rows
 
 
-def rowing():
+def rowing(old=False):
     """Reach forward, pull, lift the oar out, and rest while the boat glides."""
-    return [boat(-4, 34, 27), boat(0, 24, 29), boat(5, 12, 28), boat(1, 18, 22)]
+    return [boat(-4, 34, 27, old), boat(0, 24, 29, old), boat(5, 12, 28, old), boat(1, 18, 22, old)]
+
+
+FURTHER_AWAY = [
+    "         ww             ",
+    "         wss            ",
+    "        hhh             ",
+    "        ccc         o   ",
+    "        ccb         f   ",
+    "    kkkkcccckkkkkkkkkk  ",
+    "     dddddddddddddddd   ",
+    "      dddddddddddddd    ",
+]
+FAR_AWAY = [
+    "                ",
+    "                ",
+    "                ",
+    "     o          ",
+    "     oo    f    ",
+    "   dddddddddd   ",
+    "    dddddddd    ",
+    "                ",
+]
+
+
+def further_away():
+    letters = {"w": COAT_BAND, "s": SKIN, "h": HOOD, "c": COAT, "b": COAT_BAND, "k": HULL, "d": HULL_DARK, "o": OUTLINE, "f": FLAME}
+    pictures = []
+    for rows in (FURTHER_AWAY, FAR_AWAY):
+        canvas = Canvas(len(rows[0]), 8)
+        canvas.text(0, 0, rows, letters)
+        pictures.append(canvas.rows)
+    return pictures
+
+
+def sun():
+    canvas = Canvas(32, 32)
+    canvas.ellipse(16, 16, 14, 14, GLOW)
+    canvas.ellipse(16, 16, 12.5, 12.5, FLAME)
+    return canvas.rows
 
 
 def smudge():
