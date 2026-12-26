@@ -57,12 +57,15 @@ export async function buildRom(change = (source: string) => source) {
     headers: {
       "resources.h": header,
       "art.h": await readFile(path("art.h"), "utf8"),
+      "show.h": await readFile(path("show.h"), "utf8"),
     },
   });
   if (!result.ok || !result.binary) {
     const errors = result.log.split("\n\nAnalyzing compilation unit")[0];
     throw new Error(`Compiling failed (${result.stage}):\n${errors}`);
   }
+  const warnings = result.log.split("\n").filter((line: string) => /(main\.c|show\.h|art\.h):\d+.*warning/.test(line));
+  if (warnings.length) console.warn(warnings.join("\n"));
   return { rom: withTitle(Buffer.from(finalizeGenesisRom(result.binary))), symbols: result.symbols as string };
 }
 

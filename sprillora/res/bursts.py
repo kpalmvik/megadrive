@@ -21,6 +21,7 @@ class Shape:
     picture: list
     levels: list  # for each frame, how brightly each of the 16 colours glows, 0-31
     light: list  # for each frame, how strongly the burst lights the town, 0-15
+    centre_row: int  # the row of tiles where it bursts
 
 
 @dataclass
@@ -128,14 +129,14 @@ def peony():
     rng = random.Random(4)
     size, centre_y, last = 128, 58, 46
     half = blank(size // 2, size)
-    sparks = [Spark(vx, vy, 0.085, 0.018) for vx, vy in sphere(150, rng, 5.0)]
+    sparks = [Spark(vx, vy, 0.085, 0.018) for vx, vy in sphere(84, rng, 5.0)]
     moments = moments_for(Spark(5.0, 0, 0.085, 0.018), last)
-    trace(half, sparks, centre_y, moments, thickness=lambda step: 2 if step > 9 else 1)
+    trace(half, sparks, centre_y, moments, lambda step: 2 if step == STEPS else 1, rng, lambda step: 1 if step < 8 else 0.6 if step < STEPS else 0.45)
     sprinkle_tips(half, sparks, centre_y, last, rng)
     start = [0] + [round(m) for m in moments[:-1]]
-    life = [18 + round(3.4 * i) for i in range(STEPS)]
+    life = [12 + round(0.42 * i * i) for i in range(STEPS)]
     frames = 124
-    return Shape("PEONY", mirrored(half), levels_table(frames, start, life, 44, 104, rng), light_table(frames, 1.0))
+    return Shape("PEONY", mirrored(half), levels_table(frames, start, life, 50, 108, rng), light_table(frames, 1.0), centre_y // 8)
 
 
 def all_shapes():

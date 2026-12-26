@@ -1,0 +1,6 @@
+WAV soundWhistle   "whistle.wav"
+WAV soundBoomBig   "boom_big.wav"
+WAV soundBoomSmall "boom_small.wav"
+WAV soundCrackle   "crackle.wav"
+WAV soundOoh       "ooh.wav"
+WAV soundCheer     "cheer.wav"
