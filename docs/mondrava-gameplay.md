@@ -105,11 +105,21 @@ A flight lasts about 80 seconds.
 
 ## The comedy
 
-The ship flies beautifully, and everything behind it is a disaster. The company never notices.
+The ship flies beautifully, everything behind it is a disaster, and Mondrava has never been prouder. It's a 90s company: all slogan, no service. The tone is Arch Rivals meets ToeJam & Earl.
 
-- **Losing cargo is slapstick.** You got through, and then you watch the rest not make it. The company calmly asks for another one.
+- **Losing cargo is slapstick.** You got through, and then you watch the rest not make it.
+- **You're promoted for failing.** *New.* The delivery note ends with your new job title. Deliver everything and you're still COURIER, because you're far too useful to promote. Lose a few and you're REGIONAL ROPE MANAGER. Lose the lot and you're VICE PRESIDENT OF GRAVITY.
+- **The company never shuts up.** *New.* Every delivery note has another slogan. There have to be plenty, because a joke in text wears out fast:
+  - IT DEFINITELY LEFT OUR BUILDING!
+  - 30 MINUTES OR IT'S YOUR FAULT!
+  - NOW WITH MORE ROPE!
+  - 99% OF ASTEROIDS NOT HIT!
+  - YOUR PARCEL IS IMPORTANT TO SOMEONE!
+  - COMPLAINTS? CALL 1-900-MONDRAVA! ONLY $4.99 A MINUTE!
 - **The stamp is always the same.** Whatever reached the hatch, it's a huge, proud DELIVERED. If nothing did, it's DELIVERED (ELSEWHERE).
-- **The hold music.** *New.* It plays on politely, whatever happens. See [The music](#the-music).
+- **The hold music.** *New.* The company shouts, but its music is polite and plays on, whatever happens. See [The music](#the-music).
+
+All the text is on the delivery note, when there's nothing to dodge. You can skip reading it and still know how to play.
 
 ## What makes it impressive
 
@@ -158,6 +168,7 @@ After that, in the order that seems most needed:
 
 - Rocks that destroy the hangar
 - Sparks and sound for near misses
+- Job titles and slogans on the delivery note
 - The hold music
 - Power-ups to pick up, if crates aren't enough
 - The journey, customs and the ending, refitted to the new flight
@@ -230,4 +241,6 @@ Ideas we dropped, and why:
 - **Free replacements.** An ordered parcel that kept coming until you had it meant that losing it cost nothing.
 - **The boost.** Double speed for a second. It was older than the rope, and its bar sat where the order goes. It also made the rope swing almost flat, which used 17 of the 20 sprites on a line.
 - **Odd items with habits,** such as a goose and a piano. They didn't seem fun enough to be worth their extra rules.
+- **Gary,** an innocent man at his grill who gets everything you lose on his head after each flight. The owner chose the job titles and slogans instead.
+- **Shouted voice samples** when the rope is cut. Dropped in the same choice.
 - **Bigger cargo, five items at 16x16 pixels.** It was mostly for the odd items, and the rope would have needed retuning.
