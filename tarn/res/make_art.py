@@ -51,7 +51,7 @@ constant("BOAT_TILES", rowing[1] - rowing[0])
 constant("OLD_ROWING_TILE", [tiles.add_strips(rows) for rows in boat.rowing(old=True)][0])
 constant("SMUDGE_TILE", tiles.add_strips(boat.smudge()))
 further_away, far_away = boat.further_away()
-sprites = {"JETTY": boat.jetty(), "FURTHER_AWAY": further_away, "FAR_AWAY": far_away, "SUN": boat.sun()}
+sprites = {"JETTY": boat.jetty(), "MIST_PATCH": boat.mist_patch(), "FURTHER_AWAY": further_away, "FAR_AWAY": far_away, "SUN": boat.sun()}
 sprites |= {f"STREAK_{i}": boat.lantern_streak(i) for i in range(3)}
 sprites |= {f"RING_{i}": boat.ring(radius) for i, radius in enumerate((4, 8, 12, 15))}
 for name, rows in sprites.items():

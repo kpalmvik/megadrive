@@ -1,9 +1,9 @@
 """The boats, the lantern and what the oars do to the water."""
 
 import math
-import random
 
 from canvas import Canvas
+from lake import dither
 
 # Colour numbers. The reflections use the same tiles with a palette of their own.
 OUTLINE, HULL_DARK, HULL, COAT_DARK, COAT, COAT_BAND, SKIN, HOOD, OAR = range(1, 10)
@@ -97,16 +97,20 @@ def sun():
 
 
 def smudge():
-    """All the mist lets you see of the other boat."""
-    rng = random.Random(2)
-    shape = boat(1, 18, 22)
+    """All the mist lets you see of the other boat: one colour, and no details."""
     canvas = Canvas(WIDTH, HEIGHT)
-    for y in range(HEIGHT):
-        for x in range(WIDTH):
-            near = any(0 <= y + dy < HEIGHT and 0 <= x + dx < WIDTH and shape[y + dy][x + dx] for dx in (-1, 0, 1) for dy in (-1, 0, 1))
-            if shape[y][x] and (x + y) % 2:
-                canvas.dot(x, y, SMUDGE)
-            elif near and rng.random() < 0.45:
+    canvas.rows = [[SMUDGE if colour else 0 for colour in row] for row in boat(1, 18, 22)]
+    return canvas.rows
+
+
+def mist_patch():
+    """Lies low on the water and follows the other boat. Dense in the middle, and ragged at the edges."""
+    canvas = Canvas(64, 16)
+    puffs = ((14, 11, 13, 4), (30, 9, 17, 6), (47, 11, 14, 4))
+    for y in range(16):
+        for x in range(64):
+            density = max(1 - math.hypot((x - cx) / rx, (y - cy) / ry) for cx, cy, rx, ry in puffs)
+            if density * 2.4 > dither(x, y):
                 canvas.dot(x, y, SMUDGE_FAINT)
     return canvas.rows
 

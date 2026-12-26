@@ -1,11 +1,9 @@
 import { expect, test } from "vitest";
+import type { Rower } from "./rower.ts";
 import { atSea, chapter, DUET, right, rowerIn, rowUntil } from "./sea.ts";
 import { fullestLine } from "./sprites.ts";
 
-test("splashing about beside the other boat never fills a line with sprites or makes a picture late", async () => {
-  const rower = await rowerIn(atSea);
-  rowUntil(rower, DUET, 5);
-  expect(chapter(rower)).toBe(DUET);
+function expectRoomForSplashing(rower: Rower) {
   const fullest = { count: 0, sprites: 0, pixels: 0 };
   for (let i = 0; i < 40; i++) {
     rower.stroke([right, { left: true }, { up: true }, { down: true }][i % 4], 0.3);
@@ -17,4 +15,15 @@ test("splashing about beside the other boat never fills a line with sprites or m
   expect(fullest.sprites).toBeLessThanOrEqual(20);
   expect(fullest.pixels).toBeLessThanOrEqual(320);
   expect(rower.console.u16("probeLateFrames")).toBe(0);
+}
+
+test("splashing about on the lake never fills a line with sprites or makes a picture late", async () => {
+  expectRoomForSplashing(await rowerIn((source) => source));
+});
+
+test("splashing about beside the other boat doesn't either", async () => {
+  const rower = await rowerIn(atSea);
+  rowUntil(rower, DUET, 5);
+  expect(chapter(rower)).toBe(DUET);
+  expectRoomForSplashing(rower);
 });

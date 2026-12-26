@@ -143,14 +143,24 @@ These numbers and rules were chosen while building. They’re guesses until some
 
 | In the design | In the game |
 | --- | --- |
-| The best stroke comes just as the glide ends | A stroke’s strength is the square of how long you have rested, up to ten seconds. Half the rest gives a quarter of the push |
-| Pressing faster only makes splashes | A stroke within two seconds of the last one also halves your speed. The water can stay blind for up to six seconds |
+| The best stroke comes just as the glide ends | A stroke’s strength is the square of how long you have rested, up to ten seconds. Half the rest gives a quarter of the push. However quickly you row, you travel at about a third of the speed of gliding |
+| Pressing faster only makes splashes | The water can stay blind for up to six seconds. The splashes never brake the boat |
+| A stroke breaks up the reflection | The shore stays as a dark, wobbling shape, so you can see that you’re moving. The lantern, lit windows, reeds, stars and moon vanish |
+| The other boat is only a smudge | A pale silhouette in a patch of mist that follows it |
 | Any press is a stroke | The A, B, C and Start buttons row the way the boat is pointing |
 | If you fall behind, the other boat waits | It answers your stroke as the water begins to clear, so you see it move away just when you can see again |
 | Reeds slow you down | To a quarter of your speed. The other boat’s course goes around them, so following it is also the easy way |
 | Your notes fill the gaps in theirs | The old rower plays a note and waits for your stroke. If it doesn’t come, the same note is played again |
 | When you stop rowing, the sun rises | After twelve seconds without a stroke. The morning moves on only while you stay still, and pauses if you row |
 | The game ends in the dark | The screen stays black and silent. The next press starts the night again |
+
+### What the first playtest changed
+
+Kristofer rowed the way anyone would at first: quickly. The boat hardly moved, the shoreline vanished, and the other boat looked like a graphics glitch. So it seemed broken instead of slow.
+
+- **Hurrying must work, only worse.** Quick strokes used to brake the boat. Someone who gets nowhere doesn’t conclude that they should row less.
+- **Hide the way, not the movement.** The shore was the only sign that the boat moved.
+- **The mist has to follow you.** Its own wind was stronger than quick rowing, so it kept drifting the same way when you turned around.
 
 ### Trying it on people
 
