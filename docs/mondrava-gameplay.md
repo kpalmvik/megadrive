@@ -40,6 +40,7 @@ These details fill in the gaps. They're suggestions until we've tried them:
 - When you have everything, the corner shows the platform instead. From then on, you only have to keep it.
 - Lost parcels are gone. You can't catch them again as they tumble away.
 - Only the ship and the last parcel on the rope catch things, not the ones in between.
+- A ninth parcel knocks off the last one, where you can see it.
 - Each flight starts with an empty rope, before the tunnel.
 
 ## What players discover
@@ -88,7 +89,7 @@ One playable step at a time. Stop and rethink if a step doesn't pass.
 
 1. **Parcels instead of fruit** (built). In the launch tunnel they stick to the rope instead of being smashed. *You can tell the colours apart while flying.*
 2. **Rocks that cut the rope,** and the lost cargo tumbling away (built, not judged yet). *You can say why you lost each parcel, and you want another go.*
-3. **The end of the rope catches.** *You swing it on purpose.*
+3. **The end of the rope catches** (built, not judged yet). *You swing it on purpose.*
 4. **One whole flight** with an order, a handover and a stamp. *It feels finished, and a missed parcel is your own fault.*
 5. **More flights,** customs and the ending. *The last flight is hard without any new rules.*
 
@@ -102,13 +103,12 @@ The owner decides whether a step passes. It also helps to hand the controller to
 - Is it funny or annoying to miss the hatch after a whole flight? It should start out wide enough that it's hard to miss everything.
 - What should the ship look like? It's still a blue block.
 - Does the same tune wear out after seven flights?
-- What happens when you touch a ninth parcel? Suggestion: it knocks the last one off, where you can see it.
 - What is the ending? It should grow from what turns out to be funny, and use what you actually delivered.
 
 ## What exists today
 
 - **The launch,** in time with the drums and different each time. Whatever you touch in the tunnel sticks to the rope.
-- **The rope,** with up to eight parcels, heavy and slow to swing. Only the ship catches.
+- **The rope,** with up to eight parcels, heavy and slow to swing. The ship and the end of the rope catch. What the ship catches slides down the rope and bumps the others. A ninth parcel knocks off the last one.
 - **The parcels,** in all four colours. The colour doesn't matter yet.
 - **The rocks,** at random places, starting once the tunnel is gone. They keep a ship's width away from each other and from the falling parcel. They aren't put together from formations yet and don't follow the music.
 - **The cut.** The game freezes for a sixth of a second with the rock and everything it takes in white. Then the lost cargo tumbles away and the ship sinks back down. Each rock only hits once.

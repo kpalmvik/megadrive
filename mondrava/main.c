@@ -170,6 +170,7 @@ volatile u16 probeTowedCount;
 volatile s16 probeRopeEndX;
 volatile u16 probeHitCount;
 volatile u16 probeLostCount;
+volatile u16 probeEndCatchCount;
 volatile u32 probeFrame;
 
 // ---- Graphics ----
@@ -632,13 +633,6 @@ typedef struct
     u16 kind;
 } Parcel;
 
-static bool isCaught(const Parcel* parcel, s16 playerX, s16 playerY)
-{
-    bool overlapsVertically = abs(parcel->y - playerY) <= BLOCK_SIZE;
-    bool overlapsSideways = abs(parcel->x - playerX) < BLOCK_SIZE;
-    return overlapsVertically && overlapsSideways;
-}
-
 static bool isBelowScreen(const Parcel* parcel)
 {
     return parcel->y > SCREEN_HEIGHT;
@@ -665,6 +659,7 @@ typedef struct
     fix32 x, y;
     fix32 speedX, speedY;
     u16 kind;
+    u16 slideFramesLeft;
 } TowedParcel;
 
 typedef struct
@@ -691,14 +686,31 @@ typedef struct
 #define FIX32_TO_LINK_UNITS_SHIFT 4
 #define ROPE_LINK_LENGTH_SQUARED ((u32) (ROPE_LINK_LENGTH * LINK_UNITS_PER_PIXEL) * (ROPE_LINK_LENGTH * LINK_UNITS_PER_PIXEL))
 
-static void tieToEnd(Rope* rope, u16 kind)
+// What the ship catches slides down the rope to its end, bumping the others on the way.
+#define SLIDE_FRAMES_PER_LINK 4
+#define BUMP_SPEED FIX32(0.6)
+
+static void tieToEnd(Rope* rope, u16 kind, bool isCaughtByShip)
 {
-    if (rope->count == TOWED_MAX) return;
     TowedParcel* parcel = &rope->parcels[rope->count];
     if (rope->count == 0) *parcel = (TowedParcel) { .x = rope->shipX, .y = rope->shipY };
     else *parcel = rope->parcels[rope->count - 1];
     parcel->kind = kind;
     rope->count++;
+    parcel->slideFramesLeft = isCaughtByShip ? rope->count * SLIDE_FRAMES_PER_LINK : 0;
+}
+
+static void slideParcels(Rope* rope)
+{
+    for (u16 i = 0; i < rope->count; i++)
+    {
+        TowedParcel* parcel = &rope->parcels[i];
+        if (parcel->slideFramesLeft == 0) continue;
+        parcel->slideFramesLeft--;
+        u16 linksLeft = parcel->slideFramesLeft / SLIDE_FRAMES_PER_LINK;
+        bool isPassingParcel = parcel->slideFramesLeft % SLIDE_FRAMES_PER_LINK == 0 && linksLeft > 0 && linksLeft <= i;
+        if (isPassingParcel) rope->parcels[i - linksLeft].speedX += linksLeft % 2 == 0 ? BUMP_SPEED : -BUMP_SPEED;
+    }
 }
 
 // The rope is a bit stiff, so neighbours even out their speeds. What one gains, the
@@ -791,6 +803,7 @@ static void swingRope(Rope* rope, s16 playerX, s16 playerY)
     fix32 shipSpeedY = FIX32(playerY) - rope->shipY;
     rope->shipX = FIX32(playerX);
     rope->shipY = FIX32(playerY);
+    slideParcels(rope);
     evenOutSpeeds(rope, shipSpeedX, shipSpeedY);
     moveCargo(rope);
 }
@@ -810,24 +823,58 @@ static void placeKnot(u16 sprite, Vect2D_s16 above, Vect2D_s16 below)
     placeSprite(sprite, (above.x + below.x) / 2, (above.y + below.y) / 2, ROPE_KNOT_TILE);
 }
 
+// Sprites with lower numbers are drawn on top, so the parcels are numbered from the end of
+// the rope. Then one that slides is in front of those it passes.
+static u16 towedSprite(u16 parcel)
+{
+    return TOWED_SPRITES + TOWED_MAX - 1 - parcel;
+}
+
+// The rope is a line of places: the ship's first, then every parcel's. A parcel that
+// slides is somewhere between two of them.
+static Vect2D_s16 slidingPlace(const Vect2D_s16* places, u16 place, u16 slideFramesLeft)
+{
+    Vect2D_s16 next = places[place - slideFramesLeft / SLIDE_FRAMES_PER_LINK];
+    u16 framesToNext = slideFramesLeft % SLIDE_FRAMES_PER_LINK;
+    if (framesToNext == 0) return next;
+    Vect2D_s16 last = places[place - slideFramesLeft / SLIDE_FRAMES_PER_LINK - 1];
+    return (Vect2D_s16) {
+        .x = next.x + (last.x - next.x) * framesToNext / SLIDE_FRAMES_PER_LINK,
+        .y = next.y + (last.y - next.y) * framesToNext / SLIDE_FRAMES_PER_LINK
+    };
+}
+
 static void placeRope(const Rope* rope, s16 playerX, s16 playerY)
 {
-    Vect2D_s16 above = { playerX, playerY };
+    Vect2D_s16 places[1 + TOWED_MAX] = { { playerX, playerY } };
     for (u16 i = 0; i < rope->count; i++)
     {
-        Vect2D_s16 place = nearestPixel(&rope->parcels[i]);
-        placeSprite(TOWED_SPRITES + i, place.x, place.y, PARCEL_TILES + rope->parcels[i].kind);
-        placeKnot(ROPE_KNOT_SPRITES + i, above, place);
-        above = place;
+        const TowedParcel* parcel = &rope->parcels[i];
+        places[i + 1] = nearestPixel(parcel);
+        placeKnot(ROPE_KNOT_SPRITES + i, places[i], places[i + 1]);
+        Vect2D_s16 place = slidingPlace(places, i + 1, parcel->slideFramesLeft);
+        placeSprite(towedSprite(i), place.x, place.y, PARCEL_TILES + parcel->kind);
     }
-    hideSprites(TOWED_SPRITES + rope->count, TOWED_MAX - rope->count);
+    hideSprites(TOWED_SPRITES, TOWED_MAX - rope->count);
     hideSprites(ROPE_KNOT_SPRITES + rope->count, TOWED_MAX - rope->count);
 }
 
-static void collect(Rope* rope, u16 kind)
+// Only the ship and the end of the rope catch things. A parcel that is still sliding hasn't
+// reached the end, so the one above it catches.
+typedef enum { NOBODY, SHIP, ROPE_END } Catcher;
+
+static bool isTouching(Vect2D_s16 catcher, s16 x, s16 y)
 {
-    tieToEnd(rope, kind);
-    playCatchSound();
+    return abs(x - catcher.x) < BLOCK_SIZE && abs(y - catcher.y) <= BLOCK_SIZE;
+}
+
+static Catcher findCatcher(const Rope* rope, Vect2D_s16 ship, s16 x, s16 y)
+{
+    if (isTouching(ship, x, y)) return SHIP;
+    u16 count = rope->count;
+    while (count > 0 && rope->parcels[count - 1].slideFramesLeft > 0) count--;
+    if (count > 0 && isTouching(nearestPixel(&rope->parcels[count - 1]), x, y)) return ROPE_END;
+    return NOBODY;
 }
 
 static s16 makeRoomForRope(s16 playerY, u16 towedCount)
@@ -930,7 +977,8 @@ static bool isHitting(const Rock* rock, s16 x, s16 y)
 }
 
 // If several rocks hit at once, the one closest to the ship decides. A rock only hits
-// once, or it would cut off one parcel after another as the rope swings into it.
+// once, or it would cut off one parcel after another as the rope swings into it. Parcels
+// that slide aren't in their place yet, so they can't be hit there.
 static Hit findHit(Rocks* rocks, const Rope* rope, s16 playerX, s16 playerY)
 {
     Hit hit = { .rock = NULL, .isShipHit = FALSE, .parcelsLeft = rope->count };
@@ -943,6 +991,7 @@ static Hit findHit(Rocks* rocks, const Rope* rope, s16 playerX, s16 playerY)
         if (isHitting(rock, playerX, playerY)) return (Hit) { .rock = rock, .isShipHit = TRUE, .parcelsLeft = 0 };
         for (u16 parcel = 0; parcel < hit.parcelsLeft; parcel++)
         {
+            if (rope->parcels[parcel].slideFramesLeft > 0) continue;
             if (isHitting(rock, places[parcel].x, places[parcel].y)) hit = (Hit) { .rock = rock, .isShipHit = FALSE, .parcelsLeft = parcel };
         }
     }
@@ -969,6 +1018,7 @@ static void loseCargo(Rope* rope, LostCargo* lost, u16 parcelsLeft, fix32 knockS
     for (u16 i = parcelsLeft; i < rope->count && lost->count < LOST_MAX; i++)
     {
         lost->parcels[lost->count] = rope->parcels[i];
+        lost->parcels[lost->count].slideFramesLeft = 0;
         lost->isTiedToPrevious[lost->count] = i > parcelsLeft;
         lost->count++;
     }
@@ -979,6 +1029,14 @@ static void cutRope(Rope* rope, LostCargo* lost, const Hit* hit)
 {
     bool isRockToTheLeft = FIX32(hit->rock->x + (ROCK_SIZE - BLOCK_SIZE) / 2) < rope->parcels[hit->parcelsLeft].x;
     loseCargo(rope, lost, hit->parcelsLeft, isRockToTheLeft ? KNOCK_SPEED : -KNOCK_SPEED);
+}
+
+// There's only room for eight, so a ninth parcel knocks off the last one.
+static void collect(Rope* rope, LostCargo* lost, u16 kind, Catcher catcher)
+{
+    if (rope->count == TOWED_MAX) loseCargo(rope, lost, TOWED_MAX - 1, randomBelow(2) ? KNOCK_SPEED : -KNOCK_SPEED);
+    tieToEnd(rope, kind, catcher == SHIP);
+    playCatchSound();
 }
 
 static void moveLostCargo(LostCargo* lost)
@@ -1016,7 +1074,7 @@ static void showHit(const Hit* hit, const Rocks* rocks, const Rope* rope)
 {
     u16 lostCount = rope->count - hit->parcelsLeft;
     whitenSprites(ROCK_SPRITES + (hit->rock - rocks->rocks), 1);
-    whitenSprites(TOWED_SPRITES + hit->parcelsLeft, lostCount);
+    whitenSprites(towedSprite(rope->count - 1), lostCount);
     whitenSprites(ROPE_KNOT_SPRITES + hit->parcelsLeft, lostCount);
     if (hit->isShipHit) whitenSprites(PLAYER_SPRITE, 1);
     sendSprites();
@@ -1433,21 +1491,16 @@ static void throwParcel(Tunnel* tunnel, u16 time, s16 playerX)
     tunnel->nextParcelTime = time + tunnel->parcelInterval + randomBelow(tunnel->parcelInterval);
 }
 
-static bool isTouching(const Flying* parcel, s16 playerX, s16 playerY)
-{
-    s16 distanceX = parcel->x / FLYING_UNITS - playerX;
-    s16 distanceY = parcel->y / FLYING_UNITS - playerY;
-    return abs(distanceX) < BLOCK_SIZE && abs(distanceY) < BLOCK_SIZE;
-}
-
-static void catchParcels(Tunnel* tunnel, Rope* rope, s16 playerX, s16 playerY)
+static void catchParcels(Tunnel* tunnel, Rope* rope, LostCargo* lost, Vect2D_s16 ship)
 {
     for (u16 i = 0; i < TUNNEL_PARCELS; i++)
     {
-        if (!isTouching(&tunnel->parcels[i], playerX, playerY)) continue;
-        hideFlying(&tunnel->parcels[i]);
+        Flying* parcel = &tunnel->parcels[i];
+        Catcher catcher = findCatcher(rope, ship, parcel->x / FLYING_UNITS, parcel->y / FLYING_UNITS);
+        if (!isOnScreen(parcel) || catcher == NOBODY) continue;
+        hideFlying(parcel);
         tunnel->hasCaught = TRUE;
-        collect(rope, tunnel->parcelKinds[i]);
+        collect(rope, lost, tunnel->parcelKinds[i], catcher);
     }
 }
 
@@ -1664,7 +1717,7 @@ static void hitRocks(Flight* flight)
 static void leaveTunnel(Flight* flight)
 {
     updateTunnel(&flight->tunnel, flight->shipX);
-    catchParcels(&flight->tunnel, &flight->rope, flight->shipX, flight->shipY);
+    catchParcels(&flight->tunnel, &flight->rope, &flight->lost, (Vect2D_s16) { flight->shipX, flight->shipY });
     flight->isTunnelShowing = !isShowOver(&flight->tunnel);
 }
 
@@ -1672,9 +1725,11 @@ static void updateParcel(Flight* flight)
 {
     Parcel* parcel = &flight->parcel;
     if (flight->tunnel.isInSpace) parcel->y += FALL_SPEED;
-    if (isCaught(parcel, flight->shipX, flight->shipY))
+    Catcher catcher = findCatcher(&flight->rope, (Vect2D_s16) { flight->shipX, flight->shipY }, parcel->x, parcel->y);
+    if (catcher != NOBODY)
     {
-        collect(&flight->rope, parcel->kind);
+        collect(&flight->rope, &flight->lost, parcel->kind, catcher);
+        if (catcher == ROPE_END) probeEndCatchCount++;
         pickNextParcel(parcel);
     }
     if (isBelowScreen(parcel) && isClearOfRocks(&flight->rocks, parcel->x + BLOCK_SIZE / 2, BLOCK_SIZE / 2)) returnToTop(parcel);
@@ -1712,10 +1767,10 @@ static void playGame(Stars* stars, u32 titleFrame)
         moveStars(stars, flight.tunnel.starRush);
         placeShipAndCargo(&flight);
 
+        moveLostCargo(&flight.lost);
+        placeLostCargo(&flight.lost);
         if (!flight.isTunnelShowing)
         {
-            moveLostCargo(&flight.lost);
-            placeLostCargo(&flight.lost);
             placeRocks(&flight.rocks);
             hitRocks(&flight);
         }
