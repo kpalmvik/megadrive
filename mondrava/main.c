@@ -2395,9 +2395,7 @@ static void openTunnel(const Tunnel* tunnel)
 // hatch falls in, but the rope stays. Its rows are counted from the bottom, because that's
 // the end that comes first.
 #define HATCH_ROWS 5
-#define HATCH_FIRST_ROW 13
 #define HATCH_HEIGHT (HATCH_ROWS * BLOCK_SIZE)
-#define PLATFORM_ROWS (HATCH_FIRST_ROW + HATCH_ROWS + 4)
 #define PLATFORM_SPEED 1
 #define SHRINK_FRAMES 6
 
@@ -2412,7 +2410,13 @@ typedef struct
 
 typedef struct
 {
-    u16 hatchColumn, hatchColumns;
+    u16 firstColumn, columns, rows;
+    u16 hatchColumn, hatchColumns, hatchRow;
+} Platform;
+
+typedef struct
+{
+    Platform platform;
     u16 scroll;
     u16 rowsDrawn;
     DroppedParcel dropped[TOWED_MAX];
@@ -2427,20 +2431,21 @@ static u16 floorAttributes(u16 tile, bool isMirrored)
 }
 
 // Stripes around the hatch and arrows that point at it.
-static u16 platformTile(const Handover* handover, u16 column, u16 row)
+static u16 platformTile(const Platform* platform, u16 column, u16 row)
 {
-    s16 columns = handover->hatchColumns;
-    s16 besideHatch = column - handover->hatchColumn;
-    s16 aboveHatch = row - HATCH_FIRST_ROW;
+    if (row >= platform->rows || column < platform->firstColumn || column >= platform->firstColumn + platform->columns) return 0;
+    s16 columns = platform->hatchColumns;
+    s16 besideHatch = column - platform->hatchColumn;
+    s16 aboveHatch = row - platform->hatchRow;
     bool isInHatchColumns = besideHatch >= 0 && besideHatch < columns;
     if (isInHatchColumns && aboveHatch >= 0 && aboveHatch < HATCH_ROWS) return floorAttributes(FLOOR_HATCH, FALSE);
-    if (row == 0 || row == PLATFORM_ROWS - 1) return floorAttributes(FLOOR_STRIPES, FALSE);
+    if (row == 0 || row == platform->rows - 1) return floorAttributes(FLOOR_STRIPES, FALSE);
     if (besideHatch >= -1 && besideHatch <= columns && aboveHatch >= -1 && aboveHatch <= HATCH_ROWS) return floorAttributes(FLOOR_STRIPES, FALSE);
 
     bool isArrowRow = aboveHatch < -2 && (row % 3 == 1);
     if (isArrowRow && besideHatch == columns / 2 - 1) return floorAttributes(FLOOR_ARROW, FALSE);
     if (isArrowRow && besideHatch == columns / 2) return floorAttributes(FLOOR_ARROW, TRUE);
-    return floorAttributes(plateTile(column, PLATFORM_ROWS - 1 - row), FALSE);
+    return floorAttributes(plateTile(column, platform->rows - 1 - row), FALSE);
 }
 
 // The background is only 32 rows high, but it repeats. So each row is drawn just before it
@@ -2456,10 +2461,10 @@ static bool isRowDue(u16 row, u16 scroll)
 }
 
 // After the platform come empty rows.
-static void drawPlatformRow(const Handover* handover, u16 row)
+static void drawPlatformRow(const Platform* platform, u16 row)
 {
     u16 tiles[SCREEN_COLUMNS];
-    for (u16 column = 0; column < SCREEN_COLUMNS; column++) tiles[column] = row < PLATFORM_ROWS ? platformTile(handover, column, row) : 0;
+    for (u16 column = 0; column < SCREEN_COLUMNS; column++) tiles[column] = platformTile(platform, column, row);
     VDP_setTileMapDataRow(BG_A, tiles, slidingBackgroundRow(row), 0, SCREEN_COLUMNS, DMA_QUEUE_COPY);
 }
 
@@ -2467,22 +2472,27 @@ static void drawPlatformRow(const Handover* handover, u16 row)
 static void setUpHandover(Handover* handover, u16 hatchColumns)
 {
     memset(handover, 0, sizeof(*handover));
-    handover->hatchColumns = hatchColumns;
-    handover->hatchColumn = HATCH_MARGIN_COLUMNS + randomBelow(SCREEN_COLUMNS - hatchColumns - 2 * HATCH_MARGIN_COLUMNS);
+    handover->platform = (Platform) {
+        .columns = SCREEN_COLUMNS,
+        .rows = 22,
+        .hatchColumn = HATCH_MARGIN_COLUMNS + randomBelow(SCREEN_COLUMNS - hatchColumns - 2 * HATCH_MARGIN_COLUMNS),
+        .hatchColumns = hatchColumns,
+        .hatchRow = 13
+    };
     hideSprites(TICK_SPRITES, 2 * ORDER_MAX + TOWED_MAX);
 }
 
 static Vect2D_s16 hatchPlace(const Handover* handover)
 {
     return (Vect2D_s16) {
-        .x = handover->hatchColumn * BLOCK_SIZE,
-        .y = handover->scroll - (HATCH_FIRST_ROW + HATCH_ROWS) * BLOCK_SIZE
+        .x = handover->platform.hatchColumn * BLOCK_SIZE,
+        .y = handover->scroll - (handover->platform.hatchRow + HATCH_ROWS) * BLOCK_SIZE
     };
 }
 
 static bool isPlatformGone(const Handover* handover)
 {
-    return handover->scroll >= PLATFORM_ROWS * BLOCK_SIZE + SCREEN_HEIGHT;
+    return handover->scroll >= handover->platform.rows * BLOCK_SIZE + SCREEN_HEIGHT;
 }
 
 // Nothing hangs lower than this, so the hatch has passed the whole rope.
@@ -2498,7 +2508,7 @@ static void slidePlatform(Handover* handover)
     handover->scroll += PLATFORM_SPEED;
     if (isRowDue(handover->rowsDrawn, handover->scroll))
     {
-        drawPlatformRow(handover, handover->rowsDrawn);
+        drawPlatformRow(&handover->platform, handover->rowsDrawn);
         handover->rowsDrawn++;
     }
     scrollFloor(handover->scroll);
@@ -2514,7 +2524,7 @@ static bool isInHatch(const Handover* handover, Vect2D_s16 parcel)
     Vect2D_s16 hatch = hatchPlace(handover);
     s16 x = parcel.x + BLOCK_SIZE / 2 - hatch.x;
     s16 y = parcel.y + BLOCK_SIZE / 2 - hatch.y;
-    return x >= 0 && x < (s16) handover->hatchColumns * BLOCK_SIZE && y >= 0 && y < HATCH_HEIGHT;
+    return x >= 0 && x < (s16) handover->platform.hatchColumns * BLOCK_SIZE && y >= 0 && y < HATCH_HEIGHT;
 }
 
 static s16 tickOff(Handover* handover, const Order* order, u16 kind)
@@ -2568,6 +2578,28 @@ static void placeList(const Handover* handover, const Order* order)
 }
 
 // ---- The delivery note ----
+
+// Everything that was ordered and everything that arrived during one flight.
+#define NOTE_SLOTS 9
+typedef struct
+{
+    u16 ordered[NOTE_SLOTS];
+    u16 orderedCount;
+    struct { u16 kind; s16 slot; } arrived[TOWED_MAX];
+    u16 arrivedCount;
+} Delivery;
+
+static void addToDelivery(Delivery* delivery, const Order* order, const Handover* handover)
+{
+    for (u16 i = 0; i < handover->droppedCount; i++)
+    {
+        const DroppedParcel* parcel = &handover->dropped[i];
+        delivery->arrived[delivery->arrivedCount].kind = parcel->kind;
+        delivery->arrived[delivery->arrivedCount].slot = parcel->orderSlot == NOT_ORDERED ? NOT_ORDERED : (s16) delivery->orderedCount + parcel->orderSlot;
+        delivery->arrivedCount++;
+    }
+    for (u16 i = 0; i < order->count; i++) delivery->ordered[delivery->orderedCount++] = order->kinds[i];
+}
 
 // What was ordered next to what arrived. Then the stamp, which is always as proud.
 #define NOTE_COLUMNS 28
@@ -2623,11 +2655,11 @@ static void drawBigParcel(u16 palette, u16 kind, u16 column, u16 row)
             VDP_setTileMapXY(BG_A, bigParcelTile(palette, kind, x, y), column + x, row + y);
 }
 
-static void drawOrder(u16* tiles, const Order* order, u16 row)
+static void drawOrder(u16* tiles, const Delivery* delivery, u16 row)
 {
     if (row < ORDERED_ROW || row >= ORDERED_ROW + BIG_PARCEL_SIDE_TILES) return;
-    for (u16 i = 0; i < order->count * BIG_PARCEL_SIDE_TILES; i++)
-        tiles[NOTE_PARCELS_COLUMN + i] = bigParcelTile(PAL0, order->kinds[i / BIG_PARCEL_SIDE_TILES], i % BIG_PARCEL_SIDE_TILES, row - ORDERED_ROW);
+    for (u16 i = 0; i < delivery->orderedCount * BIG_PARCEL_SIDE_TILES; i++)
+        tiles[NOTE_PARCELS_COLUMN + i] = bigParcelTile(PAL0, delivery->ordered[i / BIG_PARCEL_SIDE_TILES], i % BIG_PARCEL_SIDE_TILES, row - ORDERED_ROW);
 }
 
 // The note slides in from the top, so its last row comes first.
@@ -2636,12 +2668,12 @@ static u16 noteBackgroundRow(u16 row)
     return slidingBackgroundRow(NOTE_ROWS - 1 - row);
 }
 
-static void drawNoteRow(const Order* order, u16 row)
+static void drawNoteRow(const Delivery* delivery, u16 row)
 {
     u16 tiles[NOTE_COLUMNS];
     for (u16 column = 0; column < NOTE_COLUMNS; column++) tiles[column] = noteTile(row);
     writeTexts(tiles, row);
-    drawOrder(tiles, order, row);
+    drawOrder(tiles, delivery, row);
     VDP_setTileMapDataRow(BG_A, tiles, noteBackgroundRow(row), NOTE_LEFT_COLUMN, NOTE_COLUMNS, DMA_QUEUE_COPY);
 }
 
@@ -2662,14 +2694,14 @@ static u16 nextMusicTime(u16 interval)
     return (XGM2_getElapsed() / interval + 1) * interval;
 }
 
-static void slideInNote(Stars* stars, const Order* order)
+static void slideInNote(Stars* stars, const Delivery* delivery)
 {
     u16 rowsDrawn = 0;
     for (u16 scroll = NOTE_SPEED; scroll <= NOTE_BOTTOM_Y; scroll += NOTE_SPEED)
     {
         while (rowsDrawn < NOTE_ROWS && isRowDue(rowsDrawn, scroll))
         {
-            drawNoteRow(order, NOTE_ROWS - 1 - rowsDrawn);
+            drawNoteRow(delivery, NOTE_ROWS - 1 - rowsDrawn);
             rowsDrawn++;
         }
         scrollFloor(scroll);
@@ -2683,16 +2715,17 @@ static void drawArrival(u16 kind, u16 slot, u16 row)
 }
 
 // One at a time, in time with the music. What nobody ordered is a bonus.
-static void showArrivals(Stars* stars, const Handover* handover)
+static void showArrivals(Stars* stars, const Delivery* delivery)
 {
     u16 bonusCount = 0;
     waitForMusic(stars, nextMusicTime(THEME_FRAMES_PER_BEAT));
-    for (u16 i = 0; i < handover->droppedCount; i++)
+    for (u16 i = 0; i < delivery->arrivedCount; i++)
     {
-        const DroppedParcel* parcel = &handover->dropped[i];
-        bool isOrdered = parcel->orderSlot != NOT_ORDERED;
-        if (isOrdered) drawArrival(parcel->kind, parcel->orderSlot, ARRIVED_ROW);
-        else drawArrival(parcel->kind, bonusCount++, BONUS_ROW);
+        u16 kind = delivery->arrived[i].kind;
+        s16 slot = delivery->arrived[i].slot;
+        bool isOrdered = slot != NOT_ORDERED;
+        if (isOrdered) drawArrival(kind, slot, ARRIVED_ROW);
+        else drawArrival(kind, bonusCount++, BONUS_ROW);
         playDeliverySound(isOrdered);
         waitForMusic(stars, nextMusicTime(THEME_FRAMES_PER_BEAT / 2));
     }
@@ -2751,13 +2784,13 @@ static void stampDelivered(Stars* stars, bool hasArrived)
 #define SHORTEST_LOOK_FRAMES 160
 #define THEME_END THEME_PART_START(THEME_PART_COUNT)
 #define FADE_FRAMES 16
-static void showDeliveryNote(Stars* stars, const Order* order, const Handover* handover)
+static void showDeliveryNote(Stars* stars, const Delivery* delivery)
 {
     hideSprites(0, SPRITE_COUNT);
     VDP_clearTileMapRect(BG_A, 0, 0, SCREEN_COLUMNS, BACKGROUND_ROWS);
-    slideInNote(stars, order);
-    showArrivals(stars, handover);
-    stampDelivered(stars, handover->droppedCount > 0);
+    slideInNote(stars, delivery);
+    showArrivals(stars, delivery);
+    stampDelivered(stars, delivery->arrivedCount > 0);
     probeStampCount++;
     u16 now = XGM2_getElapsed();
     waitForMusic(stars, max(THEME_END - FADE_FRAMES, now + SHORTEST_LOOK_FRAMES));
@@ -2777,9 +2810,9 @@ typedef struct
 #define DEPOT_Y (DEPOT_ROW * BLOCK_SIZE)
 #define DEPOT_ROWS 2
 
-static void addToPile(Pile* pile, const Handover* handover)
+static void addToPile(Pile* pile, const Delivery* delivery)
 {
-    for (u16 i = 0; i < handover->droppedCount; i++) pile->kinds[pile->count++] = handover->dropped[i].kind;
+    for (u16 i = 0; i < delivery->arrivedCount; i++) pile->kinds[pile->count++] = delivery->arrived[i].kind;
 }
 
 static u16 pileWidth(u16 count)
@@ -2933,6 +2966,7 @@ typedef struct
     u16 gatesLeft;
     bool isHandover;
     Handover handover;
+    Delivery delivery;
     u16 framesSinceDeparture;
     u16 parcelsHeard;
     u16 number;
@@ -3086,7 +3120,7 @@ static void updateProbes(const Flight* flight)
     probeIsHandover = flight->isHandover;
     probeHatchX = hatchPlace(&flight->handover).x;
     probeHatchY = hatchPlace(&flight->handover).y;
-    probeHatchWidth = flight->handover.hatchColumns * BLOCK_SIZE;
+    probeHatchWidth = flight->handover.platform.hatchColumns * BLOCK_SIZE;
     probeDeliveredCount = flight->handover.droppedCount;
     probeTickedCount = flight->handover.tickedCount;
     probeOrder = &flight->order;
@@ -3211,8 +3245,9 @@ static void playFlight(Stars* stars, Pile* pile, u16 number, u32 titleFrame)
         // a steady speed.
         SYS_doVBlankProcess();
     }
-    showDeliveryNote(stars, &flight.order, &flight.handover);
-    addToPile(pile, &flight.handover);
+    addToDelivery(&flight.delivery, &flight.order, &flight.handover);
+    showDeliveryNote(stars, &flight.delivery);
+    addToPile(pile, &flight.delivery);
 }
 
 static void fadeToBlack(void)
