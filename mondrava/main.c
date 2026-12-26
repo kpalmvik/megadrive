@@ -1214,19 +1214,23 @@ static void cutOffEmptyEnd(Rope* rope)
     while (rope->count > 0 && rope->parcels[rope->count - 1].kind == NO_PARCEL) rope->count--;
 }
 
-// Everything below the first gap moves up one place. Only the parcels move, not the places,
-// so the rope swings on as before.
-static void closeOneGap(Rope* rope)
+// Everything below moves up one place. Only the parcels move, not the places, so the rope
+// swings on as before.
+static void takeOffRope(Rope* rope, u16 place)
 {
-    u16 gap = 0;
-    while (gap < rope->count && rope->parcels[gap].kind != NO_PARCEL) gap++;
-    if (gap == rope->count) return;
-    for (u16 i = gap; i + 1 < rope->count; i++)
+    rope->count--;
+    for (u16 i = place; i < rope->count; i++)
     {
         rope->parcels[i].kind = rope->parcels[i + 1].kind;
         rope->parcels[i].slideFramesLeft = min(rope->parcels[i + 1].slideFramesLeft, (i + 1) * SLIDE_FRAMES_PER_LINK);
     }
-    rope->count--;
+}
+
+static void closeOneGap(Rope* rope)
+{
+    u16 gap = 0;
+    while (gap < rope->count && rope->parcels[gap].kind != NO_PARCEL) gap++;
+    if (gap < rope->count) takeOffRope(rope, gap);
 }
 
 static void placeRope(const Rope* rope, s16 playerX, s16 playerY)
@@ -2512,8 +2516,13 @@ typedef struct
     s16 x, y;
     u16 kind;
     u16 age;
-    s16 orderSlot;
 } DroppedParcel;
+
+typedef struct
+{
+    u16 kind;
+    s16 orderSlot;
+} Arrival;
 #define NOT_ORDERED -1
 
 typedef struct
@@ -2530,6 +2539,8 @@ typedef struct
     u16 rowsDrawn;
     DroppedParcel dropped[TOWED_MAX];
     u16 droppedCount;
+    Arrival arrived[TOWED_MAX];
+    u16 arrivedCount;
     bool isTicked[ORDER_MAX];
     u16 tickedCount;
 } Handover;
@@ -2677,7 +2688,8 @@ static void dropParcels(Handover* handover, const Order* order, Rope* rope)
         Vect2D_s16 place = nearestPixel(parcel);
         if (parcel->kind == NO_PARCEL || !isInHatch(handover, place)) continue;
         s16 orderSlot = tickOff(handover, order, parcel->kind);
-        handover->dropped[handover->droppedCount++] = (DroppedParcel) { .x = place.x, .y = place.y, .kind = parcel->kind, .orderSlot = orderSlot };
+        handover->dropped[handover->droppedCount++] = (DroppedParcel) { .x = place.x, .y = place.y, .kind = parcel->kind };
+        handover->arrived[handover->arrivedCount++] = (Arrival) { .kind = parcel->kind, .orderSlot = orderSlot };
         playDeliverySound(orderSlot != NOT_ORDERED);
         parcel->kind = NO_PARCEL;
     }
@@ -2715,18 +2727,17 @@ typedef struct
 {
     u16 ordered[NOTE_SLOTS];
     u16 orderedCount;
-    struct { u16 kind; s16 slot; } arrived[HANDOVERS_MAX * TOWED_MAX];
+    Arrival arrived[HANDOVERS_MAX * TOWED_MAX];
     u16 arrivedCount;
 } Delivery;
 
 static void addToDelivery(Delivery* delivery, const Order* order, const Handover* handover)
 {
-    for (u16 i = 0; i < handover->droppedCount; i++)
+    for (u16 i = 0; i < handover->arrivedCount; i++)
     {
-        const DroppedParcel* parcel = &handover->dropped[i];
-        delivery->arrived[delivery->arrivedCount].kind = parcel->kind;
-        delivery->arrived[delivery->arrivedCount].slot = parcel->orderSlot == NOT_ORDERED ? NOT_ORDERED : (s16) delivery->orderedCount + parcel->orderSlot;
-        delivery->arrivedCount++;
+        Arrival arrival = handover->arrived[i];
+        if (arrival.orderSlot != NOT_ORDERED) arrival.orderSlot += delivery->orderedCount;
+        delivery->arrived[delivery->arrivedCount++] = arrival;
     }
     for (u16 i = 0; i < order->count; i++) delivery->ordered[delivery->orderedCount++] = order->kinds[i];
 }
@@ -2853,7 +2864,7 @@ static void showArrivals(Stars* stars, const Delivery* delivery)
     for (u16 i = 0; i < delivery->arrivedCount; i++)
     {
         u16 kind = delivery->arrived[i].kind;
-        s16 slot = delivery->arrived[i].slot;
+        s16 slot = delivery->arrived[i].orderSlot;
         bool isOrdered = slot != NOT_ORDERED;
         if (isOrdered) drawArrival(kind, slot, ARRIVED_ROW);
         else 
@@ -3267,7 +3278,7 @@ static void updateProbes(const Flight* flight)
     probeHatchX = hatchPlace(&flight->handover).x;
     probeHatchY = hatchPlace(&flight->handover).y;
     probeHatchWidth = flight->handover.platform.hatchColumns * BLOCK_SIZE;
-    probeDeliveredCount = flight->handover.droppedCount;
+    probeDeliveredCount = flight->handover.arrivedCount;
     probeTickedCount = flight->handover.tickedCount;
     probeOrder = &flight->order;
     probeRope = rope;
