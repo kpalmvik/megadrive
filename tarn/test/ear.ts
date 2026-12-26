@@ -1,7 +1,4 @@
-import type { Console } from "./console.ts";
-
-// D minor pentatonic: D, F, G, A and C, as semitones above C.
-const SCALE = new Set([2, 5, 7, 9, 0]);
+import type { Buttons, Console } from "./console.ts";
 
 export class Ear {
   private readonly console: Console;
@@ -11,9 +8,9 @@ export class Ear {
   }
 
   /** Plays on and returns what was heard, as one channel between -1 and 1. */
-  listen(seconds: number) {
+  listen(seconds: number, buttons: Buttons = {}) {
     this.console.takeSound();
-    this.console.play(Math.round(seconds * 60));
+    this.console.play(Math.round(seconds * 60), buttons);
     const stereo = this.console.takeSound();
     const mono = new Float64Array(stereo.reduce((sum, part) => sum + part.length / 2, 0));
     let at = 0;
@@ -34,17 +31,21 @@ export class Ear {
     return (Math.hypot(real, imaginary) * 4) / sound.length;
   }
 
+  /** How strong a note is, as a MIDI number. */
+  note(sound: Float64Array, note: number) {
+    return this.strength(sound, 440 * 2 ** ((note - 69) / 12));
+  }
+
   /** The strongest note between two MIDI numbers, and how strong it is. */
   loudestNote(sound: Float64Array, from = 48, to = 78) {
     let best = { note: 0, strength: 0 };
     for (let note = from; note <= to; note += 0.25) {
-      const strength = this.strength(sound, 440 * 2 ** ((note - 69) / 12));
+      const strength = this.note(sound, note);
       if (strength > best.strength) best = { note, strength };
     }
     return best;
   }
 }
 
-export const isInScale = (note: number) => Number.isInteger(note) && SCALE.has(note % 12);
 export const loudness = (sound: Float64Array) => Math.sqrt(sound.reduce((sum, v) => sum + v * v, 0) / sound.length);
 export const decibels = (value: number, reference = 1) => 20 * Math.log10(Math.max(value, 1e-9) / reference);

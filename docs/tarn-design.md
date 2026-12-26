@@ -233,6 +233,17 @@ There are now four places where something wakes up when you rest: the lilies, th
 - **An even pace brings out stars instead,** those nearest the horizon first, until the Milky Way lies across the water. A star is a single dot, so it needs no dithering.
 - **The lake stops at a deep blue.** At full brightness it no longer looked like night, and the stars didn’t show. The night also stays blue, where it used to turn violet.
 
+### What the ninth playtest changed
+
+“The ‘music’ is a bit atonal and experimental.” Nothing clashed, but the notes had been picked from a scale where nothing can be wrong, and so nothing led anywhere: no tune, no home and no chords.
+
+- **The oars play a composed tune.** It has eight bars in D minor and 6/8, one bar per stroke. It climbs to one highest note, walks home and starts over.
+- **A deep note comes with every pull,** from the very first, because it's what tells you where a lone note belongs. An even pace adds the rest: the notes in between, an accompaniment, soft chords and an octave.
+- **The song waits for you.** After three seconds of still oars it comes home to D minor and rings out into silence. The next stroke starts the tune over.
+- **What wakes up plays along.** The lilies, the fireflies and the light take their notes from the chord the oars are on.
+
+The folk song “Vem kan segla förutan vind?” was considered, since it goes on to ask who can row without oars. Kristofer chose a new tune, which nobody can recognise.
+
 ### Trying it on people
 
 Build with `npm run build` in `tarn/`, hand over `tarn.html` and say nothing. Watch whether they row on after the first stroke, and whether they stop at the pond or only happen to rest there.

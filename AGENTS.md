@@ -112,6 +112,7 @@ The same ROM, frames and buttons give the same files, byte for byte. If neither 
 - **Nothing may change the whole picture's brightness quickly.** `mixSomeColours` changes one shade at a time, so a new colour takes seconds to arrive, and `glowing.test.ts` measures it.
 - **The stars are hidden in the picture from the start.** Three colours in the water palette repeat the sky's darkest ones until `starlight` changes them. Keep the pairs equal in `colours.py`, or the stars show too early.
 - **Don't load a sound driver.** The 68000 keeps the sound processor's bus so that it can play the FM chip itself.
+- **The tune is the `song` table in `main.c`,** one bar per stroke. `melody.test.ts` checks its steps, chords and ending, and `notes.test.ts` listens to the console. Taste is the owner's.
 
 ### Browser page
 

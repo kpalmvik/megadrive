@@ -1,64 +1,87 @@
 import { beforeAll, expect, test } from "vitest";
 import { buildRom } from "../build.ts";
 import { Console } from "./console.ts";
-import { decibels, Ear, isInScale } from "./ear.ts";
-import { Rower } from "./rower.ts";
+import { decibels, Ear, loudness } from "./ear.ts";
+import { left, right, Rower } from "./rower.ts";
 
-const right = { right: true };
-const QUIET_OTHER = (source: string) => source.replace(/#define THEIR_VOLUME \d+/, "#define THEIR_VOLUME 127");
-const HIGHEST_OF_YOURS = 65;
-
-let alone: Awaited<ReturnType<typeof buildRom>>;
-let together: Awaited<ReturnType<typeof buildRom>>;
+const [D2, F2] = [38, 41];
+const [A4, C5, D5] = [69, 72, 74];
+const LEAN = 1.35;
+let game: Awaited<ReturnType<typeof buildRom>>;
 
 beforeAll(async () => {
-  alone = await buildRom(QUIET_OTHER);
-  together = await buildRom();
+  game = await buildRom();
 });
 
-async function listener(game: typeof alone) {
+async function listener() {
   const rower = new Rower(await Console.switchOn(game));
-  return { rower, ear: new Ear(rower.console) };
-}
-
-test("every stroke sounds a note from the same scale, and they vary", async () => {
-  const { rower, ear } = await listener(alone);
-  const notes: number[] = [];
-  for (const buttons of [right, right, right, right, right, right]) {
-    rower.stroke(buttons, 0.3);
-    const { note, strength } = ear.loudestNote(ear.listen(0.7));
-    expect(decibels(strength)).toBeGreaterThan(-45);
-    notes.push(note);
-    rower.wait(9);
-  }
-  expect(notes.filter((note) => !isInScale(note))).toEqual([]);
-  expect(new Set(notes).size).toBeGreaterThan(2);
-});
-
-test("a note rings for seconds, fades all the way and leaves silence", async () => {
-  const { rower, ear } = await listener(alone);
-  rower.stroke(right, 0.3);
-  const first = ear.loudestNote(ear.listen(0.5));
-  const levelAfter = (seconds: number) => {
-    rower.wait(seconds);
-    return decibels(ear.strength(ear.listen(0.5), 440 * 2 ** ((first.note - 69) / 12)), first.strength);
+  rower.reachForTheFirstStroke();
+  const ear = new Ear(rower.console);
+  /** Pulls, reaches forward again, and returns what the beginning of the pull sounded like. */
+  const stroke = () => {
+    const heard = ear.listen(0.6, right);
+    ear.listen(LEAN - 0.6, right);
+    ear.listen(LEAN, left);
+    return heard;
   };
-  const [atThree, atSix, atFourteen] = [levelAfter(2), levelAfter(2.5), levelAfter(7.5)];
-  expect(atThree).toBeGreaterThan(-25);
-  expect(atSix).toBeLessThan(atThree - 5);
-  expect(atFourteen).toBeLessThan(-48);
+  return { rower, ear, stroke };
+}
+const tuneNote = (ear: Ear, sound: Float64Array) => ear.loudestNote(sound, 57, 80).note;
+
+test("each stroke plays the next note of the tune, over a deep one", async () => {
+  const { ear, stroke } = await listener();
+  const heard = [stroke(), stroke(), stroke()];
+  expect(heard.map((sound) => tuneNote(ear, sound))).toEqual([A4, C5, D5]);
+  expect(decibels(ear.note(heard[0], F2), ear.note(heard[0], A4))).toBeGreaterThan(-25);
 });
 
-test("while it waits, the light calls with a note of its own, higher and softer than yours", async () => {
-  const { rower, ear } = await listener(together);
-  rower.stroke(right, 0.3);
-  const yours = ear.loudestNote(ear.listen(0.5));
-  let theirs = { note: 0, strength: 0 };
-  for (let i = 0; i < 7; i++) {
-    const heard = ear.loudestNote(ear.listen(1), HIGHEST_OF_YOURS + 1, 80);
-    if (heard.strength > theirs.strength) theirs = heard;
+test("the last note makes room when the next one begins", async () => {
+  const { ear, stroke } = await listener();
+  stroke();
+  ear.listen(LEAN, right);
+  ear.listen(LEAN - 0.4, left);
+  const before = ear.note(ear.listen(0.4, left), C5);
+  ear.listen(0.6, right);
+  expect(decibels(ear.note(ear.listen(0.4, right), C5), before)).toBeLessThan(-15);
+});
+
+test("when the oars have been still for a while, the music comes home, and then the tune starts over", async () => {
+  const { rower, ear, stroke } = await listener();
+  stroke();
+  stroke();
+  rower.wait(2.5);
+  const waiting = ear.note(ear.listen(0.4), D2);
+  rower.wait(0.3);
+  expect(decibels(ear.note(ear.listen(0.6), D2), waiting)).toBeGreaterThan(15);
+  expect(tuneNote(ear, stroke())).toBe(A4);
+});
+
+test("the tune goes on undisturbed when something wakes up", async () => {
+  const { rower, ear, stroke } = await listener();
+  const heard = Array.from({ length: 8 }, () => tuneNote(ear, stroke()));
+  expect(rower.console.u16("probeAwake")).toBeGreaterThan(0);
+  expect(heard).toEqual([A4, C5, D5, C5, A4, 67, 64, 62]);
+});
+
+test("a hurried little stroke repeats the note instead of rushing through the tune", async () => {
+  const { ear, stroke } = await listener();
+  stroke();
+  stroke();
+  for (let i = 0; i < 4; i++) {
+    ear.listen(0.25, right);
+    ear.listen(0.25, left);
   }
-  expect(isInScale(theirs.note)).toBe(true);
-  expect(decibels(theirs.strength, yours.strength)).toBeLessThan(-3);
-  expect(decibels(theirs.strength, yours.strength)).toBeGreaterThan(-30);
+  expect([C5, D5]).toContain(tuneNote(ear, ear.listen(0.5, right)));
+});
+
+test("what you play rings for seconds, fades all the way and leaves only the water", async () => {
+  const { rower, ear } = await listener();
+  const first = ear.note(ear.listen(0.5, right), A4);
+  rower.wait(2);
+  expect(decibels(ear.note(ear.listen(0.5), A4), first)).toBeGreaterThan(-25);
+  rower.wait(9);
+  const [lapping, home] = [ear.listen(0.5), 57];
+  expect(decibels(ear.note(lapping, A4), first)).toBeLessThan(-40);
+  expect(decibels(ear.note(lapping, home), first)).toBeLessThan(-40);
+  expect(decibels(loudness(lapping))).toBeLessThan(-40);
 });

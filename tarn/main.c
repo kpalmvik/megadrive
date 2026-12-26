@@ -71,88 +71,180 @@ u16 probeNotes;
 // ---- Notes ----
 
 // The FM chip makes a tone by letting one wave bend another. Here two such pairs play together: one
-// is the body of the note, and the other a brighter one, an octave up, that fades sooner. Each wave is
-// an "operator", and the chip wants them in the order 1, 3, 2, 4. The second in each pair is heard.
+// is the body of the note, and the other a brighter one that fades sooner. Each wave is an "operator",
+// and the chip wants them in the order 1, 3, 2, 4. The second in each pair is heard.
 #define OPERATORS 4
 #define REGISTERS 6
 #define PAIRED_OPERATORS 4 // the chip's name for this way to connect them
 
-static const u8 instrument[REGISTERS][OPERATORS] = {
-    // Bends   Bends   Heard   Heard
-    {0x01, 0x04, 0x01, 0x32}, // 0x30: pitch, as a multiple of the note's, and a slight detuning
-    {0x26, 0x30, 0x04, 0x18}, // 0x40: how much quieter than full volume
-    {0x1F, 0x1F, 0x14, 0x16}, // 0x50: how fast it starts. Softer than a hammer, faster than a bow
-    {0x0B, 0x0E, 0x08, 0x0B}, // 0x60: how fast it falls at first
-    {0x06, 0x08, 0x08, 0x09}, // 0x70: how fast it then rings out. Slower than this, and the quiet end turns into
-                              // a buzz: the chip has too few steps to draw a wave that small
-    {0x34, 0x44, 0x26, 0x36}, // 0x80: where the first turns into the second
+// The rows are the registers:
+//   0x30: pitch, as a multiple of the note's
+//   0x40: how much quieter than full volume
+//   0x50: how fast it starts
+//   0x60: how fast it falls at first
+//   0x70: how fast it then rings out. Too slow, and the quiet end turns into a buzz: the chip has too few
+//         steps to draw a wave that small
+//   0x80: where the first turns into the second, and how fast it ends when the note is let go
+typedef enum { BELL, BASS, PAD } Instrument;
+static const u8 instruments[][REGISTERS][OPERATORS] = {
+    // Bends  Bends Heard Heard
+    [BELL] = {{0x01, 0x04, 0x01, 0x02}, // softer than a hammer, faster than a bow
+              {0x26, 0x30, 0x04, 0x18},
+              {0x1F, 0x1F, 0x14, 0x16},
+              {0x0B, 0x0E, 0x08, 0x0B},
+              {0x06, 0x08, 0x08, 0x09},
+              {0x34, 0x44, 0x26, 0x36}},
+    [BASS] = {{0x01, 0x01, 0x01, 0x02}, // small loudspeakers can't play the lowest notes, but they can play its octave
+              {0x22, 0x32, 0x04, 0x14},
+              {0x12, 0x12, 0x10, 0x10},
+              {0x09, 0x09, 0x07, 0x07},
+              {0x05, 0x05, 0x06, 0x06},
+              {0x26, 0x26, 0x26, 0x26}},
+    [PAD] = {{0x01, 0x01, 0x01, 0x02}, // swells like a breath
+             {0x2D, 0x32, 0x04, 0x16},
+             {0x08, 0x08, 0x08, 0x08},
+             {0x05, 0x05, 0x05, 0x05},
+             {0x07, 0x07, 0x07, 0x07},
+             {0x16, 0x16, 0x16, 0x16}},
 };
 
-// Two notes in three are still ringing when the next one comes, so you and the light have three channels each.
-#define CHANNELS_EACH 3
-typedef enum { YOU, LIGHT } Player;
-
-#define YOUR_VOLUME 0 // these count downwards from the loudest, in steps of 0.75 dB
-#define SOFTLY 8
+// One for each of the chip's channels. The tune has two, so that a note can fade while the next one begins.
+typedef enum { TUNE, TUNE_TOO, DEEP, LOW, HIGH, SPARKLE, VOICES } Voice;
+static const u8 instrumentOf[VOICES] = {BELL, BELL, BASS, PAD, PAD, BELL};
 
 // The chip numbers its channels 0, 1, 2 in each of two halves, but 0, 1, 2, 4, 5, 6 when starting notes.
-static void setOperator(u16 half, u16 channel, u16 which, u16 reg, u8 value) {
-    YM2612_writeReg(half, reg + which * 4 + channel, value);
+#define HALF(voice) ((voice) > DEEP)
+#define CHANNEL(voice) ((voice) > DEEP ? (voice) - 3 : (voice))
+#define KEY(voice) ((voice) > DEEP ? (voice) + 1 : (voice))
+
+static void setOperator(Voice voice, u16 which, u16 reg, u8 value) {
+    YM2612_writeReg(HALF(voice), reg + which * 4 + CHANNEL(voice), value);
 }
 
 static void tuneInstruments(void) {
     // The FM chip belongs to the sound processor, which has nothing to do here. So we keep its bus.
     Z80_requestBus(TRUE);
-    for (u16 half = 0; half < 2; half++)
-        for (u16 channel = 0; channel < CHANNELS_EACH; channel++) {
-            for (u16 row = 0; row < REGISTERS; row++)
-                for (u16 which = 0; which < OPERATORS; which++) setOperator(half, channel, which, 0x30 + row * 0x10, instrument[row][which]);
-            YM2612_writeReg(half, 0xB0 + channel, PAIRED_OPERATORS);
-            YM2612_writeReg(half, 0xB4 + channel, 0xC0); // both loudspeakers
-        }
+    for (Voice voice = 0; voice < VOICES; voice++) {
+        for (u16 row = 0; row < REGISTERS; row++)
+            for (u16 which = 0; which < OPERATORS; which++) setOperator(voice, which, 0x30 + row * 0x10, instruments[instrumentOf[voice]][row][which]);
+        YM2612_writeReg(HALF(voice), 0xB0 + CHANNEL(voice), PAIRED_OPERATORS);
+        YM2612_writeReg(HALF(voice), 0xB4 + CHANNEL(voice), 0xC0); // both loudspeakers
+    }
 }
 
-// Notes are numbered in semitones, as in MIDI: 69 is the A at 440 Hz.
-static void playNote(Player player, u16 note, u16 quieter) {
-    static const u16 pitches[12] = {644, 682, 723, 766, 811, 859, 910, 965, 1022, 1083, 1147, 1215};
-    static u8 next[2];
-    const u16 channel = next[player];
-    next[player] = channel == CHANNELS_EACH - 1 ? 0 : channel + 1;
-    const u16 octave = divu(note, 12) - 1, pitch = pitches[modu(note, 12)];
-    const u8 key = player == LIGHT ? channel | 4 : channel;
+static void letGo(Voice voice) {
+    YM2612_writeReg(0, 0x28, KEY(voice));
+}
 
-    YM2612_writeReg(0, 0x28, key); // let go of the channel's last note
+// Notes are numbered in semitones, as in MIDI: 69 is the A at 440 Hz. The volume counts downwards from the
+// loudest, in steps of 0.75 dB.
+static void playNote(Voice voice, u16 note, u16 quieter) {
+    static const u16 pitches[12] = {644, 682, 723, 766, 811, 859, 910, 965, 1022, 1083, 1147, 1215};
+    const u16 octave = divu(note, 12) - 1, pitch = pitches[modu(note, 12)];
+    letGo(voice);
     for (u16 which = 2; which < OPERATORS; which++)
-        setOperator(player, channel, which, 0x40, min(instrument[1][which] + quieter, 127));
-    YM2612_writeReg(player, 0xA4 + channel, octave << 3 | pitch >> 8);
-    YM2612_writeReg(player, 0xA0 + channel, pitch & 0xFF);
-    YM2612_writeReg(0, 0x28, 0xF0 | key);
+        setOperator(voice, which, 0x40, min(instruments[instrumentOf[voice]][1][which] + quieter, 127));
+    YM2612_writeReg(HALF(voice), 0xA4 + CHANNEL(voice), octave << 3 | pitch >> 8);
+    YM2612_writeReg(HALF(voice), 0xA0 + CHANNEL(voice), pitch & 0xFF);
+    YM2612_writeReg(0, 0x28, 0xF0 | KEY(voice));
     probeNotes++;
 }
 
 static u16 harmony = FIRST_HARMONY;
 
-// The oars are a music box. There are four notes along their way, two when you pull and two when
-// you reach forward, and harmony decides how many of them you hear. So the song always keeps your pace.
-// All the notes come from one scale, D F G A C, so nothing you play can be wrong.
-#define SONG_STROKES 8
-static const u8 song[SONG_STROKES][4] = {
-    {62, 57, 65, 69}, {65, 60, 69, 72}, {60, 55, 67, 62}, {57, 60, 65, 60},
-    {62, 65, 69, 74}, {65, 69, 72, 69}, {55, 62, 74, 67}, {60, 65, 69, 62},
+// The oars are a music box, and each stroke is a bar of 6/8, the old rhythm of rowing songs: long, short,
+// long, short. So the song always keeps your pace, and harmony decides how much of it you hear.
+#define FILL 0x80 // accompaniment, while the tune holds its note
+#define SILENT 0
+typedef struct {
+    u8 deep;
+    u8 chord[2];
+    u8 notes[4]; // when you pull, on the way, when you reach forward, and on the way
+    u8 call;     // the light's note
+} Bar;
+#define BARS 8
+static const Bar song[BARS] = {
+    {41, {53, 57}, {69, 70, 72, 69}, 77},               // F
+    {45, {53, 57}, {72, 65 | FILL, 72, 65 | FILL}, 77}, // F, over its third
+    {46, {53, 62}, {74, 76, 77, 74}, 77},               // B flat, and the highest note
+    {48, {52, 64}, {72, 67 | FILL, 72, 70}, 76},        // C
+    {41, {53, 60}, {69, 69, 72, 69}, 77},               // F
+    {46, {50, 58}, {67, 58 | FILL, 62, 58 | FILL}, 74}, // G minor, over its third
+    {45, {52, 61}, {64, 64, 57, 61}, 76},               // A, which wants to go home
+    {38, {53, 57}, {62, 57 | FILL, 62, SILENT}, 74},    // D minor, which is home
 };
-typedef enum { PULL_BEGINS, HALFWAY_BACK, REACH_BEGINS, HALFWAY_FORWARD } Moment;
-#define DEEP_NOTE_FROM 7
+#define HOME (&song[BARS - 1])
+static const Bar *bar = HOME;
+static bool isAtRest = TRUE; // the song has come home, and starts over with the next stroke
+static u16 lastNote;
+static bool lightWantsToCall;
+
+typedef enum { PULL_BEGINS, ON_THE_WAY_BACK, REACH_BEGINS, ON_THE_WAY_FORWARD } Moment;
+#define FILLS_FROM 5
+#define CHORDS_FROM 7
 #define OCTAVE_FROM 10
+#define HIGHEST_WITH_OCTAVE 69
+
+#define SOFTLY 8
+#define DEEP_VOLUME 12
+#define CHORD_VOLUME 24
+#define FILL_VOLUME 16
+#define OCTAVE_VOLUME 24
+#define CALL_VOLUME 12
+
+static void playTune(u16 note, u16 quieter) {
+    static Voice voice;
+    letGo(voice);
+    voice = voice == TUNE ? TUNE_TOO : TUNE;
+    playNote(voice, note, quieter);
+    lastNote = note;
+}
+
+static void playChord(u16 quieter) {
+    playNote(LOW, bar->chord[0], quieter);
+    playNote(HIGH, bar->chord[1], quieter);
+}
+
+// Whatever wakes up takes its notes from the chord that the oars are on, so it always fits.
+static u16 noteOfTheChord(u16 which) {
+    return bar->chord[which & 1] + 12 * (which >> 1);
+}
+
+static void comeToRest(void) {
+    isAtRest = TRUE;
+    bar = HOME;
+    letGo(SPARKLE);
+    playNote(DEEP, bar->deep, DEEP_VOLUME + 4);
+    playChord(CHORD_VOLUME);
+    playTune(lastNote < 67 ? 62 : 69, SOFTLY);
+}
+
+static void nextBar(bool wasFullStroke) {
+    if (isAtRest) bar = song;
+    else if (wasFullStroke) bar = bar == HOME ? song : bar + 1;
+    isAtRest = FALSE;
+}
 
 static void playMusicBox(Moment moment) {
-    static const u8 heardFrom[] = {0, 3, 1, 5};
-    static u16 stroke = SONG_STROKES - 1;
-    if (moment == PULL_BEGINS) stroke = (stroke + 1) & (SONG_STROKES - 1);
-    if (harmony < heardFrom[moment]) return;
-    const u16 note = song[stroke][moment];
-    playNote(moment < REACH_BEGINS ? YOU : LIGHT, note, moment == PULL_BEGINS ? YOUR_VOLUME : SOFTLY + 2);
-    if (moment == PULL_BEGINS && harmony >= DEEP_NOTE_FROM) playNote(YOU, stroke & 1 ? 41 : 38, 6);
-    if (moment == REACH_BEGINS && harmony >= OCTAVE_FROM) playNote(LIGHT, note + 12, SOFTLY + 12);
+    static const u8 heardFrom[] = {0, 3, 1, 3}, volumes[] = {0, 8, 4, 8};
+    const u16 note = bar->notes[moment] & ~FILL;
+    const bool isFill = bar->notes[moment] & FILL;
+    if (moment == PULL_BEGINS) {
+        letGo(SPARKLE);
+        playNote(DEEP, bar->deep, DEEP_VOLUME);
+        if (harmony >= CHORDS_FROM) playChord(CHORD_VOLUME);
+    }
+    const bool callsNow = moment == REACH_BEGINS && lightWantsToCall;
+    if (callsNow) playNote(SPARKLE, bar->call, CALL_VOLUME);
+    lightWantsToCall = lightWantsToCall && !callsNow;
+    if (note == SILENT || harmony < (isFill ? FILLS_FROM : heardFrom[moment])) return;
+    if (isFill) {
+        playNote(SPARKLE, note, FILL_VOLUME);
+        return;
+    }
+    playTune(note, volumes[moment]);
+    const bool isOnTheBeat = moment == PULL_BEGINS || moment == REACH_BEGINS;
+    if (isOnTheBeat && !callsNow && harmony >= OCTAVE_FROM && note <= HIGHEST_WITH_OCTAVE) playNote(SPARKLE, note + 12, OCTAVE_VOLUME);
 }
 
 // The other sound chip makes noise, which is what water sounds like. 15 is silent.
@@ -286,8 +378,8 @@ static u16 leanStep(void) {
     return divu(times(FULL_SWEEP, tick), QUICKEST_LEAN + harmony * SLOWER_PER_HARMONY);
 }
 
-static bool passesTheMiddle(u16 from, u16 to) {
-    return (from < FULL_SWEEP / 2) != (to < FULL_SWEEP / 2);
+static bool passes(u16 mark, u16 from, u16 to) {
+    return (from < mark) != (to < mark);
 }
 
 static void beginStroke(void) {
@@ -301,6 +393,7 @@ static void beginStroke(void) {
     pullBegan = you.oars;
     isAlone = FALSE;
     addSwirl();
+    nextBar(wasFull);
     playMusicBox(PULL_BEGINS);
     splash(9);
     rippleReach = 0;
@@ -318,7 +411,7 @@ static void leanBack(void) {
     pullTime += tick;
     const u16 before = you.oars;
     you.oars = pullEnded = min(before + leanStep(), FULL_SWEEP);
-    if (passesTheMiddle(before, you.oars)) playMusicBox(HALFWAY_BACK);
+    if (passes(FULL_SWEEP * 2 / 3, before, you.oars)) playMusicBox(ON_THE_WAY_BACK);
     you.rest = sinceYouRowed = 0;
 }
 
@@ -326,7 +419,7 @@ static void reachForward(void) {
     const u16 before = you.oars, step = leanStep();
     you.oars = before > step ? before - step : 0;
     if (before == pullEnded && before > FULL_SWEEP / 2) playMusicBox(REACH_BEGINS);
-    if (passesTheMiddle(before, you.oars)) playMusicBox(HALFWAY_FORWARD);
+    if (passes(FULL_SWEEP / 3, before, you.oars)) playMusicBox(ON_THE_WAY_FORWARD);
 }
 
 static void rowYourBoat(bool leansLeft, bool leansRight) {
@@ -337,6 +430,20 @@ static void rowYourBoat(bool leansLeft, bool leansRight) {
     you.isPulling = FALSE;
     you.rest = min(you.rest + tick, GLIDE);
     if (leansLeft && !leansRight && you.oars) reachForward();
+}
+
+// The song waits for you. But if the oars stay still, it doesn't leave you hanging on a chord that wants to move.
+#define WAITS_FOR SECONDS(3)
+#define RINGS_FOR SECONDS(6) // before the notes get so weak that the chip draws them as a faint buzz
+
+static void listenForAPause(void) {
+    static u16 oarsBefore, stillFor;
+    const u16 before = stillFor;
+    stillFor = you.oars == oarsBefore ? min(stillFor + tick, WAITS_FOR + RINGS_FOR) : 0;
+    oarsBefore = you.oars;
+    if (stillFor >= WAITS_FOR && !isAtRest) comeToRest();
+    if (stillFor == WAITS_FOR + RINGS_FOR && before < stillFor)
+        for (Voice voice = TUNE; voice < SPARKLE; voice++) letGo(voice);
 }
 
 static void glide(void) {
@@ -427,7 +534,7 @@ static s16 invite(void) {
     const bool wasClose = step < INVITATION / 2;
     step = step + tick >= INVITATION ? 0 : step + tick;
     const bool isClose = step < INVITATION / 2;
-    if (isClose != wasClose) playNote(LIGHT, isClose ? 69 : 74, SOFTLY);
+    if (isClose != wasClose) playNote(SPARKLE, isClose ? 69 : 74, SOFTLY);
     const bool hadShown = waited >= SHOWS_HOW;
     waited = min(waited + tick, SHOWS_HOW);
     if (waited == SHOWS_HOW && !hadShown) helping = 0;
@@ -436,12 +543,13 @@ static s16 invite(void) {
 
 static void wakeUp(u16 which) {
     // Each lily and each firefly has a note.
-    static const u8 rising[IN_A_GROUP] = {57, 60, 62, 65, 69, 72, 74}, dancing[IN_A_GROUP] = {74, 69, 72, 65, 69, 62, 65};
+    static const u8 rising[IN_A_GROUP] = {0, 1, 2, 3, 2, 3, 4}, dancing[IN_A_GROUP] = {5, 4, 3, 5, 2, 4, 3};
+    static const u8 voices[] = {TUNE, SPARKLE, TUNE_TOO};
     const u16 before = waking;
     waking = waking > tick ? waking - tick : 0;
     const u16 was = divu(WAKING - before, ONE_BY_ONE), now = divu(WAKING - waking, ONE_BY_ONE);
     if ((which != LILIES && which != FIREFLIES) || now == was || !now || now > IN_A_GROUP) return;
-    playNote(now & 1 ? LIGHT : YOU, (which == LILIES ? rising : dancing)[now - 1], SOFTLY);
+    playNote(isAtRest ? voices[modu(now, 3)] : SPARKLE, noteOfTheChord((which == LILIES ? rising : dancing)[now - 1]), SOFTLY);
 }
 
 static void beginToWake(u16 which) {
@@ -450,11 +558,8 @@ static void beginToWake(u16 which) {
     isAwake[which] = TRUE;
     awake++;
     if (which != HOUSE && which != SWANS) return;
-    // The house and the swans have a whole chord.
-    playNote(YOU, which == HOUSE ? 50 : 53, 4);
-    playNote(LIGHT, 65, SOFTLY);
-    playNote(LIGHT, 69, SOFTLY);
-    playNote(LIGHT, 74, SOFTLY);
+    playChord(SOFTLY);
+    playNote(SPARKLE, bar->call, SOFTLY);
 }
 
 // A place you have rowed past is a whole lap away.
@@ -498,7 +603,9 @@ static void moveTheLight(void) {
     const bool isCalling = hasRowed && !waking && nextPlace() < PLACES;
     if (!isCalling || light.sinceItCalled < SECONDS(5)) return;
     light.sinceItCalled = 0;
-    playNote(LIGHT, 74, SOFTLY + 4);
+    // While you row, it waits for the song to make room.
+    if (isAtRest) playNote(SPARKLE, bar->call, CALL_VOLUME);
+    else lightWantsToCall = TRUE;
 }
 
 static s16 lightX(void) {
@@ -908,6 +1015,7 @@ int main(bool hard) {
     while (TRUE) {
         listenToThePad();
         glide();
+        listenForAPause();
         comeRound();
         moveTheLight();
         letTheNightFall();
