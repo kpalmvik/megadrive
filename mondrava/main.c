@@ -2286,6 +2286,15 @@ static void setUpTunnel(Tunnel* tunnel, u32 titleFrame, bool isAfterTitle)
     for (u16 i = 0; i < TUNNEL_PARCELS; i++) hideFlying(&tunnel->parcels[i]);
 }
 
+// SGDK moves the colours a step closer in every vertical blank, while the game goes on.
+static void fadeToBayColors(void)
+{
+    u16 colors[16 + 32];
+    memcpy(colors, gameColors, sizeof(gameColors));
+    memcpy(&colors[16], bayColors, sizeof(bayColors));
+    PAL_fadeTo(paletteColor(PAL0, 0), paletteColor(FLOOR_PALETTE, 15), colors, BAY_SETTLE_FRAMES, TRUE);
+}
+
 // The floor is drawn in black first. Then the colours fade in, and the VDP does the
 // rest: no tile has to change. The title's letters become the paint on the floor.
 static void openTunnel(const Tunnel* tunnel)
@@ -2297,10 +2306,7 @@ static void openTunnel(const Tunnel* tunnel)
     PAL_setPalette(FLOOR_PALETTE, palette_black, CPU);
     drawFloor();
     scrollFloor(0);
-    u16 colors[16 + 32];
-    memcpy(colors, gameColors, sizeof(gameColors));
-    memcpy(&colors[16], bayColors, sizeof(bayColors));
-    PAL_fadeTo(paletteColor(PAL0, 0), paletteColor(FLOOR_PALETTE, 15), colors, BAY_SETTLE_FRAMES, TRUE);
+    fadeToBayColors();
 }
 
 // ---- The handover ----
@@ -2530,6 +2536,13 @@ static u16 bigParcelTile(u16 kind, u16 column, u16 row)
     return TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, BIG_PARCEL_TILES + kind * TILES_PER_BIG_PARCEL + column * BIG_PARCEL_SIDE_TILES + row);
 }
 
+static void drawBigParcel(u16 kind, u16 column, u16 row)
+{
+    for (u16 y = 0; y < BIG_PARCEL_SIDE_TILES; y++)
+        for (u16 x = 0; x < BIG_PARCEL_SIDE_TILES; x++)
+            VDP_setTileMapXY(BG_A, bigParcelTile(kind, x, y), column + x, row + y);
+}
+
 static void drawOrder(u16* tiles, const Order* order, u16 row)
 {
     if (row < ORDERED_ROW || row >= ORDERED_ROW + BIG_PARCEL_SIDE_TILES) return;
@@ -2586,9 +2599,7 @@ static void slideInNote(Stars* stars, const Order* order)
 
 static void drawArrival(u16 kind, u16 slot, u16 row)
 {
-    for (u16 y = 0; y < BIG_PARCEL_SIDE_TILES; y++)
-        for (u16 x = 0; x < BIG_PARCEL_SIDE_TILES; x++)
-            VDP_setTileMapXY(BG_A, bigParcelTile(kind, x, y), NOTE_LEFT_COLUMN + NOTE_PARCELS_COLUMN + slot * BIG_PARCEL_SIDE_TILES + x, noteBackgroundRow(row + y));
+    drawBigParcel(kind, NOTE_LEFT_COLUMN + NOTE_PARCELS_COLUMN + slot * BIG_PARCEL_SIDE_TILES, noteBackgroundRow(row));
 }
 
 // One at a time, in time with the music. What nobody ordered is a bonus.
