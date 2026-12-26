@@ -1293,13 +1293,15 @@ static void hideCorner(void)
 
 // ---- Rocks ----
 
-// Rocks and falling parcels all move at the same speed, because it's the ship that
-// flies past them.
+// A fix16 counts in 1/64 pixels, so a rock can move by less than a whole pixel per frame. It
+// only holds values up to 512, which is enough here because the field never scrolls sideways.
 typedef struct
 {
     s16 x, y;
     u16 kind;
     bool hasHit;
+    fix16 exactX, exactY;
+    fix16 speedX, speedY;
 } Rock;
 
 typedef struct
@@ -1392,8 +1394,11 @@ static void sendRock(Rocks* rocks, const Parcel* falling, s16 middleX, u16 up)
     Rock new = {
         .x = middleX - ROCK_SIZE / 2,
         .y = -ROCK_SIZE - up,
-        .kind = randomBelow(ROCK_KINDS)
+        .kind = randomBelow(ROCK_KINDS),
+        .speedY = FIX16(FALL_SPEED)
     };
+    new.exactX = FIX16(new.x);
+    new.exactY = FIX16(new.y);
     if (new.x <= -ROCK_SIZE || new.x >= SCREEN_WIDTH || !isClearOfParcels(&new, falling)) return;
     for (u16 i = 0; i < ROCK_COUNT; i++)
     {
@@ -1434,9 +1439,17 @@ static void sendFormation(Rocks* rocks, const Parcel* falling, u16 part)
     rocks->distanceToNext = formation->length + density[part].gap + rocks->extraGap;
 }
 
+static void moveRock(Rock* rock)
+{
+    rock->exactX += rock->speedX;
+    rock->exactY += rock->speedY;
+    rock->x = rock->exactX >> FIX16_FRAC_BITS;
+    rock->y = rock->exactY >> FIX16_FRAC_BITS;
+}
+
 static void moveRocks(Rocks* rocks, const Parcel* falling, u16 musicTime)
 {
-    for (u16 i = 0; i < ROCK_COUNT; i++) if (rocks->rocks[i].y < SCREEN_HEIGHT) rocks->rocks[i].y += FALL_SPEED;
+    for (u16 i = 0; i < ROCK_COUNT; i++) if (rocks->rocks[i].y < SCREEN_HEIGHT) moveRock(&rocks->rocks[i]);
     rocks->distanceToNext -= FALL_SPEED;
     if (rocks->distanceToNext <= 0 && musicTime < LAST_ARRIVAL_TIME) sendFormation(rocks, falling, themePart(musicTime));
 }

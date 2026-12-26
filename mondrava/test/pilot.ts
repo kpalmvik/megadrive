@@ -14,8 +14,9 @@ const ROCK_REACH = 11;
 export const ROCK_COUNT = 16;
 const TOWED_MAX = 8;
 const TOWED_PARCEL_BYTES = 20;
-export const ROCK_BYTES = 8;
+export const ROCK_BYTES = 16;
 const FIX32 = 1024;
+const FIX16 = 64;
 const GATE_HEIGHT = 24;
 const GATE_BYTES = 10;
 const SUBPIXELS = 256;
@@ -23,8 +24,9 @@ const THING_WIDTH = 8;
 
 type Thing = { x: number; y: number };
 type Towed = Thing & { speedX: number; speedY: number };
+type Rock = Thing & { speedX: number; speedY: number };
 type Gate = { y: number; openingX: number; openingWidth: number; slideSpeed: number };
-type Situation = { ship: Thing; rope: Towed[]; rocks: Thing[]; gate?: Gate };
+type Situation = { ship: Thing; rope: Towed[]; rocks: Rock[]; gate?: Gate };
 
 export function gateOnScreen(game: Console): Gate | undefined {
   const gate = game.behindPointer("probeGate", GATE_BYTES);
@@ -51,7 +53,12 @@ function look(game: Console): Situation {
     })),
     rocks: Array.from({ length: ROCK_COUNT }, (_, i) => i * ROCK_BYTES)
       .filter((at) => rocks.readUInt8(at + 6) === 0 && rocks.readInt16BE(at + 2) < 224)
-      .map((at) => ({ x: rocks.readInt16BE(at) + 4, y: rocks.readInt16BE(at + 2) + 4 })),
+      .map((at) => ({
+        x: rocks.readInt16BE(at) + 4,
+        y: rocks.readInt16BE(at + 2) + 4,
+        speedX: rocks.readInt16BE(at + 12) / FIX16,
+        speedY: rocks.readInt16BE(at + 14) / FIX16,
+      })),
     gate: gateOnScreen(game),
   };
 }
@@ -126,7 +133,7 @@ function costOfFlyingTo(x: number, situation: Situation, protectsRope: boolean) 
       if (protectsRope) for (const parcel of rope) cost += dangerOfGate(parcel, situation.gate, frame);
     }
     for (const rock of situation.rocks) {
-      const fallen = { x: rock.x, y: rock.y + frame * FALL_SPEED };
+      const fallen = { x: rock.x + frame * rock.speedX, y: rock.y + frame * rock.speedY };
       if (fallen.y < ship.y - 24 || fallen.y > ship.y + 110) continue;
       cost += danger(ship, fallen, 4);
       if (protectsRope) for (const parcel of rope) cost += danger(parcel, fallen, 4);
