@@ -18,9 +18,13 @@ Run these in the game's folder, such as `mondrava/`:
 npm ci          # once, and after dependency changes
 npm run build   # writes mondrava.bin and mondrava.html
 npm run music title   # compiles res/title.mml to res/title.vgm, run it before build
+npm test        # plays the real ROM in an emulator, no browser needed
+npm run screenshots   # updates title.png and screenshot.png
 ```
 
-There is no test, lint or CI setup yet. Don't report a change as tested because it builds.
+There is no lint or CI setup yet. Don't report a change as tested because it builds.
+
+The tests in `mondrava/test/` build the ROM from `main.c`, press buttons and read the `probe*` variables. `console.ts` is the emulated console. `pilot.ts` flies by itself and can protect either the ship or the whole rope, so use it to check that a flight is fair. It simulates the rope with a copy of the physics and sizes in `main.c`, so change both together. After changing a test, break the game on purpose and check that it fails.
 
 ## Generated files
 
@@ -44,6 +48,7 @@ There is no test, lint or CI setup yet. Don't report a change as tested because 
 
 - **Refactoring, renaming or comments:** builds are reproducible, so compare `shasum mondrava.bin` before and after. The same hash means the same game. A different hash after extracting functions isn't necessarily wrong, but needs [a replay](docs/structuring-code.md#proving-that-nothing-changed). The exception is recompiled music: `mmlc` embeds its own build time, so another build of it changes a few bytes of the ROM.
 - **Behaviour:** run `mondrava.html` in headless Chrome, press real keys and look at screenshots. The game starts on the title screen, so press Enter first. `probeFrame` stays 0 until play begins.
+- **Rules:** add or change a test in `test/`. `buildRom` takes a function that edits the source first, for example to remove the rocks.
 - **Speed:** measure it in Node, as described in [the design guide](docs/designing-a-game.md#measuring-in-node). Look at the worst frame. `SYS_getCPULoad()` misses work done during the vertical blank.
 - **Game state:** `main.c` copies it into the `probe*` variables, which exist only for tests. Keep them, and keep `probeMagic`.
 - **Sound:** you can't hear it. Record each channel with `tools/record_music.py`, see "Measuring the music" in the README. It hears the title music unless you add `--press-start`. Measure levels and pitches, say that you did, and leave taste to the owner.
@@ -53,39 +58,9 @@ There is no test, lint or CI setup yet. Don't report a change as tested because 
 
 Each game has two: `title.png` shows the title screen and `screenshot.png` shows play. Every commit that changes how a game looks must also update them, in the same commit. The README shows only the current look, and git history keeps the old ones.
 
-1. Run `npm run build`, so the ROM matches the code you are committing.
-2. Capture the ROM with the script below, which overwrites both pictures in the game's folder. Don't add dated or numbered copies.
-3. Look at both pictures. `title.png` should show all the letters in place and PRESS START. `screenshot.png` should show the ship towing seven parcels on a swinging rope among the rocks. The change should be visible in the one it affects. If not, adjust the frames and buttons.
-4. Check that the README shows both, title first, right after the paragraph that introduces the game, and that their alt texts still describe them. Add any that is missing: `![What the picture shows](mondrava/title.png)`.
-
-Install the emulator packages in a temporary folder, as described in [the design guide](docs/designing-a-game.md#measuring-in-node). Save this there as `screenshot.mjs` and run `node screenshot.mjs /path/to/mondrava.bin /path/to/megadrive/mondrava`:
-
-```js
-import { readFileSync, writeFileSync } from "node:fs";
-import { LibretroHost } from "romdev-core-host";
-import { core } from "romdev-core-gpgx";
-
-const [rom, folder] = process.argv.slice(2);
-const host = new LibretroHost({ log() {} });
-await host.loadCore(core.jsPath, core.wasmPath);
-await host.loadMedia({ platform: "genesis", bytes: readFileSync(rom), name: "game.md" });
-const play = (frames, buttons = {}) => {
-  host.setInput({ ports: [buttons] });
-  host.stepFrames(frames);
-};
-const capture = (name) => writeFileSync(`${folder}/${name}`, Buffer.from(host.screenshot().pngBase64, "base64"));
-play(120);
-capture("title.png");
-play(2, { start: true });
-play(398);
-play(43, { right: true });
-play(33);
-play(22, { left: true });
-play(18, { right: true });
-play(16, { left: true });
-play(60, { right: true });
-capture("screenshot.png");
-```
+1. Run `npm run screenshots`. It builds the ROM and overwrites both pictures. Don't add dated or numbered copies.
+2. Look at both pictures. `title.png` should show all the letters in place and PRESS START. `screenshot.png` should show the ship towing seven parcels on a swinging rope among the rocks. The change should be visible in the one it affects. If not, adjust the frames and buttons in `screenshots.ts`.
+3. Check that the README shows both, title first, right after the paragraph that introduces the game, and that their alt texts still describe them. Add any that is missing: `![What the picture shows](mondrava/title.png)`.
 
 The same ROM, frames and buttons give the same files, byte for byte. If neither file changes, either the look didn't change or the pictures miss it.
 

@@ -42,18 +42,18 @@ async function resourcesHeader() {
   return `#include <genesis.h>\n${(await Promise.all(declarations)).join("\n")}`;
 }
 
-async function buildRom() {
+export async function buildRom(change = (source: string) => source) {
   const header = await resourcesHeader();
   await writeFile(path("resources.h"), header);
   const result = await buildGenesisC({
-    sources: { "main.c": await readFile(path("main.c"), "utf8") },
+    sources: { "main.c": change(await readFile(path("main.c"), "utf8")) },
     headers: { "resources.h": header, "letters.h": await readFile(path("letters.h"), "utf8") },
   });
   if (!result.ok || !result.binary) {
     const errors = result.log.split("\n\nAnalyzing compilation unit")[0];
     throw new Error(`Compiling failed (${result.stage}):\n${errors}`);
   }
-  return Buffer.from(finalizeGenesisRom(result.binary));
+  return { rom: Buffer.from(finalizeGenesisRom(result.binary)), symbols: result.symbols as string };
 }
 
 async function emulatorCore() {
@@ -86,7 +86,7 @@ export async function renderPage(rom: Buffer) {
 
 if (import.meta.main) {
   try {
-    const rom = await buildRom();
+    const { rom } = await buildRom();
     const page = await renderPage(rom);
     await writeFile(path("mondrava.bin"), rom);
     await writeFile(path("mondrava.html"), page);

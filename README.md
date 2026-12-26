@@ -47,8 +47,14 @@ A rock cuts the rope where it hits. The game stops for a moment and shows the ro
 | [page.html](mondrava/page.html) | Template for the browser page |
 | [build.ts](mondrava/build.ts) | Turns all of this into the ROM and the page |
 | [music.ts](mondrava/music.ts) | Compiles an `.mml` tune to `.vgm` |
+| [test/](mondrava/test/) | Tests that play the real ROM in an emulator, and a simulated pilot that flies by itself |
+| [screenshots.ts](mondrava/screenshots.ts) | Takes the two pictures above |
 
 [Structuring the code](docs/structuring-code.md) explains when to split `main.c` or refactor it, and what that costs on this console.
+
+### Testing
+
+`npm test` builds the ROM and plays it without a browser, about twenty times faster than real time. The tests press buttons and read the game's own variables from the console's memory. A simulated pilot tries a dozen ways to steer, looks a second ahead and picks the best one. If it protects only the ship, the rocks hit it about eleven times a minute. If it protects the rope too, it's almost never hit. That difference is the skill the game is about.
 
 ### Changing the music
 
@@ -113,7 +119,6 @@ Keep the core and the recordings outside the repo, or delete them afterwards.
 ## Known gaps
 
 - It has only run in one emulator, Genesis Plus GX. It's untested in others and on real hardware.
-- There are no automated tests in the repo. Earlier test scripts were throwaway.
 - The build can't import images yet, only music and WAV files. It also compiles only `main.c`.
 - The parcels can't be delivered yet, so there's nothing to win by keeping them.
 - The rope doesn't affect how the ship flies, only how high up the screen it is.
