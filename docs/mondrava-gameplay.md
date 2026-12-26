@@ -4,44 +4,83 @@
 
 You fly for Mondrava, an interplanetary shipping company with a grand name and hopeless service. Parcels trail behind you on a long, heavy rope. You steer left and right, and that's all the controls there are.
 
-This describes the game we're building towards, as of 26 December 2026. All of it is [built](#what-exists-today), but only the first step has been judged by playing. The rest is a guess until then.
+This describes the game we're building towards, as of 26 December 2026. A first version is [built and played](#what-exists-today). It works, but it's boring, so the plan has changed. Everything marked *new* is an idea that isn't built or tested yet. The owner wants to try shifting asteroids, drop-offs along the way, matching parcels, power-ups and less epic music. How they work in detail is only a suggestion.
+
+## What the first playtest showed
+
+The owner played the whole journey. The controls are responsive, nothing lags, and catching and swinging feel right. The best parts are **swinging the rope** and **the cuts and near misses**. The rest is "a 30 minute chore to drive through the countryside". It really lasts ten minutes.
+
+- **You're done before it starts.** The hangar throws a parcel at you about every half second, so the order is often complete before you reach space.
+- **After that you can only lose.** There's nothing to gain, and a lost parcel is sent again for free. The rope is the best thing in the game, but only a weakness to protect.
+- **The best move is to sit still.** A simulated pilot who only moves to fetch what's missing or avoid a rock kept still for 95% of the first flight, 84% of the third, 78% of the fifth and 56% of the seventh.
+- **It repeats.** Flights differ in numbers, not in what you see or do. The music repeats even more.
+- **The hangar explodes for no visible reason.**
+
+What's missing is tension: something has to be at stake, and there must be a reason to move.
 
 ## Goals
 
 - **Simple and intuitive.** Someone who is handed the controller and told nothing understands the game by playing it.
 - **Fun and engaging.** You want another go, and when you lose something you know it was your own doing.
+- **Tense.** There's always something to win by taking a risk, and something you'd hate to lose. *New.*
 - **Impressive and cool.** It should look and sound like more than you'd expect from a Mega Drive, mostly thanks to the rope.
 - **Quirky and crazy.** The tone matters as much as the rest.
 
-When in doubt, take something away. A new idea has to make one of these better without adding a rule.
+When in doubt, take something away. A new idea has to make one of these better, preferably without adding a rule.
 
 ## Not goals
 
 - **No weapons or enemies.** Rocks and your own rope are trouble enough.
-- **No losing.** There are no lives, no game over and no score. A bad flight ends with a poor delivery, not a restart.
-- **No upgrades, power-ups or extra buttons.**
+- **No losing.** There are no lives, no game over and no score. A bad flight ends with a poor delivery, not a restart. But this went too far when nothing you did mattered. The company shouldn't notice what you lose. You should.
+- **No extra buttons.**
 - **No explaining.** There's no tutorial, and no text you have to read to play.
 - **No joke items.** The comedy comes from ordinary parcels and an oblivious company.
 - **No long game.** One short journey with an ending, not endless play.
 
 ## The rules
 
-1. **Everything you touch sticks to the end of the rope,** ordered or not. The rope holds eight parcels.
-2. **Rocks cut the rope where they hit.** Everything below the cut is lost. If a rock hits the ship, you lose the whole rope but fly on.
-3. **The company wants the flashing one.** The corner shows the first ordered parcel missing from your rope. That parcel flashes among the rocks and keeps coming until you have it.
-4. **Touch to hand over.** At the end of the flight, every parcel that touches the platform's hatch is delivered. The ship touching it isn't enough.
+1. **Everything you touch sticks to the end of the rope,** wanted or not. The rope holds eight parcels.
+2. **Rocks cut the rope where they hit.** Everything below the cut comes loose. If a rock hits the ship, you lose the whole rope but fly on.
+3. **Rocks move by themselves.** *New.* Each one has its own speed and direction.
+4. **Touch to hand over.** Every parcel that touches a hatch is delivered. The ship touching it isn't enough. *New:* there are hatches all along the way, not only at the end.
+5. **Three alike in a row become a crate.** *New.* What hangs next to what on the rope matters.
 
 Parcels come in four clear colours, each with its own mark for players who can't tell the colours apart: red with tape, blue with string, yellow with a strap and green with a label.
 
-These details fill in the gaps. They're suggestions until we've tried them:
+### Shifting asteroids
 
-- An order is a list of colours, such as two blue and one red. Only the number of each colour counts, not their order on the rope.
-- Any parcel of the right colour counts, including those from the launch tunnel.
-- When you have everything, the corner shows the platform instead. From then on, you only have to keep it.
-- Lost parcels are gone. You can't catch them again as they tumble away.
+*New.* Today every rock falls at the same speed as the parcels, so the field is a picture that scrolls past. You read it once, and then you're done. With their own speeds, gaps open and close while you're on your way into them.
+
+This gives up a promise: there will no longer be a lane that is always clear. That lane only works when nothing shifts, and it's also why sitting still pays off. The new promise is that **you can always see it coming**:
+
+- Each rock keeps a steady speed and direction, so you can judge where it's going.
+- Some fall faster than others, and some drift sideways.
+- None is too fast to react to. With a full rope, you see about a second ahead.
+
+### Drop-offs along the way
+
+*New.* A hatch slides past every 20 seconds or so. Each time you choose: hand over what you have, or go for a longer rope and risk it all.
+
+- Parcels keep coming, because you keep handing them over.
+- A cut isn't the end. The loose parcels drift away slowly enough that you have a couple of seconds to swing back and catch them.
+
+### Three alike
+
+*New.* The rope is already like the column in Tetris or Columns: new parcels are added at the bottom, and a cut removes everything below it. So the order can matter:
+
+- Three of the same colour in a row are packed into one crate. The rope gets shorter, and the crate is worth more.
+- The crate is sturdy. It survives one rock that would have cut the rope.
+- Now there are parcels you don't want, and a reason to swing them into a rock to get rid of them.
+
+**This is also our first try at power-ups.** An asteroid shield and a stronger rope are what the crate gives you, but you have to earn it, and you can lose it. If that isn't enough, power-ups to pick up are the next thing to try.
+
+### Details
+
+These are suggestions until we've tried them:
+
 - Only the ship and the last parcel on the rope catch things, not the ones in between.
 - A ninth parcel knocks off the last one, where you can see it.
-- Each flight starts with an empty rope, before the tunnel.
+- Each flight starts with an empty rope, before the hangar falls apart.
 
 ## What players discover
 
@@ -50,26 +89,27 @@ Nothing in the game explains these. They follow from the rules.
 - What you catch first hangs closest to the ship, where it's safest.
 - A long rope is hit more often. It also pushes the ship up the screen, so you see 0.9 seconds ahead instead of 1.7.
 - The end of the rope catches things too, so you can swing it at something you just missed.
-- Rocks are also scissors. You can swing junk into one to get rid of it.
+- Rocks are also scissors. You can swing junk into one to get rid of it, and with crates there's a reason to.
 
 ## A flight
 
-A flight lasts one lap of the music, about 80 seconds.
+A flight lasts about 80 seconds.
 
-1. **Launch.** You burst out of the collapsing tunnel with a few parcels in tow. It's different every time, so that it's still fun the 100th time, and it shows what you are here to do.
-2. **The asteroid field.** It's different every time, put together from shuffled rock formations that always leave a way through for a careful pilot with a full rope. The rocks thin out when the music calms down and close in when it rises.
-3. **The handover.** At the music's climax the rocks clear, the ship slows down and the platform slides in, with a wide hatch in its floor. You get one pass.
+1. **Launch.** You burst out of the collapsing hangar with a few parcels in tow. It's different every time, so that it's still fun the 100th time, and it shows what you are here to do. *New:* you can see why it collapses. Rocks crash through the roof on the drumbeats, and then you fly out into where they came from.
+2. **The asteroid field.** It's never the same twice and never stands still. Parcels fall among the rocks, and hatches come past.
    - Fly in straight and the whole rope follows you across the hatch. Come in swinging and half of it sails past.
-   - Parcels drop in one at a time, and the ordered ones are ticked off. The rope itself stays, so the rest keep swinging as before.
-   - The platform takes parcels nobody ordered too, without noticing.
-4. **The stamp.** You see what was ordered next to what arrived, and the stamp slams down.
+   - Parcels drop in one at a time. The rope itself stays, so the rest keep swinging as before.
+   - The hatch takes anything, without noticing.
+   - *New:* near misses count. A parcel that grazes a rock throws sparks and makes a sound, so that a tight gap feels like a feat.
+3. **The stamp.** You see how the company thinks it went, and the stamp slams down.
 
 ## The comedy
 
 The ship flies beautifully, and everything behind it is a disaster. The company never notices.
 
-- **Losing cargo is slapstick.** You got through, and then you watch the rest not make it. The corner calmly asks for the same blue parcel again.
+- **Losing cargo is slapstick.** You got through, and then you watch the rest not make it. The company calmly asks for another one.
 - **The stamp is always the same.** Whatever reached the hatch, it's a huge, proud DELIVERED. If nothing did, it's DELIVERED (ELSEWHERE).
+- **The hold music.** *New.* It plays on politely, whatever happens. See [The music](#the-music).
 
 ## What makes it impressive
 
@@ -77,37 +117,66 @@ The rope is the special effect.
 
 - **The cut.** The game freezes for a moment, then the lost cargo tumbles away, still tied together and swinging.
 - **The catch.** A new parcel slides down the rope, bumping the others on its way.
-- **The band.** The more you tow, the fuller the music. Lose the cargo and the sparkle goes with it. SGDK can set the volume of the PSG chip separately, and that chip plays the arpeggios and hi-hats.
+- **The band.** The music follows how you're doing. SGDK can set the volume of the PSG chip separately, so some instruments can come and go while the tune plays on.
+
+## The music
+
+*New.* The theme is too epic for something this mundane, and it wears out after a flight or two. It was made epic for the fruit-catching game that came before the shipping company. Its main melody is three of its six parts, and every flight starts it over, so you hear it 21 times in a journey. A calmer tune built the same way would wear out just as fast.
+
+- **The company chooses the music, and it chooses hold music.** A small, slightly too cheerful bossa that plays on, unmoved, while your cargo is shredded.
+- **A groove instead of a tune.** Mostly bass, drums and chords, with scraps of melody.
+- **The danger makes the music, not the clock.** Tense layers come in when rocks are close or the rope is cut, and fade when you're safe.
+- **A real melody is a reward,** saved for a delivery.
+
+Today the launch, the rocks, customs and the handover are all timed to the theme, so changing it means retiming the flight. That's why the music comes after the gameplay. A short sketch to listen to can be made at any time.
 
 ## The journey
 
-It takes ten minutes, seven flights, and it ends. The rules stay the same while the orders get longer and the rocks denser. Along the way, customs is a gate that slides sideways while your rope is still passing through.
+It takes ten minutes, seven flights, and it ends. We leave it as it is until a single flight is fun, and then fit it to that flight. The flights will have to differ in what you see and do, not only in numbers. Along the way, customs is a gate that slides sideways while your rope is still passing through.
 
 **The ending is the proud pile.** Every parcel that reached a hatch rains down into one pile, large or small, and the pile gets the same stamp as always. There's nothing to steer. If nothing ever arrived, the empty floor gets DELIVERED (ELSEWHERE).
 
 ## Build order
 
-One playable step at a time. Stop and rethink if a step doesn't pass.
+One playable step at a time. **Stop and rethink if a step doesn't pass.** We didn't do that the first time: steps 3-5 were built before anyone had found out if step 2 was fun.
 
-1. **Parcels instead of fruit** (built). In the launch tunnel they stick to the rope instead of being smashed. *You can tell the colours apart while flying.*
-2. **Rocks that cut the rope,** and the lost cargo tumbling away (built, not judged yet). *You can say why you lost each parcel, and you want another go.*
-3. **The end of the rope catches** (built, not judged yet). *You swing it on purpose.*
-4. **One whole flight** with an order, a handover and a stamp (built, not judged yet). *It feels finished, and a missed parcel is your own fault.*
-5. **More flights,** customs and the ending (built, not judged yet). *The last flight is hard without any new rules.*
+Built and played:
 
-Step 2 has about eight rocks on screen. A single rock proves nothing, because cargo follows the ship's path and nearly always clears it. With a full rope in the finished step, a simulated pilot who only protects the ship was hit about 12 times a minute, and one who protects the rope too about once. If it feels too empty or too crowded, change `density` in `main.c`.
+1. **Parcels instead of fruit.** Passed.
+2. **Rocks that cut the rope,** and the lost cargo tumbling away. The cuts are among the best parts, but protecting the rope isn't enough to make you want another go.
+3. **The end of the rope catches.** Works well.
+4. **One whole flight** with an order, a handover and a stamp. Works, but it's boring.
+5. **More flights,** customs and the ending. Works, but it repeats.
+
+Next, on a single flight, with the journey, customs, music and ending left alone:
+
+6. **Shifting asteroids.** First, because it's the smallest change and goes straight at the driving through the countryside. *Sitting still is a bad idea, and you still know why you were hit.*
+7. **Drop-offs along the way,** and saving cargo that came loose. *You hesitate at a hatch.*
+8. **Three alike become a crate.** *You avoid a parcel on purpose, or cut one off.*
+
+After that, in the order that seems most needed:
+
+- Rocks that destroy the hangar
+- Sparks and sound for near misses
+- The hold music
+- Power-ups to pick up, if crates aren't enough
+- The journey, customs and the ending, refitted to the new flight
 
 The owner decides whether a step passes. It also helps to hand the controller to someone new, say nothing, and ask "What just happened?" after their first cut. If they can't answer, make the cut clearer before judging whether the game is fun.
 
 ## Open questions
 
-- **Is it fun to protect a long rope while watching for rocks ahead?** This is the biggest risk. Step 2 is built, so now it can be answered by playing.
-- Is it funny or annoying to miss the hatch after a whole flight? It should start out wide enough that it's hard to miss everything.
-- Does the same tune wear out after seven flights?
-- Is customs clear the first time you meet it? The first one is slow on purpose.
+- **Is it too much to watch?** Rocks ahead, colours falling and the order on the rope behind you. This is the biggest risk with the new ideas.
+- What makes it worth waiting for a longer rope, instead of handing over at every hatch? Crates may be the answer. If not, a full rope has to be worth more than two half ones.
+- What happens to the order in the corner? Each hatch could want something of its own, or take anything.
+- Does a flight still need a big handover at the end?
+- What does an empty rope feel like after a ship hit? It mustn't mean waiting for the flight to end.
+- How do shifting rocks and customs go together?
 - Is the pile a good enough ending, or does it need one more joke?
 
 ## What exists today
+
+This is what the first playtest was about. None of the new ideas are in it.
 
 - **The launch,** in time with the drums and different each time. Whatever you touch in the tunnel sticks to the rope.
 - **The rope,** with up to eight parcels, heavy and slow to swing. The ship and the end of the rope catch. What the ship catches slides down the rope and bumps the others. A ninth parcel knocks off the last one.
@@ -149,13 +218,16 @@ And for the hardware:
 - **It fits.** With a full rope and twelve 32x32 rocks, the worst frame took 48% of the time available. The finished game uses more: about 85% in the fullest frames among the rocks and 94% in the busiest launches, but no frames are dropped. There isn't room for much more at once.
 - **The VDP shows 20 sprites per line.** The ship and a full rope use up to 9 of them, which leaves 11 for rocks and loose parcels.
 
+Power-ups and bundled cargo were dropped too, because they'd weaken the one problem that makes the game interesting. They're [back](#three-alike), since the playtest showed that the problem isn't interesting enough yet.
+
 Ideas we dropped, and why:
 
 - **Fruit as cargo.** It was left over from an earlier catching game and had nothing to do with a shipping company. Colours are also easier to tell apart than an 8x8 cherry and strawberry.
 - **A platform that takes everything by itself.** You would only watch. Now the handover is the last test of flying with a rope.
 - **Extra items as protection.** An item's risk depends mostly on how far it hangs from the ship, not on what hangs below it.
 - **The score.** It would only tell players to grab everything.
+- **A lane that is always clear.** It made the field fair, and sitting still the best way to fly.
+- **Free replacements.** An ordered parcel that kept coming until you had it meant that losing it cost nothing.
 - **The boost.** Double speed for a second. It was older than the rope, and its bar sat where the order goes. It also made the rope swing almost flat, which used 17 of the 20 sprites on a line.
-- **Power-ups.** Steadier ropes, shields and bundled cargo weaken the one problem that makes the game interesting.
 - **Odd items with habits,** such as a goose and a piano. They didn't seem fun enough to be worth their extra rules.
 - **Bigger cargo, five items at 16x16 pixels.** It was mostly for the odd items, and the rope would have needed retuning.
