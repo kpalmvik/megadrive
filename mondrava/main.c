@@ -17,6 +17,15 @@
 #define SCREEN_HEIGHT 224
 #define BLOCK_SIZE 8
 #define RIGHTMOST_X (SCREEN_WIDTH - BLOCK_SIZE)
+
+// The ship looks bigger than it is. Only the 8x8 pixels in the middle of the hull count,
+// so rocks must hit it properly.
+#define SHIP_COLUMNS 2
+#define SHIP_HULL_ROWS 16
+#define SHIP_FLAME_ROWS 8
+#define SHIP_ROWS (SHIP_HULL_ROWS + SHIP_FLAME_ROWS)
+#define SHIP_MARGIN ((SHIP_HULL_ROWS - BLOCK_SIZE) / 2)
+#define TILES_PER_SHIP (SHIP_COLUMNS * SHIP_ROWS / BLOCK_SIZE)
 #define PLAYER_START_X ((SCREEN_WIDTH - 2 * BLOCK_SIZE) / 2)
 #define PLAYER_START_Y 200
 #define PLAYER_HIGHEST_Y (SCREEN_HEIGHT / 2)
@@ -110,6 +119,8 @@ enum { TUNE_PART, HARMONY_PART, BRIDGE_PART, BREAKDOWN_PART, RETURN_PART, CLIMAX
 
 enum { FAR, MIDDLE, NEAR, STAR_DISTANCE_COUNT };
 
+enum { SHORT_FLAMES, NORMAL_FLAMES, LONG_FLAMES, FLAME_LENGTH_COUNT };
+
 enum { RED_PARCEL, BLUE_PARCEL, YELLOW_PARCEL, GREEN_PARCEL, PARCEL_KIND_COUNT };
 #define NO_PARCEL PARCEL_KIND_COUNT
 
@@ -155,8 +166,8 @@ _Static_assert(ROCK_SPRITES + ROCK_COUNT <= SPRITE_COUNT, "The rocks must fit am
 _Static_assert(SPRITE_COUNT <= SAT_MAX_SIZE, "The VDP only has room for 80 sprites");
 
 // Tiles are numbered by their place in the VDP's memory. SGDK's own come first.
-#define PLAYER_TILE TILE_USER_INDEX
-#define PARCEL_TILES (PLAYER_TILE + 1)
+#define PLAYER_TILES TILE_USER_INDEX
+#define PARCEL_TILES (PLAYER_TILES + FLAME_LENGTH_COUNT * TILES_PER_SHIP)
 #define STAR_TILES (PARCEL_TILES + PARCEL_KIND_COUNT)
 #define ROPE_KNOT_TILE (STAR_TILES + STAR_DISTANCE_COUNT)
 #define ROCK_TILES (ROPE_KNOT_TILE + 1)
@@ -243,15 +254,34 @@ const void* volatile probeRocks;
 
 // A tile is 8x8 pixels. Each number is one row and each hex digit is one pixel, so
 // you can see the shapes in the digits.
-static const u32 playerTile[8] = {
-    0x11111111,
-    0x12222221,
-    0x12222221,
-    0x12222221,
-    0x12222221,
-    0x12222221,
-    0x12222221,
-    0x11111111
+//
+// Mondrava's ship is an old freighter, mended with whatever was lying around. The last
+// eight rows are the flames.
+static const u32 shipPicture[SHIP_ROWS][SHIP_COLUMNS] = {
+    { 0x00000BBB, 0xBBB00000 },
+    { 0x0000BE44, 0x44EB0000 },
+    { 0x0000B422, 0x224B0000 },
+    { 0x0000B421, 0x124B0000 },
+    { 0x000BBBBB, 0xBBBBB000 },
+    { 0x00BEEEEE, 0xBCCCCB00 },
+    { 0xBBBE33EE, 0xBCCCCBBB },
+    { 0xBEBE33EE, 0xBC88CBEB },
+    { 0xBCBEEEEE, 0xBC88CBCB },
+    { 0xBCBBBBBB, 0xBBBBBBCB },
+    { 0xBCBCCCCB, 0xEE9EEBCB },
+    { 0xBCBCCCCB, 0xE999EBCB },
+    { 0xBCBC8CCB, 0xEE9EEBCB },
+    { 0xBBBBBBBB, 0xBBBBBBBB },
+    { 0x0BB000BB, 0xBB000BB0 },
+    { 0x0BB0000B, 0xB0000BB0 },
+    { 0x04400000, 0x00000440 },
+    { 0x04300000, 0x00000340 },
+    { 0x03300000, 0x00000330 },
+    { 0x03300000, 0x00000330 },
+    { 0x03800000, 0x00000830 },
+    { 0x03800000, 0x00000830 },
+    { 0x00800000, 0x00000800 },
+    { 0x00800000, 0x00000800 }
 };
 
 // Each colour also has its own mark: tape, string, a strap or a label. Red and green
@@ -648,6 +678,21 @@ static void loadLetterTiles(void)
     }
 }
 
+static void loadShipTiles(void)
+{
+    static const u8 flameRows[FLAME_LENGTH_COUNT] = { 3, 6, 8 };
+    for (u16 length = 0; length < FLAME_LENGTH_COUNT; length++)
+    {
+        u32 tiles[SHIP_COLUMNS][SHIP_ROWS / 8][8];
+        for (u16 y = 0; y < SHIP_ROWS; y++)
+        {
+            bool isBurntOut = y >= SHIP_HULL_ROWS + flameRows[length];
+            for (u16 column = 0; column < SHIP_COLUMNS; column++) tiles[column][y / 8][y % 8] = isBurntOut ? 0 : shipPicture[y][column];
+        }
+        VDP_loadTileData(tiles[0][0], PLAYER_TILES + length * TILES_PER_SHIP, TILES_PER_SHIP, DMA);
+    }
+}
+
 static void loadRockTiles(void)
 {
     for (u16 kind = 0; kind < ROCK_KINDS; kind++)
@@ -774,7 +819,7 @@ _Static_assert(FIRST_FREE_TILE - TILE_USER_INDEX <= ROOM_FOR_TILES, "The VDP's m
 // copy that puts them there.
 static void loadTiles(void)
 {
-    VDP_loadTileData(playerTile, PLAYER_TILE, 1, DMA);
+    loadShipTiles();
     VDP_loadTileData(parcelTiles[0], PARCEL_TILES, PARCEL_KIND_COUNT, DMA);
     VDP_loadTileData(starTiles[0], STAR_TILES, STAR_DISTANCE_COUNT, DMA);
     VDP_loadTileData(ropeKnotTile, ROPE_KNOT_TILE, 1, DMA);
@@ -850,6 +895,15 @@ static void playStampSound(void)
     XGM2_playPCM((const u8*) sfx_stamp, sizeof(sfx_stamp), CUT_CHANNEL);
 }
 
+// The PSG chip plays the arpeggios and the hi-hats, and its volume can be set by itself.
+// The more you tow, the fuller the music.
+#define LOWEST_SPARKLE 36
+#define FULL_SPARKLE 100
+static void setSparkle(u16 parcelCount)
+{
+    XGM2_setPSGVolume(LOWEST_SPARKLE + (FULL_SPARKLE - LOWEST_SPARKLE) * parcelCount / TOWED_MAX);
+}
+
 static bool isThemeIntroOver(void)
 {
     return XGM2_getElapsed() >= THEME_INTRO_FRAMES;
@@ -883,7 +937,7 @@ static s16 movePlayer(s16 x, u16 joy)
 {
     if (isPressed(joy, BUTTON_LEFT)) x -= PLAYER_SPEED;
     if (isPressed(joy, BUTTON_RIGHT)) x += PLAYER_SPEED;
-    return clamp(x, 0, RIGHTMOST_X);
+    return clamp(x, SHIP_MARGIN, RIGHTMOST_X - SHIP_MARGIN);
 }
 
 static u16 randomBelow(u16 limit)
@@ -1112,7 +1166,7 @@ static void placeRope(const Rope* rope, s16 playerX, s16 playerY)
 // reached the end, so the one above it catches.
 // The end reaches a little further, since swinging it at something is hard enough.
 typedef enum { NOBODY, SHIP, ROPE_END } Catcher;
-#define SHIP_REACH BLOCK_SIZE
+#define SHIP_REACH (BLOCK_SIZE + SHIP_MARGIN)
 #define ROPE_END_REACH 12
 
 static bool isWithinReach(Vect2D_s16 catcher, s16 x, s16 y, s16 reach)
@@ -1663,6 +1717,7 @@ static void blinkPressStart(u32 frame)
 // Returns how many frames it was shown, so that the letters can carry on from there.
 static u32 showTitleScreen(Stars* stars)
 {
+    setSparkle(TOWED_MAX);
     // The Z80 plays and loops the music with no more help from us.
     XGM2_play(music_title);
 
@@ -2452,6 +2507,7 @@ typedef struct
     bool isHandover;
     Handover handover;
     u16 framesSinceDeparture;
+    u16 parcelsHeard;
     u16 number;
 } Flight;
 
@@ -2462,9 +2518,19 @@ static void loadWhitePalette(void)
     PAL_setPalette(WHITE_PALETTE, white, DMA_QUEUE_COPY);
 }
 
+static void placeShip(const Flight* flight)
+{
+    bool isBraking = flight->isHandover && flight->framesSinceDeparture == 0;
+    u16 shortest = isBraking ? SHORT_FLAMES : NORMAL_FLAMES;
+    u16 flicker = flight->frame / 3 % 2;
+    u16 length = flight->framesSinceDeparture > 0 ? LONG_FLAMES : shortest + flicker;
+    u16 tile = TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, PLAYER_TILES + length * TILES_PER_SHIP);
+    VDP_setSprite(PLAYER_SPRITE, flight->shipX - SHIP_MARGIN, flight->shipY - SHIP_MARGIN, SPRITE_SIZE(SHIP_COLUMNS, SHIP_ROWS / BLOCK_SIZE), tile);
+}
+
 static void placeShipAndCargo(const Flight* flight)
 {
-    placeSprite(PLAYER_SPRITE, flight->shipX, flight->shipY, PLAYER_TILE);
+    placeShip(flight);
     for (u16 i = 0; i < FALLING_COUNT; i++)
     {
         const Parcel* parcel = &flight->falling[i];
@@ -2633,8 +2699,17 @@ static bool isFlightOver(const Flight* flight)
     return flight->shipY < -(TOWED_MAX + 1) * ROPE_LINK_LENGTH;
 }
 
+// Delivered parcels still count, and the rope keeps its length when they are gone.
+static void playAlong(Flight* flight)
+{
+    if (flight->parcelsHeard == flight->rope.count) return;
+    flight->parcelsHeard = flight->rope.count;
+    setSparkle(flight->rope.count);
+}
+
 static void updateFlight(Flight* flight, Stars* stars)
 {
+    playAlong(flight);
     flight->musicTime = XGM2_getElapsed();
     flight->shipX = movePlayer(flight->shipX, JOY_readJoypad(JOY_1));
     if (hasHatchPassed(&flight->handover)) flyAway(flight);
@@ -2664,6 +2739,7 @@ static void playFlight(Stars* stars, u16 number, u32 titleFrame)
     // Too big for the stack, which is only 2.5 KB.
     static Flight flight;
     setUpFlight(&flight, number, titleFrame);
+    setSparkle(0);
     startTheme();
 
     while (!isFlightOver(&flight))

@@ -101,7 +101,6 @@ The owner decides whether a step passes. It also helps to hand the controller to
 
 - **Is it fun to protect a long rope while watching for rocks ahead?** This is the biggest risk. Step 2 is built, so now it can be answered by playing.
 - Is it funny or annoying to miss the hatch after a whole flight? It should start out wide enough that it's hard to miss everything.
-- What should the ship look like? It's still a blue block.
 - Does the same tune wear out after seven flights?
 - What is the ending? It should grow from what turns out to be funny, and use what you actually delivered.
 
@@ -109,6 +108,8 @@ The owner decides whether a step passes. It also helps to hand the controller to
 
 - **The launch,** in time with the drums and different each time. Whatever you touch in the tunnel sticks to the rope.
 - **The rope,** with up to eight parcels, heavy and slow to swing. The ship and the end of the rope catch. What the ship catches slides down the rope and bumps the others. A ninth parcel knocks off the last one.
+- **The ship,** a worn-out freighter mended with whatever was lying around. It looks 16 pixels wide, but only the 8x8 in the middle can be hit.
+- **The band.** The arpeggios and hi-hats get louder with every parcel on the rope.
 - **The parcels,** in all four colours. A stray one falls past now and then.
 - **The rocks,** in seven formations in random order along a lane that is always clear. They follow the music. A simulated pilot who protects the rope got through three whole flights without a hit, and one who only protects the ship was hit 7-12 times per flight.
 - **The order.** The corner shows what is missing, and that parcel flashes and keeps falling. When nothing is missing, the corner shows the platform.

@@ -4,7 +4,8 @@ const FRAMES_AHEAD = 72;
 const FRAMES_PER_DECISION = 4;
 const SHIP_SPEED = 2;
 const FALL_SPEED = 2;
-const RIGHTMOST_X = 312;
+const LEFTMOST_X = 4;
+const RIGHTMOST_X = 308;
 const LINK_LENGTH = 11;
 const ENGINE_PUSH = 0.086;
 const STIFFNESS = 1 / 4;
@@ -133,7 +134,7 @@ export class Pilot {
     const { x } = situation.ship;
     const goals = [towards, x, ...[8, 16, 32, 56, 88, 128].flatMap((step) => [x - step, x + step])];
     const costs = goals
-      .map((goal) => clamp(goal, 0, RIGHTMOST_X))
+      .map((goal) => clamp(goal, LEFTMOST_X, RIGHTMOST_X))
       .map((goal) => ({
         goal,
         cost: costOfFlyingTo(goal, situation, this.protectsRope) + Math.abs(goal - towards) / 10,
