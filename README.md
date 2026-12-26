@@ -8,7 +8,7 @@ There is one game and one tech demo.
 
 ![The title MONDRAVA in large pink, orange and yellow letters on a starry night sky, with PRESS START below](mondrava/title.png)
 
-![A small patched-up freighter flying between grey rocks in space, towing eight parcels in green, red and yellow on a swinging rope. A picture of a platform in the corner shows that nothing is missing](mondrava/screenshot.png)
+![A small patched-up freighter flying between grey rocks in space, towing eight parcels in red, green, yellow and blue on a swinging rope. A picture of a platform in the corner shows that nothing is missing](mondrava/screenshot.png)
 
 [Mondrava's gameplay](docs/mondrava-gameplay.md) describes the game it's meant to become, which is quite different from what you can play today.
 
@@ -41,7 +41,7 @@ In Mondrava, press Start, which is the Enter key, to leave the title screen. The
 
 The corner shows what the company has ordered, one parcel at a time: the first one missing from your rope. The same parcel flashes on its way towards you. When you have them all, the corner shows the platform you're taking them to. Parcels come in four colours, each with its own mark, and only the number of each colour counts. What the ship catches slides down the rope and is tied to its end. The end of the rope catches things too, so you can save a near miss by swinging at it. The more you tow, the fuller the music gets. The ship climbs to make room for each parcel, and the rope is full at eight, when the ship is halfway up the screen. After that, a new parcel knocks off the last one.
 
-The rocks come in formations, in a new order each time, along an invisible lane that is always clear. They thin out when the music calms down and close in when it rises, and get closer together from one flight to the next.
+On the first flight the rocks shift: each one has its own speed and direction, and about one in three heads for where you were when it appeared. A rock never turns, so you can see where it's going. This is an experiment. On the other flights the rocks still come in formations, in a new order each time, along an invisible lane that is always clear, and they get closer together from one flight to the next. On every flight, they thin out when the music calms down and close in when it rises.
 
 From the third flight on, you also have to get through customs: a wall across the whole screen with an opening that slides sideways. It starts moving away while your rope is still passing through, and faster in later flights. The ship always has time to reach the opening. Whether the end of your rope does depends on how you got there.
 

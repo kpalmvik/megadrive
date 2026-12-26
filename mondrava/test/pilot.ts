@@ -24,7 +24,7 @@ const THING_WIDTH = 8;
 
 type Thing = { x: number; y: number };
 type Towed = Thing & { speedX: number; speedY: number };
-type Rock = Thing & { speedX: number; speedY: number };
+export type Rock = Thing & { slot: number; speedX: number; speedY: number };
 type Gate = { y: number; openingX: number; openingWidth: number; slideSpeed: number };
 type Situation = { ship: Thing; rope: Towed[]; rocks: Rock[]; gate?: Gate };
 
@@ -39,10 +39,22 @@ export function gateOnScreen(game: Console): Gate | undefined {
   };
 }
 
+export function rocksInField(game: Console): Rock[] {
+  const rocks = game.behindPointer("probeRocks", ROCK_COUNT * ROCK_BYTES);
+  return Array.from({ length: ROCK_COUNT }, (_, slot) => ({ slot, at: slot * ROCK_BYTES }))
+    .filter(({ at }) => rocks.readUInt8(at + 6) === 0 && rocks.readInt16BE(at + 2) < 224)
+    .map(({ slot, at }) => ({
+      slot,
+      x: rocks.readInt16BE(at) + 4,
+      y: rocks.readInt16BE(at + 2) + 4,
+      speedX: rocks.readInt16BE(at + 12) / FIX16,
+      speedY: rocks.readInt16BE(at + 14) / FIX16,
+    }));
+}
+
 function look(game: Console): Situation {
   const rope = game.behindPointer("probeRope", TOWED_MAX * TOWED_PARCEL_BYTES);
   const fix32 = (offset: number) => rope.readInt32BE(offset) / FIX32;
-  const rocks = game.behindPointer("probeRocks", ROCK_COUNT * ROCK_BYTES);
   return {
     ship: { x: game.s16("probePlayerX"), y: game.s16("probePlayerY") },
     rope: Array.from({ length: game.u16("probeTowedCount") }, (_, i) => i * TOWED_PARCEL_BYTES).map((at) => ({
@@ -51,14 +63,7 @@ function look(game: Console): Situation {
       speedX: fix32(at + 8),
       speedY: fix32(at + 12),
     })),
-    rocks: Array.from({ length: ROCK_COUNT }, (_, i) => i * ROCK_BYTES)
-      .filter((at) => rocks.readUInt8(at + 6) === 0 && rocks.readInt16BE(at + 2) < 224)
-      .map((at) => ({
-        x: rocks.readInt16BE(at) + 4,
-        y: rocks.readInt16BE(at + 2) + 4,
-        speedX: rocks.readInt16BE(at + 12) / FIX16,
-        speedY: rocks.readInt16BE(at + 14) / FIX16,
-      })),
+    rocks: rocksInField(game),
     gate: gateOnScreen(game),
   };
 }

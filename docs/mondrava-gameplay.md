@@ -49,13 +49,29 @@ Parcels come in four clear colours, each with its own mark for players who can't
 
 ### Shifting asteroids
 
-*New.* Today every rock falls at the same speed as the parcels, so the field is a picture that scrolls past. You read it once, and then you're done. With their own speeds, gaps open and close while you're on your way into them.
+*New.* In the first version, every rock falls at the same speed as the parcels, so the field is a picture that scrolls past. You read it once, and then you're done. With their own speeds, gaps open and close while you're on your way into them.
 
 This gives up a promise: there will no longer be a lane that is always clear. That lane only works when nothing shifts, and it's also why sitting still pays off. The new promise is that **you can always see it coming**:
 
 - Each rock keeps a steady speed and direction, so you can judge where it's going.
 - Some fall faster than others, and some drift sideways.
 - None is too fast to react to. With a full rope, you see about a second ahead.
+
+**Built on the first flight, and waiting to be played.** The other six still have formations and a lane, so one journey lets you compare them. How it works for now:
+
+- A rock falls at 1.5 to 2.5 pixels per frame, where parcels fall at 2, and drifts up to 0.75 to either side. With a full rope, the fastest one gives 45 frames of warning.
+- **About one rock in three is aimed at where the ship is when it appears.** Without that, a ship parked at the right edge was hit only six times in a test flight. A rock never turns, so moving out of its way is always enough.
+- There are about five rocks on screen, as before, so that the playtest is about shifting and not about density.
+- Rocks pass over each other when their paths cross.
+
+| First flight, simulated pilots | Formations | Shifting |
+|---|---|---|
+| Hits if the ship never moves | 2-17 | 42-55 |
+| Hits if the pilot protects the rope and moves only when it has to | 0 | 1-2 |
+| How much of the time that pilot sits still | 93-99% | 71-79% |
+| Hits if the pilot only protects the ship | 5-10 | 6-8 |
+
+If it's still too easy to sit still, change `rockGap` in `flightPlans`. At 6 instead of 28 there are nearly ten rocks on screen. The pilot who moves only when it has to then sits still 50-62% of the time and is hit 2-4 times.
 
 ### Drop-offs along the way
 
@@ -160,7 +176,7 @@ Built and played:
 
 Next, on a single flight, with the journey, customs, music and ending left alone:
 
-6. **Shifting asteroids.** First, because it's the smallest change and goes straight at the driving through the countryside. *Sitting still is a bad idea, and you still know why you were hit.*
+6. **Shifting asteroids.** Built, but not judged yet. First, because it's the smallest change and goes straight at the driving through the countryside. *Sitting still is a bad idea, and you still know why you were hit.*
 7. **Drop-offs along the way,** and saving cargo that came loose. *You hesitate at a hatch.*
 8. **Three alike become a crate.** *You avoid a parcel on purpose, or cut one off.*
 
@@ -187,7 +203,7 @@ The owner decides whether a step passes. It also helps to hand the controller to
 
 ## What exists today
 
-This is what the first playtest was about. None of the new ideas are in it.
+This is what the first playtest was about. Of the new ideas, only [shifting asteroids](#shifting-asteroids) have been added since, and only on the first flight.
 
 - **The launch,** in time with the drums and different each time. Whatever you touch in the tunnel sticks to the rope.
 - **The rope,** with up to eight parcels, heavy and slow to swing. The ship and the end of the rope catch. What the ship catches slides down the rope and bumps the others. A ninth parcel knocks off the last one.

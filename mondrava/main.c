@@ -1311,11 +1311,13 @@ typedef struct
     s16 distanceToNext;
     u16 lastFormation;
     u16 extraGap, extraRocks;
+    bool areShifting;
 } Rocks;
 
-// There's always a way through. An invisible lane winds its way up through the rocks, and
-// the formations are built along it, one after another in a random order. The numbers say
-// how far a rock is from the middle of the lane and how far up it is in its formation.
+// When rocks don't shift there's always a way through. An invisible lane winds its way up
+// through the rocks, and the formations are built along it, one after another in a random
+// order. The numbers say how far a rock is from the middle of the lane and how far up it is
+// in its formation.
 typedef struct
 {
     u8 length;
@@ -1340,7 +1342,8 @@ static const Formation formations[] = {
 #define LANE_CLEARANCE 44
 
 // The rocks thin out when the music calms down and close in when it rises. The gap is
-// between two formations, and the extra rocks are scattered outside the lane.
+// between two formations, and the extra rocks are scattered outside the lane. Shifting rocks
+// come one at a time, so there it's halved.
 static const struct { u8 gap, extraRocks; } density[THEME_PART_COUNT] = {
     [TUNE_PART] = { 48, 1 },
     [HARMONY_PART] = { 32, 1 },
@@ -1356,11 +1359,12 @@ static const struct { u8 gap, extraRocks; } density[THEME_PART_COUNT] = {
 #define NO_MORE_ROCKS LAST_ARRIVAL_TIME
 #define LAST_ARRIVAL_TIME (HANDOVER_TIME - (SCREEN_HEIGHT + ROCK_SIZE + TALLEST_FORMATION) / FALL_SPEED)
 
-static void setUpRocks(Rocks* rocks, u16 extraGap, u16 extraRocks)
+static void setUpRocks(Rocks* rocks, u16 extraGap, u16 extraRocks, bool areShifting)
 {
     memset(rocks, 0, sizeof(*rocks));
     rocks->extraGap = extraGap;
     rocks->extraRocks = extraRocks;
+    rocks->areShifting = areShifting;
     for (u16 i = 0; i < ROCK_COUNT; i++) rocks->rocks[i].y = SCREEN_HEIGHT;
     rocks->laneX = SCREEN_WIDTH / 2;
     hideSprites(ROCK_SPRITES, ROCK_COUNT);
@@ -1389,13 +1393,14 @@ static bool isClearOfParcels(const Rock* rock, const Parcel* falling)
 
 // Rocks that don't fit are left out: beside the screen, in the way of a parcel or when all
 // of them are in use.
-static void sendRock(Rocks* rocks, const Parcel* falling, s16 middleX, u16 up)
+static void sendRock(Rocks* rocks, const Parcel* falling, s16 middleX, u16 up, fix16 speedX, fix16 speedY)
 {
     Rock new = {
         .x = middleX - ROCK_SIZE / 2,
         .y = -ROCK_SIZE - up,
         .kind = randomBelow(ROCK_KINDS),
-        .speedY = FIX16(FALL_SPEED)
+        .speedX = speedX,
+        .speedY = speedY
     };
     new.exactX = FIX16(new.x);
     new.exactY = FIX16(new.y);
@@ -1414,7 +1419,7 @@ static void sendExtraRock(Rocks* rocks, const Parcel* falling, const Formation* 
     s16 x = randomBelow(SCREEN_WIDTH);
     s16 laneX = rocks->laneX + drift * up / formation->length;
     if (abs(x - laneX) < LANE_CLEARANCE || !isClearOfRocks(rocks, x, -ROCK_SIZE / 2 - up)) return;
-    sendRock(rocks, falling, x, up);
+    sendRock(rocks, falling, x, up, 0, FIX16(FALL_SPEED));
 }
 
 static void sendFormation(Rocks* rocks, const Parcel* falling, u16 part)
@@ -1431,12 +1436,47 @@ static void sendFormation(Rocks* rocks, const Parcel* falling, u16 part)
     for (u16 i = 0; i < formation->count; i++)
     {
         u16 up = formation->rocks[i].up;
-        sendRock(rocks, falling, rocks->laneX + drift * up / formation->length + side * formation->rocks[i].besideLane, up);
+        sendRock(rocks, falling, rocks->laneX + drift * up / formation->length + side * formation->rocks[i].besideLane, up, 0, FIX16(FALL_SPEED));
     }
     for (u16 i = 0; i < density[part].extraRocks + rocks->extraRocks; i++) sendExtraRock(rocks, falling, formation, drift);
 
     rocks->laneX += drift;
     rocks->distanceToNext = formation->length + density[part].gap + rocks->extraGap;
+}
+
+// Shifting rocks have no lane and no formations, so gaps open and close on the way down.
+// Each one is sent towards a place level with the ship: about one in three towards where the
+// ship is now, so that you can't stay there, and the others towards anywhere. A rock never
+// turns, so moving out of its way is always enough.
+#define SLOWEST_ROCK FIX16(1.5)
+#define FASTEST_ROCK FIX16(2.5)
+#define FASTEST_DRIFT FIX16(0.75)
+#define ROCKS_PER_AIMED_ROCK 3
+_Static_assert((SCREEN_HEIGHT + ROCK_SIZE) * FIX16(1) / SLOWEST_ROCK <= HANDOVER_TIME - LAST_ARRIVAL_TIME, "The slowest rock must be gone when the platform comes");
+
+static void sendShiftingRock(Rocks* rocks, const Parcel* falling, u16 part, Vect2D_s16 ship)
+{
+    fix16 speedY = SLOWEST_ROCK + randomBelow(FASTEST_ROCK - SLOWEST_ROCK + 1);
+    fix16 speedX = (s16) randomBelow(2 * FASTEST_DRIFT + 1) - FASTEST_DRIFT;
+    bool isAimed = randomBelow(ROCKS_PER_AIMED_ROCK) == 0;
+    s16 goalX = (isAimed ? ship.x : (s16) randomBelow(RIGHTMOST_X)) + BLOCK_SIZE / 2;
+    u16 framesToShip = divu(FIX16(ship.y + ROCK_SIZE), speedY);
+    s16 driftOnTheWay = speedX * (s16) framesToShip >> FIX16_FRAC_BITS;
+    s16 startX = goalX - driftOnTheWay;
+    if (startX < 0 || startX > SCREEN_WIDTH)
+    {
+        speedX = -speedX;
+        startX = goalX + driftOnTheWay;
+    }
+    sendRock(rocks, falling, startX, 0, speedX, speedY);
+    rocks->distanceToNext = density[part].gap / 2 + rocks->extraGap;
+}
+
+// A sprite at x = -128 has position 0 to the VDP, which then hides other sprites on the same
+// lines. Rocks are taken away as soon as they are out of sight, long before that.
+static bool hasDriftedAway(const Rock* rock)
+{
+    return rock->x <= -ROCK_SIZE || rock->x >= SCREEN_WIDTH;
 }
 
 static void moveRock(Rock* rock)
@@ -1445,13 +1485,16 @@ static void moveRock(Rock* rock)
     rock->exactY += rock->speedY;
     rock->x = rock->exactX >> FIX16_FRAC_BITS;
     rock->y = rock->exactY >> FIX16_FRAC_BITS;
+    if (hasDriftedAway(rock)) rock->y = SCREEN_HEIGHT;
 }
 
-static void moveRocks(Rocks* rocks, const Parcel* falling, u16 musicTime)
+static void moveRocks(Rocks* rocks, const Parcel* falling, u16 musicTime, Vect2D_s16 ship)
 {
     for (u16 i = 0; i < ROCK_COUNT; i++) if (rocks->rocks[i].y < SCREEN_HEIGHT) moveRock(&rocks->rocks[i]);
     rocks->distanceToNext -= FALL_SPEED;
-    if (rocks->distanceToNext <= 0 && musicTime < LAST_ARRIVAL_TIME) sendFormation(rocks, falling, themePart(musicTime));
+    if (rocks->distanceToNext > 0 || musicTime >= LAST_ARRIVAL_TIME) return;
+    if (rocks->areShifting) sendShiftingRock(rocks, falling, themePart(musicTime), ship);
+    else sendFormation(rocks, falling, themePart(musicTime));
 }
 
 // A sprite can wait far above the screen. The VDP counts lines modulo 512 and starts 128
@@ -2848,11 +2891,13 @@ static void showProudPile(Stars* stars, const Pile* pile)
 // ---- The game ----
 
 // The journey. The rules stay the same while the orders get longer, the rocks denser and the
-// hatch narrower.
+// hatch narrower. The rocks shift only on the first flight, until we know if that's fun. There,
+// the gap is between two rocks instead of between two formations.
 #define GATES_MAX 2
 typedef struct
 {
     u8 orderCount;
+    bool areRocksShifting;
     u8 rockGap, extraRocks;
     u8 gateCount;
     u16 gateSpeed;
@@ -2860,7 +2905,7 @@ typedef struct
 } FlightPlan;
 
 static const FlightPlan flightPlans[] = {
-    { .orderCount = 3, .rockGap = 96, .extraRocks = 0, .gateCount = 0, .hatchColumns = 8 },
+    { .orderCount = 3, .areRocksShifting = TRUE, .rockGap = 28, .extraRocks = 0, .gateCount = 0, .hatchColumns = 8 },
     { .orderCount = 4, .rockGap = 72, .extraRocks = 0, .gateCount = 0, .hatchColumns = 8 },
     { .orderCount = 4, .rockGap = 56, .extraRocks = 0, .gateCount = 1, .gateSpeed = SUBPIXELS / 2, .hatchColumns = 8 },
     { .orderCount = 5, .rockGap = 40, .extraRocks = 1, .gateCount = 1, .gateSpeed = SUBPIXELS * 3 / 4, .hatchColumns = 8 },
@@ -2948,7 +2993,7 @@ static void setUpFlight(Flight* flight, u16 number, u32 titleFrame)
 
     placeShipAndCargo(flight);
     placeLostCargo(&flight->lost);
-    setUpRocks(&flight->rocks, flight->plan->rockGap, flight->plan->extraRocks);
+    setUpRocks(&flight->rocks, flight->plan->rockGap, flight->plan->extraRocks, flight->plan->areRocksShifting);
     linkSprites();
     openTunnel(&flight->tunnel);
     loadWhitePalette();
@@ -3070,7 +3115,7 @@ static void moveObstacles(Flight* flight)
         rocks->laneX = SCREEN_WIDTH / 2;
         rocks->distanceToNext = GATE_HEIGHT + GATE_CLEARANCE;
     }
-    moveRocks(rocks, flight->falling, isGateDue ? NO_MORE_ROCKS : flight->musicTime);
+    moveRocks(rocks, flight->falling, isGateDue ? NO_MORE_ROCKS : flight->musicTime, (Vect2D_s16) { flight->shipX, flight->shipY });
     moveGate(&flight->gate);
 }
 
