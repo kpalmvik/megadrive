@@ -28,6 +28,14 @@ There is no lint or CI setup yet. Don't report a change as tested because it bui
 
 The tests in `mondrava/test/` build the ROM from `main.c`, press buttons and read the `probe*` variables. `console.ts` is the emulated console. `pilot.ts` flies by itself and can protect either the ship or the whole rope, so use it to check that a flight is fair. It simulates the rope with a copy of the physics and sizes in `main.c`, so change both together. `survey.ts` counts hits, rocks and dropped frames over a whole flight. Rules belong in a test. Numbers without a right answer, such as how hard a flight is, belong in `npm run measure`, where the number after it picks another random flight. After changing a test, break the game on purpose and check that it fails.
 
+## Working alongside other agents
+
+Several agents may be working at the same time, usually on different games, in the same working copy. They share its files, its staging area and `main`. Changes you didn't make are probably someone else's unfinished work.
+
+- **Commit only the files you edited, by name:** `git commit -m "..." -- mondrava/main.c mondrava/test/rope.test.ts`. Naming them leaves out anything another agent has staged. Run `git add <file>` first for new files. Never use `git add -A`, `git add .` or `git commit -a`.
+- **Read `git diff -- <file>` before committing a shared file,** such as `README.md`, this file or anything in `docs/` and `tools/`. Naming a file commits everything in it, including another agent's edits. If it has changes that aren't yours, leave them out or ask the owner.
+- **Leave other changes as they are.** Don't stash, restore, reset, clean, reformat or delete them, even to get a clean `git status`. Don't amend or rebase either, because the last commit may not be yours.
+
 ## Generated files
 
 - `mondrava.bin` and `mondrava.html` are overwritten by every build and ignored by git. Edit `main.c` or `page.html` instead.
