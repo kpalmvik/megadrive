@@ -92,13 +92,15 @@ A simulated pilot who dodges rocks on the way got about 70% of its parcels into 
 
 The first version was hard, and measuring showed why. The simulated pilot reacted at once and saved about 60%. One who dodges rocks, but needs 0.7 seconds to react, only saved 37%. The rope is mostly cut close to the bottom of the screen, so the cargo was gone by then. Some of it also left by the sides, where the ship can't follow. Now it pops up first and bounces softly off the sides, and it can be caught from a little further away. In two rounds over nine different flights, that pilot saved 80% and 89%, and one who sat still 17% and 15%.
 
+**A full rope can't save anything,** and nothing shows why. In six flights, it was the most common reason for losing a parcel that the ship had been above: 24 of 54. Another 14 had already sunk below everything, and 12 passed during the half second when nothing can be caught.
+
 If saving is too easy, lower `POP_SPEED`. If too much comes back by itself, raise `SHOVE_SPEED`.
 
 ### Power-ups
 
 *New.* Now and then something special falls past, and you have to risk going for it. It doesn't need a button or an explanation: you see what it does the next time a rock comes.
 
-**Built on the first flight, not playtested yet.** How they work:
+**Built on the first flight.** The owner goes for them, but can't really tell the two apart. How they work:
 
 - **A shield** is a bubble around the ship. One rock bounces off it, instead of costing you the whole rope.
 - **A chain** replaces the rope. Three rocks bounce off it, and it blinks when it only holds for one more. It doesn't protect the ship.
@@ -202,9 +204,9 @@ Built and played:
 Next, on a single flight, with the journey, customs, music and ending left alone:
 
 6. **Shifting asteroids.** Passed on 26 December 2026. First, because it's the smallest change and goes straight at the driving through the countryside. *Sitting still is a bad idea, and you still know why you were hit.*
-7. **Drop-offs along the way,** and saving cargo that came loose. The hatches passed on 26 December 2026, except for their orders, which are gone. The owner sometimes went after loose cargo, but found it hard to save, so it's now easier. That hasn't been playtested. *You hesitate at a hatch.*
+7. **Drop-offs along the way,** and saving cargo that came loose. The hatches passed on 26 December 2026, except for their orders, which are gone. The owner sometimes went after loose cargo, but found it hard to save, so it was made easier. Now it's fairly easy, but sometimes a parcel right below the ship can't be caught. *You hesitate at a hatch.*
 8. **Three alike become a crate.** Didn't pass on 26 December 2026, and is gone: collecting many is fun, matching colours isn't.
-9. **Power-ups to pick up.** Built, but not playtested. *You take a risk to get one.*
+9. **Power-ups to pick up.** Half passed on 26 December 2026: the owner takes risks to get them, but the two kinds seem very similar. *You take a risk to get one, and know what you got.*
 
 After that, in the order that seems most needed:
 
