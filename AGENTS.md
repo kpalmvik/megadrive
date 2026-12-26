@@ -107,9 +107,10 @@ The same ROM, frames and buttons give the same files, byte for byte. If neither 
 ### Tarn
 
 - **Time is counted in 300ths of a second**, not frames, so that 50 Hz consoles row equally fast. Add `tick` per frame and write durations with `SECONDS()`.
-- **Each place loads its own tiles** in the dark, after the ones both places share. About 1,425 fit in all. The lake uses 979 and the sea 693. `npm run art` prints the numbers. Don't draw another place's tiles, because the numbers point at something else there.
+- **Each place loads its own tiles** in the dark, after the ones both places share. About 1,425 fit in all. The lake uses 1,276 and the sea 693. `npm run art` prints the numbers. Don't draw another place's tiles, because the numbers point at something else there.
 - **`FIRST_PLACE` and `FIRST_CHAPTER` in `main.c` are where the tests cut in.** `buildRom` replaces them to start at sea or after the duet.
 - **The lake and the sea have different rules for now.** `clarity` is how brightly the lake glows, but how still the sea is. The lake is a prototype, see "What the fourth playtest changed" in the design.
+- **The northern lights are hidden in the picture from the start.** Three colours in the lake's water palette repeat the sky's darkest ones until `aurora` changes them. Keep the pairs equal in `colours.py`, or the shape shows too early.
 - **Don't load a sound driver.** The 68000 keeps the sound processor's bus so that it can play the FM chip itself.
 - **Keep the ending secret** in the README's pictures and texts.
 

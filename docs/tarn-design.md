@@ -50,7 +50,7 @@ So Tarn makes no health claims. It promises an experience, not a treatment.
 
 ## How it plays
 
-Hold right or left to pull the oars, and let go to let them swing forward. Up and down let the boat drift sideways, without a stroke and without disturbing the water. There are no other controls.
+Hold right to lean back and pull the oars, and hold left to lean forward for the next stroke. Up and down let the boat drift sideways, without a stroke and without disturbing the water. There are no other controls.
 
 A stroke moves you forward, sounds one note and breaks up the reflection. You row at a natural pace, a stroke every three seconds or so, and the water never quite clears. When you rest the oars, it’s still again within three seconds of the last stroke, and the boat glides on for another four. The numbers are starting points for testing.
 
@@ -145,11 +145,11 @@ These numbers and rules were chosen while building. They’re guesses until some
 
 | In the design | In the game |
 | --- | --- |
-| A few calm strokes and then a rest | A full pull takes about a second, and the oars need half as long again to swing forward. Resting four seconds after every third stroke costs less than a quarter of your speed |
-| Pressing faster only makes splashes | A press that comes too early waits until the oars are halfway forward. So hurrying gives short strokes, a little slower than calm ones |
+| A few calm strokes and then a rest | Leaning back and leaning forward take 1.2 seconds each. Resting four seconds after every third stroke costs less than a quarter of your speed |
+| Pressing faster only makes splashes | The oars never move faster than the rower can lean. So hurrying gives short strokes, and the boat is slower |
 | A stroke breaks up the reflection | The shore stays as a dark, wobbling shape, so you can see that you’re moving. The other boat’s light vanishes |
 | Above the mist line, there is only a faint glow | At sea, the other boat is a silhouette in a patch of mist until you come close |
-| Any press is a stroke | The A, B, C and Start buttons row the way the boat is pointing |
+| Any press is a stroke | Only left and right row. The oars begin in the middle, so both do something at once |
 | Your notes fill the gaps in theirs | The old rower plays a note and waits for your stroke. If it doesn’t come, the same note is played again |
 | When you stop rowing, the sun rises | After twelve seconds without a stroke. The morning moves on only while you stay still, and pauses if you row |
 | The game ends in the dark | The screen stays black and silent. The next press starts the night again |
@@ -206,6 +206,17 @@ Two other ways were considered. Holding the button to keep rowing leaves nothing
 **Compared with Wind Down,** the breathing is partly there, but nothing alternates between left and right. The pull could sound in one ear and the release in the other. The stroke is as slow as calm everyday breathing, not as a breathing exercise.
 
 **A timeline as in Guitar Hero** would show when to pull, but it also judges you and moves your eyes to a marker. If the oars aren’t enough, the light could send a slow ring that reaches the boat when they are ready, at your own pace.
+
+### What the sixth playtest changed
+
+“This is so much better.” But the movement should go back and forth: left leans left and moves the oars right, right leans right and pulls them left, and it takes the time it takes. There is no point in turning the boat around. And there should be “some payoff to figuring out the pace and keeping it”.
+
+- **Left and right are the two halves of a stroke.** The rower sits facing left, so the button, the body and the picture move the same way. The thumb gets the side-to-side rhythm of Wind Down, and nothing is left to wait for. The oars stay where you leave them.
+- **An even pace gives harmony.** A stroke counts if it takes about as long as the last one, whichever pace that is. Uneven strokes give nothing but take nothing away, and only very short ones do. Looking around for up to eight seconds is free, and after that harmony fades slowly.
+- **The oars are a music box.** There are four notes along their way. One is heard at first, and the others join as harmony grows, and then a deep note and an octave. The song always keeps the player's pace.
+- **Northern lights unfold in the water.** They glow on when you rest and the water goes dark, so resting has a beauty of its own.
+
+It takes a little over a minute to cross the lake now, so that there is time to see them.
 
 ### Trying it on people
 

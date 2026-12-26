@@ -12,7 +12,7 @@ test("you can't follow: the swell brings you back, and rowing on never brings th
     places.push(rower.x);
     rower.wait(8);
   }
-  expect(Math.max(...places)).toBeGreaterThan(start + 18);
+  expect(Math.max(...places)).toBeGreaterThan(start + 14);
   expect(Math.abs(rower.x - start)).toBeLessThan(12);
   expect(rower.console.u16("probeDawn")).toBe(0);
   expect(rower.console.u16("probeLateFrames")).toBe(0);

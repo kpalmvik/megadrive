@@ -4,6 +4,7 @@ import { type Buttons, Console } from "./console.ts";
 export class Rower {
   readonly console: Console;
   private readonly framesPerSecond: number;
+  private isReady = false;
 
   constructor(console: Console, framesPerSecond = 60) {
     this.console = console;
@@ -15,12 +16,20 @@ export class Rower {
     this.console.play(Math.round(seconds * this.framesPerSecond));
   }
 
-  /** One stroke, and then a rest. The time includes both. A calm pull takes a second, and a hurried one less. */
+  /** The oars begin in the middle, so a whole first stroke starts with leaning forward. */
+  reachForTheFirstStroke() {
+    if (!this.isReady) this.console.play(Math.round(this.framesPerSecond * 0.75), { left: true });
+    this.isReady = true;
+  }
+
+  /** Lean back to pull, lean forward again, and then rest. The time includes all three. */
   stroke(buttons: Buttons, seconds: number) {
+    this.reachForTheFirstStroke();
     const frames = Math.round(seconds * this.framesPerSecond);
-    const held = Math.min(Math.round(this.framesPerSecond * 1.1), Math.ceil(frames * 0.4));
-    this.console.play(held, buttons);
-    this.console.play(frames - held);
+    const lean = Math.min(Math.round(this.framesPerSecond * 1.35), Math.floor(frames * 0.45));
+    this.console.play(lean, buttons);
+    this.console.play(lean, { ...buttons, right: false, left: true });
+    this.console.play(frames - lean * 2);
   }
 
   get x() {

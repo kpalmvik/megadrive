@@ -20,7 +20,7 @@ test("the first stroke lights up the dark water", async () => {
 });
 
 test("a steady rhythm keeps the water lit between strokes, long after a single one has faded", async () => {
-  const pastBothPlaces = await buildRom((source) => source.replace("#define START_X 84", "#define START_X 660"));
+  const pastBothPlaces = await buildRom((source) => source.replace("#define START_X 84", "#define START_X 900"));
   const [single, steady] = [new Rower(await Console.switchOn(pastBothPlaces)), new Rower(await Console.switchOn(pastBothPlaces))];
   single.stroke(right, 5.6);
   for (const rest of [3, 3, 5.6]) steady.stroke(right, rest);

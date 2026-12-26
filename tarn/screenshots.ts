@@ -11,8 +11,8 @@ beginning.wait(1);
 beginning.console.screenshot(path("title.png"));
 
 const underWay = new Rower(await Console.switchOn(game));
-for (let i = 0; i < 3; i++) underWay.stroke({ right: true }, 3);
-underWay.wait(3);
+for (let i = 0; i < 15; i++) underWay.stroke({ right: true }, 2.8);
+underWay.wait(2);
 underWay.console.screenshot(path("screenshot.png"));
 console.log("Updated title.png and screenshot.png");
 process.exit();

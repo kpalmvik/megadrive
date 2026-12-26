@@ -12,11 +12,11 @@ There is one game, the beginning and end of another, and one tech demo.
 
 [Mondrava's gameplay](docs/mondrava-gameplay.md) describes the game it's meant to become, which is quite different from what you can play today.
 
-**[Tarn](tarn/)** is a quiet journey by rowing boat. A small light invites you out on a dark lake. Each stroke makes the water glow, and things wake up where the light stops. So far there is a one-minute lake and the last scene.
+**[Tarn](tarn/)** is a quiet journey by rowing boat. A small light invites you out on a dark lake. Each stroke makes the water glow, things wake up where the light stops, and an even pace brings out music and northern lights. So far there is a lake and the last scene, a few minutes in all.
 
 ![A rowing boat with a hooded rower by a jetty at night. The forest and the moon are upside down in the dark water, and a small round light floats close to the boat](tarn/title.png)
 
-![The same lake, glowing turquoise. White water lilies are open around the boat, and the light is on its way ahead](tarn/screenshot.png)
+![The same lake under green and violet northern lights, which are reflected in the dark water. The windows of a house by the shore are lit, and the light waits ahead](tarn/screenshot.png)
 
 [Tarn's design](docs/tarn-design.md) describes the whole night, and what to find out before building the rest of it.
 
@@ -45,7 +45,7 @@ The first build after `npm ci` also downloads the browser emulator, so it needs 
 
 Sprillora is built the same way, in `sprillora/`. It plays by itself.
 
-So is Tarn, in `tarn/`. Hold the right or left arrow key to pull the oars, and let go to let them swing forward. Up and down let the boat drift sideways. The game explains nothing, on purpose. `npm run build 3` makes the sea start to clear after three seconds instead of 1.8, for trying other timings.
+So is Tarn, in `tarn/`. Hold the right arrow key to lean back and pull the oars, and the left one to lean forward again. Up and down let the boat drift sideways. The game explains nothing, on purpose. `npm run build 3` makes the sea start to clear after three seconds instead of 1.8, for trying other timings.
 
 In Mondrava, press Start, which is the Enter key, to leave the title screen. The left and right arrow keys steer the ship. The ship starts in Mondrava's launch tunnel, which hasn't been serviced for a while. It falls apart in time with the drums, in a different way each time, while undelivered parcels tumble towards you. Fly into them, or swing the end of your rope into them, and they're tied on. When the music's intro is over, what's left of the tunnel blows away and you're in space, where the rocks are.
 

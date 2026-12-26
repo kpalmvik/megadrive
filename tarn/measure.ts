@@ -18,7 +18,8 @@ let read = 0;
 console_.host.setTrace({ capacity: 1 << 16, enabled: true, cpuMask: 1 });
 const framesPerStroke = Number(rest) * 60;
 for (let frame = 0; frame < Number(strokes) * framesPerStroke; frame++) {
-  console_.play(1, { right: frame % framesPerStroke < 6 });
+  const part = (frame % framesPerStroke) / framesPerStroke;
+  console_.play(1, { left: part < 0.45, right: part >= 0.45 && part < 0.9 });
   const { count } = console_.host.traceInfo();
   const { pc, clock } = console_.host.readTrace(read, count);
   read = count;

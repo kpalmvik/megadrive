@@ -38,18 +38,11 @@ test("the shore shows against the glow, so you can see that you are moving", asy
 });
 
 test("the house sleeps until you rest beside it, and then its windows light up", async () => {
-  const nearby = await buildRom((source) => source.replace("#define START_X 84", "#define START_X 480"));
+  const nearby = await buildRom((source) => source.replace("#define START_X 84", "#define START_X 700"));
   const rower = new Rower(await Console.switchOn(nearby));
   rower.stroke(right, 1.5);
   expect(litWindows(rower)).toBe(0);
   for (let i = 0; i < 4; i++) rower.stroke(right, 3);
   expect(rower.console.u16("probeAwake")).toBe(1);
   expect(litWindows(rower)).toBeGreaterThan(50);
-});
-
-test("you can't row out of the lake behind the jetty", async () => {
-  const rower = await newRower();
-  for (let i = 0; i < 3; i++) rower.stroke({ left: true }, 5);
-  expect(rower.x).toBeGreaterThanOrEqual(24);
-  expect(rower.x).toBeLessThan(84);
 });

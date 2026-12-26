@@ -7,7 +7,7 @@ button{font:inherit;padding:10px 24px}
 </style></head><body>
 <canvas id="screen" width="960" height="672"></canvas>
 <div id="status"><button id="play">Play</button></div>
-<div>Turn the sound on. The arrow keys row: hold, and let go.</div>
+<div>Turn the sound on. The left and right arrow keys row.</div>
 <script>{{nostalgist}}</script>
 <script>
 const file = (b64, name, type) => new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], name, { type });

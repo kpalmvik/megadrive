@@ -85,7 +85,7 @@ lines.append("static const s16 pond[][2] = {" + ", ".join(f"{{{x}, {lake.WATERLI
 constant("POND_LILIES", len(lake.POND))
 constant("LILY_POND", lake.LILY_POND)
 constant("HOUSE_BY_THE_WATER", lake.HOUSE_BY_THE_WATER)
-constant("HOUSE_COLOUR", lake.HOUSE)
+constant("DARK_COLOUR", lake.TREE_FRONT)
 constant("WINDOW_COLOUR", lake.WINDOW)
 constant("LAKE_END", lake.END)
 
@@ -93,6 +93,11 @@ constant("LAKE_END", lake.END)
 for name in ("LAKE_DUSK", "LAKE_NIGHT", "SEA_FIRST_LIGHT", "SEA_SUNRISE"):
     for state, palettes in zip(("DARK", "GLOWING") if name.startswith("LAKE") else ("BROKEN", "STILL"), getattr(colours, name)):
         array("u8", f"{name}_{state}", [max(0, min(224, round(part * 32))) for colour in palettes for part in colour], 24, None)
+
+array("u8", "NORTHERN_LIGHTS", [round(part * 32) for colour in colours.NORTHERN_LIGHTS for part in colour], 24, None)
+for i, colour in enumerate(lake.LIT.values()):
+    constant(f"LIT_COLOUR_{i}", colour)
+
 
 def tile_data(name, rows):
     array("u32", f"{name}Tiles", [int("".join(f"{p:x}" for p in row), 16) for tile in rows for row in tile], 8, 8)

@@ -6,7 +6,7 @@ import { fullestLine } from "./sprites.ts";
 function expectRoomForSplashing(rower: Rower) {
   const fullest = { count: 0, sprites: 0, pixels: 0 };
   for (let i = 0; i < 40; i++) {
-    rower.stroke([right, { left: true }, { up: true }, { down: true }][i % 4], 0.3);
+    rower.stroke([right, { right: true, up: true }, { right: true, down: true }][i % 3], 0.3);
     const line = fullestLine(rower.console);
     for (const key of ["count", "sprites", "pixels"] as const) fullest[key] = Math.max(fullest[key], line[key]);
   }

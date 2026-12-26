@@ -30,6 +30,27 @@ def shade(x, y, position):
     return SKY[int(step) + (1 if step % 1 > dither(x, y) else 0)]
 
 
+# The three darkest colours of the sky once more, for the parts where the northern lights will be. They
+# look the same until the game gives them another colour, so nobody can see where the lights are waiting.
+LIT = {SKY[2]: HILL_HAZE, SKY[3]: TREE_EDGE, SKY[4]: HOUSE}
+LIGHTS_WIDTH = 328
+LIGHTS_TOP, LIGHTS_BOTTOM = 48, 136
+
+
+def northern_lights(x, y):
+    """How strong they are. Each curtain has a sharp edge towards the horizon, and rays that fade the other way."""
+    strongest = 0
+    for start, swing, turns, phase, length in ((54, 11, 1.3, 0.4, 34), (86, 9, 1.7, 2.6, 30)):
+        edge = start + swing * math.sin(2 * math.pi * turns * x / 320 + phase) + 4 * math.sin(2 * math.pi * 3.1 * x / 320 + phase * 2)
+        if y < edge:
+            continue
+        ray = 0.62 + 0.25 * math.sin(x * 0.42 + 2 * math.sin(x * 0.045 + phase)) + 0.18 * math.sin(x * 0.17 + phase)
+        fading = math.exp(-(y - edge) / (length * (0.6 + 0.6 * ray)))
+        ends = min(1, x / 40, (LIGHTS_WIDTH - x) / 24, (LIGHTS_BOTTOM - y) / 30)
+        strongest = max(strongest, 1.35 * ray * fading * ends)
+    return strongest
+
+
 def reflected_sky():
     """What the still water shows behind the bank: hills, then the sky, darker straight above you."""
     rows = [[shade(x, y, (y / WATER_LINES) ** 0.8) for x in range(PLANE_WIDTH)] for y in range(WATER_LINES)]
@@ -40,7 +61,11 @@ def reflected_sky():
         height = 27 + 9 * math.sin(angle + 1) + 5 * math.sin(2 * angle) + 2 * math.sin(5 * angle + 2)
         nearer = 15 + 6 * math.sin(angle * 2 + 4) + 3 * math.sin(3 * angle)
         for y in range(int(height)):
-            canvas.dot(x, y, HILL if y < nearer or dither(x, y) > 0.8 else HILL_HAZE)
+            canvas.dot(x, y, HILL)
+    for y in range(LIGHTS_TOP, LIGHTS_BOTTOM):
+        for x in range(LIGHTS_WIDTH):
+            if rows[y][x] in LIT and northern_lights(x, y) > dither(x, y):
+                rows[y][x] = LIT[rows[y][x]]
     rng = random.Random(5)
     for _ in range(34):
         canvas.dot(rng.randrange(PLANE_WIDTH), rng.randrange(66, WATER_LINES), STAR)
@@ -150,8 +175,10 @@ def bank():
     """The whole shore. It passes at half the speed of the boat."""
     plain = [segment(seed).rows for seed in (21, 34, 47)]
     mirrored = [[row[::-1] for row in rows] for rows in plain]
-    order = [plain[2], plain[0], mirrored[1], with_house().rows, plain[1], with_deer().rows, mirrored[0], mirrored[2]]
-    return [sum((part[y] for part in order), []) for y in range(BANK_HEIGHT)]
+    order = [plain[2], plain[0], mirrored[1], plain[1], with_house().rows, mirrored[0], with_deer().rows, mirrored[2], plain[0], mirrored[1], plain[2], mirrored[0]]
+    # The northern lights need three of the colours, so the shore does without its finer details.
+    simpler = {TREE_EDGE: TREE_FRONT, HOUSE: TREE_FRONT}
+    return [[simpler.get(colour, colour) for part in order for colour in part[y]] for y in range(BANK_HEIGHT)]
 
 
 def mist(height=WATERLINE):
@@ -172,12 +199,12 @@ def mist(height=WATERLINE):
 
 WATER_ROWS = 21
 NEAR_ROW = 10  # the first water row that belongs to the near water
-END = 880
-LILY_POND, HOUSE_BY_THE_WATER = 260, 570
+END = 1900
+LILY_POND, HOUSE_BY_THE_WATER = 260, 800
 # Where the lilies in the pond are, in pixels from its middle, and from the waterline.
 POND = [(42, 138), (66, 84), (4, 146), (96, 122), (22, 78), (124, 92), (150, 140)]
-PADS = [(LILY_POND + x, y + 3) for x, y in POND] + [(20, 146), (420, 90), (436, 134), (500, 142), (690, 92), (742, 138), (800, 140), (884, 94), (980, 130)]
-NEAR_COLUMNS = 152
+PADS = [(LILY_POND + x, y + 3) for x, y in POND] + [(20, 146), (420, 90), (436, 134), (500, 142), (622, 92), (668, 138), (742, 84), (770, 142), (884, 94), (960, 136), (1052, 88), (1090, 140), (1196, 128), (1262, 86), (1350, 142), (1420, 96), (1530, 132), (1640, 90), (1730, 140), (1816, 94), (1900, 130), (2010, 88), (2120, 138)]
+NEAR_COLUMNS = 290
 
 
 def near_water():

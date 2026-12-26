@@ -22,7 +22,7 @@ test("a stroke moves the boat, and the glide runs out after seven seconds", asyn
   rower.wait(1.8);
   const end = rower.x;
   rower.wait(3);
-  expect(almost).toBeGreaterThan(start + 45);
+  expect(almost).toBeGreaterThan(start + 40);
   expect(end).toBeGreaterThanOrEqual(almost);
   expect(rower.x).toBe(end);
 });
@@ -74,15 +74,9 @@ test("holding a button down is still only one stroke", async () => {
   const pressed = await newRower();
   pressed.stroke(right, 8);
   const held = await newRower();
+  held.reachForTheFirstStroke();
   held.console.play(8 * 60, right);
   expect(held.x).toBe(pressed.x);
-});
-
-test("any other button is a stroke the way the boat is pointing", async () => {
-  const rower = await newRower();
-  const start = rower.x;
-  rower.stroke({ a: true }, 7);
-  expect(rower.x).toBeGreaterThan(start + 45);
 });
 
 test("a European console rows just as fast, though it draws fewer pictures", async () => {

@@ -11,15 +11,13 @@ function shifts({ console }: Rower) {
   return { bank: table.readInt16LE(0), mist: table.readInt16LE(2) };
 }
 
-test("the mist slides the other way when you turn around, even if you hurry", async () => {
-  const game = await buildRom((source) => source.replace(/#define START_X \d+/, "#define START_X 400"));
-  for (const buttons of [{ left: true }, { right: true }]) {
-    const rower = new Rower(await Console.switchOn(game));
-    const before = shifts(rower);
-    for (let i = 0; i < 16; i++) rower.stroke(buttons, 0.5);
-    const after = shifts(rower);
-    const [bank, mist] = [after.bank - before.bank, after.mist - before.mist];
-    expect(Math.sign(bank)).toBe(buttons.left ? 1 : -1);
-    expect(mist / bank).toBeGreaterThan(0.5);
-  }
+test("the mist passes with the shore when you row, even if you hurry", async () => {
+  const rower = new Rower(await Console.switchOn(await buildRom()));
+  for (let i = 0; i < 4; i++) rower.stroke({ right: true }, 1);
+  const before = shifts(rower);
+  for (let i = 0; i < 10; i++) rower.stroke({ right: true }, 1);
+  const after = shifts(rower);
+  const [bank, mist] = [after.bank - before.bank, after.mist - before.mist];
+  expect(bank).toBeLessThan(-20);
+  expect(mist / bank).toBeGreaterThan(0.8);
 });
