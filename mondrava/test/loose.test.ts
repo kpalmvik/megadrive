@@ -2,10 +2,13 @@ import { beforeAll, describe, expect, test } from "vitest";
 import { buildRom } from "../build.ts";
 import { Console } from "./console.ts";
 import { Pilot } from "./pilot.ts";
-import { looseParcels, lost, playUntil, steer, towed, whereToGo } from "./play.ts";
+import { looseParcels, lost, playUntil, towed, whereToCollect } from "./play.ts";
 
-const CUTS_PER_FLIGHT = 6;
-const FRAMES_TO_SAVE = 200;
+const FIRST_FLIGHT = 0;
+const CUTS_PER_FLIGHT = 4;
+const FRAMES_TO_SAVE = 300;
+const [SCREEN_WIDTH, PARCEL_SIZE] = [320, 8];
+const FRAMES_TO_REACT = 40;
 
 type Cut = { game: Console; state: Uint8Array; lost: number };
 
@@ -13,52 +16,83 @@ describe("cargo that came loose", () => {
   const cuts: Cut[] = [];
   beforeAll(async () => {
     const rom = await buildRom();
-    for (const wait of [101, 107]) {
+    for (const wait of [101, 104, 107]) {
       const game = await Console.switchOn(rom);
       game.leaveTitleScreen(wait);
       game.play(30);
       const pilot = new Pilot(game, { protectsRope: false });
       for (let cut = 0; cut < CUTS_PER_FLIGHT; cut++) {
-        const before = lost(game);
-        playUntil(game, () => lost(game) - before >= 2, () => pilot.fly(whereToGo(game)));
-        cuts.push({ game, state: game.saveState(), lost: lost(game) - before });
-        for (let frame = 0; frame < FRAMES_TO_SAVE; frame++) pilot.fly(whereToGo(game));
+        let lostNow = 0;
+        playUntil(game, () => lostNow >= 2, () => {
+          const before = lost(game);
+          pilot.fly(whereToCollect(game));
+          lostNow = lost(game) - before;
+        });
+        expect(game.u16("probeFlightNumber")).toBe(FIRST_FLIGHT);
+        cuts.push({ game, state: game.saveState(), lost: lostNow });
+        for (let frame = 0; frame < FRAMES_TO_SAVE; frame++) pilot.fly(whereToCollect(game));
       }
     }
   });
 
-  function savedAfter({ game, state }: Cut, goal: (game: Console) => number) {
+  function savedAfter({ game, state }: Cut, playFrame: (game: Console, frame: number) => void) {
     game.loadState(state);
     const [hits, savedBefore] = [game.u16("probeHitCount"), game.u16("probeSavedCount")];
     for (let frame = 0; frame < FRAMES_TO_SAVE && game.u16("probeHitCount") === hits; frame++) {
-      game.play(1, steer(game.s16("probePlayerX"), goal(game)));
+      playFrame(game, frame);
     }
     return game.u16("probeSavedCount") - savedBefore;
   }
   const total = (numbers: number[]) => numbers.reduce((sum, number) => sum + number, 0);
-  const middleOfLooseCargo = (game: Console) => {
-    const xs = looseParcels(game).map(({ x }) => x);
-    return xs.length > 0 ? total(xs) / xs.length : game.s16("probePlayerX");
+  const sitStill = (game: Console) => game.play(1);
+  const closestLooseParcel = (game: Console) => {
+    const [shipX, shipY] = [game.s16("probePlayerX"), game.s16("probePlayerY")];
+    const distance = ({ x, y }: { x: number; y: number }) => Math.hypot(x - shipX, y - shipY);
+    return looseParcels(game).sort((a, b) => distance(a) - distance(b))[0]?.x ?? shipX;
   };
+  function chaseAfterReacting() {
+    let pilot: Pilot | undefined;
+    return (game: Console, frame: number) => {
+      if (frame < FRAMES_TO_REACT) return game.play(1);
+      pilot ??= new Pilot(game, { protectsRope: true });
+      pilot.fly(closestLooseParcel(game));
+    };
+  }
 
   test("can be saved if you go after it, but not by sitting still", () => {
     const lostInAll = total(cuts.map((cut) => cut.lost));
-    const byChasing = total(cuts.map((cut) => savedAfter(cut, middleOfLooseCargo)));
-    const bySitting = total(cuts.map((cut) => savedAfter(cut, (game) => game.s16("probePlayerX"))));
-    expect(byChasing).toBeGreaterThan(lostInAll * 0.5);
+    const byChasing = total(cuts.map((cut) => savedAfter(cut, chaseAfterReacting())));
+    const bySitting = total(cuts.map((cut) => savedAfter(cut, sitStill)));
+    expect(byChasing).toBeGreaterThan(lostInAll * 0.7);
     expect(byChasing).toBeLessThanOrEqual(lostInAll);
     expect(bySitting).toBeLessThan(lostInAll * 0.25);
   });
 
+  test("never leaves by the sides, where the ship can't follow", () => {
+    for (const { game, state } of cuts) {
+      game.loadState(state);
+      const alreadyOutside = 32;
+      for (let frame = 0; frame < FRAMES_TO_SAVE; frame++) {
+        game.play(1);
+        for (const { x } of looseParcels(game)) {
+          expect(x).toBeGreaterThan(-alreadyOutside);
+          expect(x).toBeLessThan(SCREEN_WIDTH - PARCEL_SIZE + alreadyOutside);
+        }
+      }
+    }
+  });
+
   test("is back on the rope when it's saved, and no longer loose", () => {
-    const cut = cuts.find((candidate) => savedAfter(candidate, middleOfLooseCargo) > 0)!;
+    const cut = cuts.find((candidate) => savedAfter(candidate, chaseAfterReacting()) > 0)!;
     const { game } = cut;
     game.loadState(cut.state);
     const savedBefore = game.u16("probeSavedCount");
     let before = { towed: 0, loose: 0 };
+    const playFrame = chaseAfterReacting();
+    let frame = 0;
     playUntil(game, () => game.u16("probeSavedCount") > savedBefore, () => {
       before = { towed: towed(game), loose: looseParcels(game).length };
-      game.play(1, steer(game.s16("probePlayerX"), middleOfLooseCargo(game)));
+      playFrame(game, frame++);
     });
     expect(towed(game)).toBe(before.towed + 1);
     expect(looseParcels(game).length).toBe(before.loose - 1);

@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, test } from "vitest";
 import { buildRom } from "../build.ts";
 import { Console } from "./console.ts";
-import { hatchIsNear, missingFrom, orderedKinds, playUntil, steer, towed, towedKinds, whereToGo, withJourneyOf, withoutCrates, withoutRocks } from "./play.ts";
+import { hatchIsNear, playUntil, steer, towed, towedKinds, whereToGo, withFewParcels, withJourneyOf, withoutRocks } from "./play.ts";
 
 const NO_PARCEL = 4;
 const SHIP_START_Y = 200;
@@ -12,14 +12,12 @@ describe("the hatches along the way", () => {
   let game: Console;
   let hatchComes: Uint8Array;
   let brought: number[];
-  let wanted: number[];
   beforeAll(async () => {
-    game = await Console.switchOn(await buildRom((source) => withJourneyOf(1)(withoutCrates(withoutRocks(source)))));
+    game = await Console.switchOn(await buildRom((source) => withJourneyOf(1)(withFewParcels(withoutRocks(source)))));
     game.leaveTitleScreen();
     playUntil(game, () => hatchIsNear(game));
     hatchComes = game.saveState();
     brought = towedKinds(game);
-    wanted = orderedKinds(game);
   });
 
   const fly = (goal: () => number) => game.play(1, steer(game.s16("probePlayerX"), goal()));
@@ -42,26 +40,14 @@ describe("the hatches along the way", () => {
     expect(game.s16("probeHatchY")).toBeLessThan(SHIP_START_Y - 8 * ROPE_LINK_LENGTH);
   });
 
-  test("take the whole rope when you fly straight across, and then want something new", () => {
+  test("take the whole rope when you fly straight across, and then there's room for more", () => {
     expect(brought.length).toBeGreaterThan(3);
     const delivered = flyPast(() => whereToGo(game));
     expect(delivered).toBeGreaterThanOrEqual(brought.length);
     expect(towedKinds(game)).toEqual([]);
-    expect(orderedKinds(game)).toHaveLength(wanted.length);
-    game.play(1);
-    expect(game.u16("probeMissingKind")).toBe(orderedKinds(game)[0]);
     game.play(SHIP_START_Y);
     expect(game.s16("probePlayerY")).toBeGreaterThan(SHIP_START_Y - 3 * ROPE_LINK_LENGTH);
     playUntil(game, () => towed(game) > 2);
-  });
-
-  test("don't ask again for what they already got", () => {
-    game.loadState(hatchComes);
-    expect(missingFrom(wanted, brought)).toEqual([]);
-    while (hatchIsNear(game)) {
-      expect(game.u16("probeMissingKind")).toBe(NO_PARCEL);
-      fly(() => whereToGo(game));
-    }
   });
 
   test("can be skipped, and then you keep your rope", () => {

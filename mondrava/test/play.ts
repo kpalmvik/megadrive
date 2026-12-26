@@ -16,16 +16,9 @@ function change(source: string, from: RegExp, to: string) {
 
 export const withoutRocks = (source: string) => change(source, /isGateDue \? NO_MORE_ROCKS : flight->musicTime/, "NO_MORE_ROCKS");
 
+export const withFewParcels = (source: string) => change(source, /\.orderCount = 0/, ".orderCount = 3");
+
 export const withoutHatches = (source: string) => change(source, /\.dropOffCount = DROP_OFFS_MAX/, ".dropOffCount = 0");
-
-export const withoutCrates = (source: string) => change(source, /\.canPackCrates = TRUE, \.areStraysMany = TRUE/, ".canPackCrates = FALSE");
-
-export const withCaughtKinds = (kinds: number[]) => (source: string) =>
-  change(
-    source,
-    /static void collect\(.*\)\n\{/,
-    `$&\n    static const u8 caught[] = { ${kinds.join(", ")} };\n    static u16 catches;\n    kind = caught[catches++ % sizeof(caught)];`,
-  );
 
 export const withShortField = (source: string) =>
   change(
@@ -104,20 +97,18 @@ export function whereToGo(game: Console) {
 
 const SHIP_REACH = 8;
 
-function fallingParcels(game: Console) {
+export function fallingParcels(game: Console) {
   const [parcelBytes, parcelCount] = [6, 4];
   const falling = game.behindPointer("probeFalling", parcelBytes * parcelCount);
   return Array.from({ length: parcelCount }, (_, i) => i * parcelBytes)
-    .map((at) => ({ x: falling.readInt16BE(at), y: falling.readInt16BE(at + 2), kind: falling.readUInt16BE(at + 4) }))
+    .map((at) => ({ x: falling.readInt16BE(at), y: falling.readInt16BE(at + 2) }))
     .filter(({ y }) => y < 224);
 }
 
-export function whereToFindAnotherAlike(game: Console) {
+export function whereToCollect(game: Console) {
   if (game.u16("probeIsHandover") || hatchIsNear(game)) return whereToGo(game);
-  const [shipX, shipY, last] = [game.s16("probePlayerX"), game.s16("probePlayerY"), towedKinds(game).at(-1)];
-  const canStartAnew = last === undefined || last >= NOTHING_MISSING;
+  const [shipX, shipY] = [game.s16("probePlayerX"), game.s16("probePlayerY")];
   const [closest] = fallingParcels(game)
-    .filter(({ kind }) => canStartAnew || kind === last)
     .filter(({ x, y }) => y < shipY && Math.abs(x - shipX) < shipY - y + SHIP_REACH)
     .sort((a, b) => b.y - a.y);
   return closest?.x ?? shipX;

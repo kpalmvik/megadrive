@@ -135,12 +135,6 @@ enum { SHORT_FLAMES, NORMAL_FLAMES, LONG_FLAMES, FLAME_LENGTH_COUNT };
 enum { RED_PARCEL, BLUE_PARCEL, YELLOW_PARCEL, GREEN_PARCEL, PARCEL_KIND_COUNT };
 #define NO_PARCEL PARCEL_KIND_COUNT
 
-// Three alike in a row on the rope are packed into a crate, one kind of crate per colour.
-#define CRATE_SIZE 3
-#define CRATES (NO_PARCEL + 1)
-#define DENTED_CRATES (CRATES + PARCEL_KIND_COUNT)
-#define CRATE_KIND_COUNT (2 * PARCEL_KIND_COUNT)
-
 // The ordered parcel falls again and again until you have it. The others are just there.
 #define STRAYS_MAX 3
 enum { ORDERED_PARCEL, STRAY_PARCEL, FALLING_COUNT = STRAY_PARCEL + STRAYS_MAX };
@@ -151,8 +145,7 @@ enum { ORDERED_PARCEL, STRAY_PARCEL, FALLING_COUNT = STRAY_PARCEL + STRAYS_MAX }
 #define JOURNEY_FLIGHTS 7
 #define DROP_OFFS_MAX 2
 #define HANDOVERS_MAX (DROP_OFFS_MAX + 1)
-#define FLIGHTS_WITH_CRATES 1
-#define PILE_MAX ((JOURNEY_FLIGHTS - FLIGHTS_WITH_CRATES + FLIGHTS_WITH_CRATES * HANDOVERS_MAX * CRATE_SIZE) * TOWED_MAX)
+#define PILE_MAX (JOURNEY_FLIGHTS * TOWED_MAX + DROP_OFFS_MAX * TOWED_MAX)
 #define RAIN_MAX 8
 
 // The sound driver can mix three samples, one per channel, with the music. The
@@ -211,8 +204,7 @@ enum
     CORNER_FRAME_TILES = PLATFORM_PICTURE_TILES + TILES_PER_BIG_PARCEL,
     TICK_TILE = CORNER_FRAME_TILES + TILES_PER_CORNER_FRAME,
     SMALL_PARCEL_TILES = TICK_TILE + 1,
-    CRATE_TILES = SMALL_PARCEL_TILES + PARCEL_KIND_COUNT * SMALL_PARCEL_SIZES,
-    LETTER_TILES = CRATE_TILES + CRATE_KIND_COUNT * TILES_PER_BIG_PARCEL,
+    LETTER_TILES = SMALL_PARCEL_TILES + PARCEL_KIND_COUNT * SMALL_PARCEL_SIZES,
     FLOOR_TILES = LETTER_TILES + LETTER_COUNT * TILES_PER_LETTER,
     PLATE_TILES = FLOOR_TILES + FLOOR_TILE_COUNT,
     GATE_POST_TILES = PLATE_TILES + PLATE_TURNS * TILES_PER_PLATE,
@@ -287,8 +279,6 @@ volatile u16 probeHitCount;
 volatile u16 probeLostCount;
 volatile u16 probeEndCatchCount;
 volatile u16 probeSavedCount;
-volatile u16 probeCrateCount;
-volatile u16 probeBounceCount;
 volatile u16 probeLooseCount;
 volatile u16 probeGateCount;
 volatile u16 probeMusicTime;
@@ -807,29 +797,6 @@ static void loadSmallParcelTiles(void)
     }
 }
 
-// The big parcels in a grey frame. When it's dented, a corner is gone and there's a crack.
-static u16 cratePixel(u16 color, bool isDented, s16 x, s16 y)
-{
-    const s16 last = BIG_PARCEL_SIZE - 1;
-    if (isDented && x + y > 2 * last - 5) return 0;
-    if (isDented && x > 7 && abs(x - y) < 2) return COLOR_DARK_GREY;
-    if (x == 0 || y == 0 || x == last || y == last) return COLOR_DARK_GREY;
-    if (x == 1 || y == 1 || x == last - 1 || y == last - 1) return COLOR_LIGHT_GREY;
-    return (parcelTiles[color][y / 2] >> (28 - 4 * (x / 2))) & 0xF;
-}
-
-static void loadCrateTiles(void)
-{
-    for (u16 i = 0; i < CRATE_KIND_COUNT; i++)
-    {
-        u32 tiles[BIG_PARCEL_SIDE_TILES][BIG_PARCEL_SIDE_TILES][8] = { 0 };
-        for (u16 y = 0; y < BIG_PARCEL_SIZE; y++)
-            for (u16 x = 0; x < BIG_PARCEL_SIZE; x++)
-                tiles[x / 8][y / 8][y % 8] |= (u32) cratePixel(i % PARCEL_KIND_COUNT, i >= PARCEL_KIND_COUNT, x, y) << (28 - 4 * (x % 8));
-        VDP_loadTileData(tiles[0][0], CRATE_TILES + i * TILES_PER_BIG_PARCEL, TILES_PER_BIG_PARCEL, DMA);
-    }
-}
-
 static void loadCornerTiles(void)
 {
     u32 picture[BIG_PARCEL_SIDE_TILES][BIG_PARCEL_SIDE_TILES][8];
@@ -909,7 +876,6 @@ static void loadTiles(void)
     loadRockTiles();
     loadBigParcelTiles();
     loadSmallParcelTiles();
-    loadCrateTiles();
     VDP_loadTileData(tickTile, TICK_TILE, 1, DMA);
     loadCornerTiles();
     loadLetterTiles();
@@ -1038,27 +1004,6 @@ typedef struct
     u16 kind;
 } Parcel;
 
-static bool isCrate(u16 kind)
-{
-    return kind >= CRATES;
-}
-
-static bool isSturdy(u16 kind)
-{
-    return isCrate(kind) && kind < DENTED_CRATES;
-}
-
-static u16 contentOf(u16 kind)
-{
-    return isCrate(kind) ? (kind - CRATES) % PARCEL_KIND_COUNT : kind;
-}
-
-static u16 parcelsIn(u16 kind)
-{
-    if (kind == NO_PARCEL) return 0;
-    return isCrate(kind) ? CRATE_SIZE : 1;
-}
-
 // ---- Rope ----
 
 // Swinging needs smaller steps than whole pixels. A fix32 counts in 1/1024 pixels, so
@@ -1076,8 +1021,6 @@ typedef struct
     TowedParcel parcels[TOWED_MAX];
     u16 count;
     fix32 shipX, shipY;
-    bool canPackCrates;
-    u16 flashingPlace, flashFramesLeft;
 } Rope;
 
 // The ship's engine always pushes forwards, so its cargo is left behind a little more
@@ -1255,14 +1198,10 @@ static Vect2D_s16 slidingPlace(const Vect2D_s16* places, u16 place, u16 slideFra
     };
 }
 
-// Where a parcel has dropped off, only a knot is left. Crates look bigger than what rocks have
-// to touch, just like the ship.
-static void placeCargo(u16 sprite, Vect2D_s16 place, u16 kind)
+// Where a parcel has dropped off, only a knot is left.
+static u16 cargoTile(u16 kind)
 {
-    s16 margin = (BIG_PARCEL_SIZE - BLOCK_SIZE) / 2;
-    u16 crateTile = CRATE_TILES + (kind - CRATES) * TILES_PER_BIG_PARCEL;
-    if (isCrate(kind)) VDP_setSprite(sprite, place.x - margin, place.y - margin, SPRITE_SIZE(BIG_PARCEL_SIDE_TILES, BIG_PARCEL_SIDE_TILES), TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, crateTile));
-    else placeSprite(sprite, place.x, place.y, kind == NO_PARCEL ? ROPE_KNOT_TILE : PARCEL_TILES + kind);
+    return kind == NO_PARCEL ? ROPE_KNOT_TILE : PARCEL_TILES + kind;
 }
 
 static u16 countCargo(const Rope* rope, u16 first)
@@ -1296,51 +1235,6 @@ static void closeOneGap(Rope* rope)
     if (gap < rope->count) takeOffRope(rope, gap);
 }
 
-#define CRATE_FLASH_FRAMES 8
-static void flashCrate(Rope* rope, u16 place)
-{
-    rope->flashingPlace = place;
-    rope->flashFramesLeft = CRATE_FLASH_FRAMES;
-    playStampSound();
-}
-
-static void turnIntoCrate(Rope* rope, u16 place)
-{
-    rope->parcels[place].kind += CRATES;
-    flashCrate(rope, place);
-    probeCrateCount++;
-}
-
-static bool isHanging(const TowedParcel* parcel, u16 kind)
-{
-    return parcel->kind == kind && parcel->slideFramesLeft == 0;
-}
-
-static void packCrates(Rope* rope)
-{
-    if (rope->flashFramesLeft > 0) rope->flashFramesLeft--;
-    if (!rope->canPackCrates) return;
-    for (u16 i = 0; i + CRATE_SIZE <= rope->count; i++)
-    {
-        const TowedParcel* parcel = &rope->parcels[i];
-        if (parcel->kind >= NO_PARCEL || !isHanging(parcel, parcel->kind)) continue;
-        if (!isHanging(parcel + 1, parcel->kind) || !isHanging(parcel + 2, parcel->kind)) continue;
-        for (u16 packed = 1; packed < CRATE_SIZE; packed++) takeOffRope(rope, i + 1);
-        turnIntoCrate(rope, i);
-        return;
-    }
-}
-
-// A ninth parcel would knock off the last one, even if it was just what the crate needed.
-static bool completeCrateAtEnd(Rope* rope, u16 kind)
-{
-    const TowedParcel* last = &rope->parcels[TOWED_MAX - 1];
-    if (!rope->canPackCrates || kind >= NO_PARCEL || last->kind != kind || (last - 1)->kind != kind) return FALSE;
-    rope->count--;
-    turnIntoCrate(rope, TOWED_MAX - 2);
-    return TRUE;
-}
-
 static void placeRope(const Rope* rope, s16 playerX, s16 playerY)
 {
     Vect2D_s16 places[1 + TOWED_MAX] = { { playerX, playerY } };
@@ -1350,8 +1244,7 @@ static void placeRope(const Rope* rope, s16 playerX, s16 playerY)
         places[i + 1] = nearestPixel(parcel);
         placeKnot(ROPE_KNOT_SPRITES + i, places[i], places[i + 1]);
         Vect2D_s16 place = slidingPlace(places, i + 1, parcel->slideFramesLeft);
-        placeCargo(towedSprite(i), place, parcel->kind);
-        if (rope->flashFramesLeft > 0 && i == rope->flashingPlace) whitenSprites(towedSprite(i), 1);
+        placeSprite(towedSprite(i), place.x, place.y, cargoTile(parcel->kind));
     }
     hideSprites(TOWED_SPRITES, TOWED_MAX - rope->count);
     hideSprites(ROPE_KNOT_SPRITES + rope->count, TOWED_MAX - rope->count);
@@ -1369,12 +1262,12 @@ static bool isWithinReach(Vect2D_s16 catcher, s16 x, s16 y, s16 reach)
     return abs(x - catcher.x) < reach && abs(y - catcher.y) <= reach;
 }
 
-static Catcher findCatcher(const Rope* rope, Vect2D_s16 ship, s16 x, s16 y)
+static Catcher findCatcher(const Rope* rope, Vect2D_s16 ship, s16 x, s16 y, s16 extraReach)
 {
-    if (isWithinReach(ship, x, y, SHIP_REACH)) return SHIP;
+    if (isWithinReach(ship, x, y, SHIP_REACH + extraReach)) return SHIP;
     u16 count = rope->count;
     while (count > 0 && rope->parcels[count - 1].slideFramesLeft > 0) count--;
-    if (count > 0 && isWithinReach(nearestPixel(&rope->parcels[count - 1]), x, y, ROPE_END_REACH)) return ROPE_END;
+    if (count > 0 && isWithinReach(nearestPixel(&rope->parcels[count - 1]), x, y, ROPE_END_REACH + extraReach)) return ROPE_END;
     return NOBODY;
 }
 
@@ -1394,6 +1287,12 @@ typedef struct
     u16 count;
 } Order;
 
+// Some flights have no order. Then everything is as welcome as anything else.
+static bool hasOrder(const Order* order)
+{
+    return order->count > 0;
+}
+
 static Order makeOrder(u16 count)
 {
     Order order = { .count = count };
@@ -1404,19 +1303,17 @@ static Order makeOrder(u16 count)
 static void countKinds(const Rope* rope, u16* counts)
 {
     memset(counts, 0, (PARCEL_KIND_COUNT + 1) * sizeof(u16));
-    for (u16 i = 0; i < rope->count; i++) counts[contentOf(rope->parcels[i].kind)] += parcelsIn(rope->parcels[i].kind);
+    for (u16 i = 0; i < rope->count; i++) counts[rope->parcels[i].kind]++;
 }
 
-// The first ordered parcel that is neither delivered nor on the rope, or NO_PARCEL when
-// there is none.
-static u16 findMissing(const Order* order, const bool* isDelivered, const Rope* rope)
+// The first ordered parcel that isn't on the rope, or NO_PARCEL when all of them are.
+static u16 findMissing(const Order* order, const Rope* rope)
 {
     u16 unclaimed[PARCEL_KIND_COUNT + 1];
     countKinds(rope, unclaimed);
     for (u16 i = 0; i < order->count; i++)
     {
         u16 kind = order->kinds[i];
-        if (isDelivered[i]) continue;
         if (unclaimed[kind] == 0) return kind;
         unclaimed[kind]--;
     }
@@ -1704,29 +1601,10 @@ static bool isHitting(const Rock* rock, s16 x, s16 y)
     return distanceX * distanceX + distanceY * distanceY < ROCK_REACH * ROCK_REACH;
 }
 
-// A crate takes a rock for the whole rope, even if the rock touches its neighbours too. Then the
-// crate is dented, and the next rock cuts there as usual.
-#define BOUNCE_SPEED FIX16(2)
-static bool bounceOffCrate(Rock* rock, Rope* rope, const Vect2D_s16* places)
-{
-    for (u16 i = 0; i < rope->count; i++)
-    {
-        TowedParcel* crate = &rope->parcels[i];
-        if (!isSturdy(crate->kind) || crate->slideFramesLeft > 0 || !isHitting(rock, places[i].x, places[i].y)) continue;
-        crate->kind += DENTED_CRATES - CRATES;
-        rock->speedX = rock->x + ROCK_SIZE / 2 < places[i].x + BLOCK_SIZE / 2 ? -BOUNCE_SPEED : BOUNCE_SPEED;
-        rock->hasHit = TRUE;
-        flashCrate(rope, i);
-        probeBounceCount++;
-        return TRUE;
-    }
-    return FALSE;
-}
-
 // If several rocks hit at once, the one closest to the ship decides. A rock only hits
 // once, or it would cut off one parcel after another as the rope swings into it. Parcels
 // that slide aren't in their place yet, so they can't be hit there.
-static Hit hitWithRocks(Rocks* rocks, Rope* rope, s16 playerX, s16 playerY)
+static Hit hitWithRocks(Rocks* rocks, const Rope* rope, s16 playerX, s16 playerY)
 {
     Rock* hittingRock = NULL;
     Hit hit = { .isHit = FALSE, .parcelsLeft = rope->count };
@@ -1742,7 +1620,6 @@ static Hit hitWithRocks(Rocks* rocks, Rope* rope, s16 playerX, s16 playerY)
             hit.isShipHit = TRUE;
             hit.parcelsLeft = 0;
         }
-        else if (rope->canPackCrates && bounceOffCrate(rock, rope, places)) continue;
         for (u16 parcel = 0; parcel < hit.parcelsLeft; parcel++)
         {
             if (rope->parcels[parcel].slideFramesLeft > 0 || rope->parcels[parcel].kind == NO_PARCEL) continue;
@@ -1931,6 +1808,7 @@ typedef struct
 #define DRIFT_PUSH FIX32(0.0125)
 #define FRAMES_BEFORE_SAVING 30
 #define FRAMES_BETWEEN_SAVES 4
+#define EXTRA_REACH_WHEN_SAVING 4
 
 static void removeLost(LostCargo* lost, u16 number)
 {
@@ -1944,9 +1822,12 @@ static void removeLost(LostCargo* lost, u16 number)
 }
 
 // The knock goes to whatever was hit. Cargo that can be saved is also shoved aside as a whole.
-// Otherwise the ship sinks right into it, and half of it comes back by itself.
+// Otherwise the ship sinks right into it, and half of it comes back by itself. It pops up
+// before it falls, because a rope is mostly cut close to the bottom of the screen, and
+// without the detour the cargo is gone before anyone has had time to react.
 #define KNOCK_SPEED FIX32(2.5)
-#define SHOVE_SPEED FIX32(1)
+#define SHOVE_SPEED FIX32(1.5)
+#define POP_SPEED FIX32(1.5)
 
 static void loseCargo(Rope* rope, LostCargo* lost, u16 parcelsLeft, fix32 knockSpeed)
 {
@@ -1958,7 +1839,11 @@ static void loseCargo(Rope* rope, LostCargo* lost, u16 parcelsLeft, fix32 knockS
         if (lost->count == LOST_MAX) removeLost(lost, 0);
         lost->parcels[lost->count] = rope->parcels[i];
         lost->parcels[lost->count].slideFramesLeft = 0;
-        if (lost->canBeSaved) lost->parcels[lost->count].speedX += knockSpeed > 0 ? SHOVE_SPEED : -SHOVE_SPEED;
+        if (lost->canBeSaved)
+        {
+            lost->parcels[lost->count].speedX += knockSpeed > 0 ? SHOVE_SPEED : -SHOVE_SPEED;
+            lost->parcels[lost->count].speedY -= POP_SPEED;
+        }
         lost->isTiedToPrevious[lost->count] = i > parcelsLeft;
         lost->count++;
     }
@@ -1974,7 +1859,6 @@ static void cutRope(Rope* rope, LostCargo* lost, const Hit* hit)
 // There's only room for eight, so a ninth parcel knocks off the last one.
 static void collect(Rope* rope, LostCargo* lost, u16 kind, Catcher catcher)
 {
-    if (rope->count == TOWED_MAX && completeCrateAtEnd(rope, kind)) return;
     if (rope->count == TOWED_MAX)
     {
         probeLostCount += countCargo(rope, TOWED_MAX - 1);
@@ -1982,6 +1866,14 @@ static void collect(Rope* rope, LostCargo* lost, u16 kind, Catcher catcher)
     }
     tieToEnd(rope, kind, catcher == SHIP);
     playCatchSound();
+}
+
+// The ship can't leave the screen, so nothing it can save may do that either. The bounce is
+// soft, or cargo cut near the side would come straight back.
+static void bounceOffSides(TowedParcel* parcel)
+{
+    bool isLeaving = parcel->speedX < 0 ? parcel->x < 0 : parcel->x > FIX32(SCREEN_WIDTH - BLOCK_SIZE);
+    if (isLeaving) parcel->speedX = -parcel->speedX / 4;
 }
 
 static void moveLostCargo(LostCargo* lost)
@@ -1993,6 +1885,7 @@ static void moveLostCargo(LostCargo* lost)
         TowedParcel* above = parcel - 1;
         glide(parcel, lost->canBeSaved ? DRIFT_PUSH : ENGINE_PUSH);
         if (lost->isTiedToPrevious[i]) pullTight(above, above->x, above->y, parcel);
+        if (lost->canBeSaved) bounceOffSides(parcel);
         if (parcel->y < FIX32(SCREEN_HEIGHT)) isAnyVisible = TRUE;
     }
     if (!isAnyVisible) lost->count = 0;
@@ -2013,7 +1906,7 @@ static void saveLostCargo(LostCargo* lost, Rope* rope, Vect2D_s16 ship)
         u16 kind = lost->parcels[i].kind;
         Vect2D_s16 place = nearestPixel(&lost->parcels[i]);
         if (kind == NO_PARCEL || place.y >= SCREEN_HEIGHT) continue;
-        Catcher catcher = findCatcher(rope, ship, place.x, place.y);
+        Catcher catcher = findCatcher(rope, ship, place.x, place.y, EXTRA_REACH_WHEN_SAVING);
         if (catcher == NOBODY) continue;
         collect(rope, lost, kind, catcher);
         removeLost(lost, i);
@@ -2031,7 +1924,7 @@ static void placeLostCargo(const LostCargo* lost)
     for (u16 i = 0; i < lost->count; i++)
     {
         Vect2D_s16 place = nearestPixel(&lost->parcels[i]);
-        placeCargo(LOST_SPRITES + i, place, lost->parcels[i].kind);
+        placeSprite(LOST_SPRITES + i, place.x, place.y, cargoTile(lost->parcels[i].kind));
         if (lost->isTiedToPrevious[i]) placeKnot(LOST_KNOT_SPRITES + i, above, place);
         above = place;
     }
@@ -2458,7 +2351,7 @@ static void throwParcel(Tunnel* tunnel, u16 time, s16 playerX, u16 missingKind)
     *parcel = throwFrom(clamp(x, 0, RIGHTMOST_X), JUST_ABOVE_SCREEN);
     parcel->speedX /= 8;
     parcel->speedY = 3 * FLYING_UNITS + randomBelow(2 * FLYING_UNITS);
-    tunnel->parcelKinds[tunnel->nextParcel] = tunnel->hasCaught ? randomBelow(PARCEL_KIND_COUNT) : missingKind;
+    tunnel->parcelKinds[tunnel->nextParcel] = tunnel->hasCaught || missingKind == NO_PARCEL ? randomBelow(PARCEL_KIND_COUNT) : missingKind;
     tunnel->nextParcel = (tunnel->nextParcel + 1) % TUNNEL_PARCELS;
     tunnel->nextParcelTime = time + tunnel->parcelInterval + randomBelow(tunnel->parcelInterval);
 }
@@ -2469,7 +2362,7 @@ static void catchParcels(Tunnel* tunnel, Rope* rope, LostCargo* lost, Vect2D_s16
     {
         Flying* parcel = &tunnel->parcels[i];
         if (!isOnScreen(parcel)) continue;
-        Catcher catcher = findCatcher(rope, ship, parcel->x / FLYING_UNITS, parcel->y / FLYING_UNITS);
+        Catcher catcher = findCatcher(rope, ship, parcel->x / FLYING_UNITS, parcel->y / FLYING_UNITS, 0);
         if (catcher == NOBODY) continue;
         hideFlying(parcel);
         tunnel->hasCaught = TRUE;
@@ -2596,8 +2489,7 @@ static void updateTunnel(Tunnel* tunnel, s16 playerX, u16 missingKind)
     placeTunnel(tunnel);
 }
 
-// A rope that is full before the flight has begun leaves nothing to choose, and no room to
-// collect three alike.
+// A rope that is full before the flight has begun leaves nothing to look forward to.
 #define SPARSE_PARCEL_INTERVAL 40
 
 static void setUpTunnel(Tunnel* tunnel, u32 titleFrame, bool isAfterTitle, bool areParcelsSparse)
@@ -2674,7 +2566,7 @@ typedef struct
     u16 rowsDrawn;
     DroppedParcel dropped[TOWED_MAX];
     u16 droppedCount;
-    Arrival arrived[TOWED_MAX * CRATE_SIZE];
+    Arrival arrived[TOWED_MAX];
     u16 arrivedCount;
     bool isTicked[ORDER_MAX];
     u16 tickedCount;
@@ -2822,16 +2714,10 @@ static void dropParcels(Handover* handover, const Order* order, Rope* rope)
         TowedParcel* parcel = &rope->parcels[i];
         Vect2D_s16 place = nearestPixel(parcel);
         if (parcel->kind == NO_PARCEL || !isInHatch(handover, place)) continue;
-        bool isOrdered = FALSE;
-        for (u16 left = parcelsIn(parcel->kind); left > 0; left--)
-        {
-            Arrival arrival = { .kind = contentOf(parcel->kind) };
-            arrival.orderSlot = tickOff(handover, order, arrival.kind);
-            if (arrival.orderSlot != NOT_ORDERED) isOrdered = TRUE;
-            handover->arrived[handover->arrivedCount++] = arrival;
-        }
+        s16 orderSlot = tickOff(handover, order, parcel->kind);
         handover->dropped[handover->droppedCount++] = (DroppedParcel) { .x = place.x, .y = place.y, .kind = parcel->kind };
-        playDeliverySound(isOrdered);
+        handover->arrived[handover->arrivedCount++] = (Arrival) { .kind = parcel->kind, .orderSlot = orderSlot };
+        playDeliverySound(orderSlot != NOT_ORDERED || !hasOrder(order));
         parcel->kind = NO_PARCEL;
     }
 }
@@ -2842,9 +2728,8 @@ static void placeDroppedParcels(const Handover* handover)
     {
         const DroppedParcel* parcel = &handover->dropped[i];
         u16 shrunk = parcel->age / SHRINK_FRAMES;
-        u16 tile = SMALL_PARCEL_TILES + contentOf(parcel->kind) * SMALL_PARCEL_SIZES + shrunk - 1;
-        if (shrunk == 0) placeCargo(DROPPED_SPRITES + i, (Vect2D_s16) { parcel->x, parcel->y }, parcel->kind);
-        else if (shrunk > SMALL_PARCEL_SIZES) hideSprites(DROPPED_SPRITES + i, 1);
+        u16 tile = shrunk == 0 ? PARCEL_TILES + parcel->kind : SMALL_PARCEL_TILES + parcel->kind * SMALL_PARCEL_SIZES + shrunk - 1;
+        if (shrunk > SMALL_PARCEL_SIZES) hideSprites(DROPPED_SPRITES + i, 1);
         else placeSprite(DROPPED_SPRITES + i, parcel->x, parcel->y, tile);
     }
 }
@@ -2869,7 +2754,7 @@ typedef struct
 {
     u16 ordered[NOTE_SLOTS];
     u16 orderedCount;
-    Arrival arrived[HANDOVERS_MAX * TOWED_MAX * CRATE_SIZE];
+    Arrival arrived[HANDOVERS_MAX * TOWED_MAX];
     u16 arrivedCount;
 } Delivery;
 
@@ -2894,13 +2779,17 @@ static void addToDelivery(Delivery* delivery, const Order* order, const Handover
 #define NOTE_LABELS_COLUMN 2
 
 enum { ORDERED_ROW = 5, ARRIVED_ROW = 8, BONUS_ROW = 11 };
-#define BONUS_MAX ((NOTE_ROWS - 1 - BONUS_ROW) / BIG_PARCEL_SIDE_TILES * NOTE_SLOTS)
 
-static const struct { u8 column, row; const char* text; } noteTexts[] = {
-    { 2, 2, "MONDRAVA INTERPLANETARY" },
-    { NOTE_LABELS_COLUMN, ORDERED_ROW, "ORDERED" },
-    { NOTE_LABELS_COLUMN, ARRIVED_ROW, "ARRIVED" },
-    { NOTE_LABELS_COLUMN, BONUS_ROW, "BONUS" }
+// Without an order there's nothing to compare with, so what arrived gets the whole note.
+#define ONLY_ARRIVED_ROW ORDERED_ROW
+
+typedef enum { ALWAYS, WITH_ORDER, WITHOUT_ORDER } NoteCondition;
+static const struct { u8 column, row; NoteCondition condition; const char* text; } noteTexts[] = {
+    { 2, 2, ALWAYS, "MONDRAVA INTERPLANETARY" },
+    { NOTE_LABELS_COLUMN, ORDERED_ROW, WITH_ORDER, "ORDERED" },
+    { NOTE_LABELS_COLUMN, ARRIVED_ROW, WITH_ORDER, "ARRIVED" },
+    { NOTE_LABELS_COLUMN, BONUS_ROW, WITH_ORDER, "BONUS" },
+    { NOTE_LABELS_COLUMN, ONLY_ARRIVED_ROW, WITHOUT_ORDER, "ARRIVED" }
 };
 
 static u16 paperAttributes(u16 tile, bool isUpsideDown)
@@ -2915,11 +2804,12 @@ static u16 noteTile(u16 row)
     return paperAttributes(row == 3 ? PAPER_LINE : PAPER_PLAIN, FALSE);
 }
 
-static void writeTexts(u16* tiles, u16 row)
+static void writeTexts(u16* tiles, u16 row, bool wasOrdered)
 {
+    NoteCondition skipped = wasOrdered ? WITHOUT_ORDER : WITH_ORDER;
     for (u16 i = 0; i < sizeof(noteTexts) / sizeof(noteTexts[0]); i++)
     {
-        if (noteTexts[i].row != row) continue;
+        if (noteTexts[i].row != row || noteTexts[i].condition == skipped) continue;
         u16* tile = &tiles[noteTexts[i].column];
         for (const char* letter = noteTexts[i].text; *letter; letter++, tile++)
             if (*letter != ' ') *tile = TILE_ATTR_FULL(FLOOR_PALETTE, FALSE, FALSE, FALSE, PAPER_LETTER_TILES + *letter - 'A');
@@ -2956,7 +2846,7 @@ static void drawNoteRow(const Delivery* delivery, u16 row)
 {
     u16 tiles[NOTE_COLUMNS];
     for (u16 column = 0; column < NOTE_COLUMNS; column++) tiles[column] = noteTile(row);
-    writeTexts(tiles, row);
+    writeTexts(tiles, row, delivery->orderedCount > 0);
     drawOrder(tiles, delivery, row);
     VDP_setTileMapDataRow(BG_A, tiles, noteBackgroundRow(row), NOTE_LEFT_COLUMN, NOTE_COLUMNS, DMA_QUEUE_COPY);
 }
@@ -2999,9 +2889,11 @@ static void drawArrival(u16 kind, u16 slot, u16 row)
 }
 
 // One at a time, in time with the music. What nobody ordered is a bonus, and there can be
-// several rows of it. The note has room for 45.
+// several rows of it.
 static void showArrivals(Stars* stars, const Delivery* delivery)
 {
+    bool wasOrdered = delivery->orderedCount > 0;
+    u16 firstRow = wasOrdered ? BONUS_ROW : ONLY_ARRIVED_ROW;
     u16 bonusCount = 0;
     waitForMusic(stars, nextMusicTime(THEME_FRAMES_PER_BEAT));
     for (u16 i = 0; i < delivery->arrivedCount; i++)
@@ -3010,12 +2902,12 @@ static void showArrivals(Stars* stars, const Delivery* delivery)
         s16 slot = delivery->arrived[i].orderSlot;
         bool isOrdered = slot != NOT_ORDERED;
         if (isOrdered) drawArrival(kind, slot, ARRIVED_ROW);
-        else 
+        else
         {
-            if (bonusCount < BONUS_MAX) drawArrival(kind, bonusCount % NOTE_SLOTS, BONUS_ROW + bonusCount / NOTE_SLOTS * BIG_PARCEL_SIDE_TILES);
+            drawArrival(kind, bonusCount % NOTE_SLOTS, firstRow + bonusCount / NOTE_SLOTS * BIG_PARCEL_SIDE_TILES);
             bonusCount++;
         }
-        playDeliverySound(isOrdered);
+        playDeliverySound(isOrdered || !wasOrdered);
         waitForMusic(stars, nextMusicTime(THEME_FRAMES_PER_BEAT / 2));
     }
 }
@@ -3104,14 +2996,10 @@ static void addToPile(Pile* pile, const Delivery* delivery)
     for (u16 i = 0; i < delivery->arrivedCount; i++) pile->kinds[pile->count++] = delivery->arrived[i].kind;
 }
 
-// As narrow as it can be without reaching the top of the screen.
-#define PILE_LAYERS_MAX 11
-#define WIDEST_PILE (SCREEN_WIDTH / BIG_PARCEL_SIZE)
-_Static_assert(PILE_MAX <= PILE_LAYERS_MAX * WIDEST_PILE - PILE_LAYERS_MAX * (PILE_LAYERS_MAX - 1) / 2, "The pile must fit on the screen");
 static u16 pileWidth(u16 count)
 {
     u16 width = 0;
-    for (u16 room = 0; room < count; room += min(width, PILE_LAYERS_MAX)) width++;
+    for (u16 room = 0; room < count; room += width) width++;
     return width;
 }
 
@@ -3146,7 +3034,6 @@ static s16 fallenAfter(u16 frames)
 {
     return frames * frames / 8;
 }
-#define PROUD_PILE 56
 #define LONGEST_FALL_FRAMES (RAIN_MAX * FRAMES_PER_RAINDROP)
 _Static_assert(LONGEST_FALL_FRAMES * LONGEST_FALL_FRAMES / 8 > DEPOT_Y, "Every parcel must land before its sprite is needed again");
 
@@ -3172,7 +3059,7 @@ static void rainParcels(Stars* stars, const Pile* pile)
                 landed++;
                 drawBigParcel(PILE_PALETTE, pile->kinds[i], place.x / BLOCK_SIZE, place.y / BLOCK_SIZE);
                 playDeliverySound(TRUE);
-                setSparkle(min(TOWED_MAX * landed / PROUD_PILE, TOWED_MAX));
+                setSparkle(TOWED_MAX * landed / PILE_MAX);
             }
             else VDP_setSprite(RAIN_SPRITES + i % RAIN_MAX, place.x, min(y, place.y), SPRITE_SIZE(BIG_PARCEL_SIDE_TILES, BIG_PARCEL_SIDE_TILES), TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, BIG_PARCEL_TILES + pile->kinds[i] * TILES_PER_BIG_PARCEL));
         }
@@ -3230,13 +3117,11 @@ typedef struct
     u16 gateSpeed;
     u8 dropOffCount;
     bool canSaveCargo;
-    bool canPackCrates;
-    bool areStraysMany;
     u8 hatchColumns;
 } FlightPlan;
 
 static const FlightPlan flightPlans[] = {
-    { .orderCount = 3, .areRocksShifting = TRUE, .rockGap = 28, .extraRocks = 0, .gateCount = 0, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .canPackCrates = TRUE, .areStraysMany = TRUE, .hatchColumns = 8 },
+    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 28, .extraRocks = 0, .gateCount = 0, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hatchColumns = 8 },
     { .orderCount = 4, .rockGap = 72, .extraRocks = 0, .gateCount = 0, .hatchColumns = 8 },
     { .orderCount = 4, .rockGap = 56, .extraRocks = 0, .gateCount = 1, .gateSpeed = SUBPIXELS / 2, .hatchColumns = 8 },
     { .orderCount = 5, .rockGap = 40, .extraRocks = 1, .gateCount = 1, .gateSpeed = SUBPIXELS * 3 / 4, .hatchColumns = 8 },
@@ -3299,20 +3184,15 @@ static void placeShipAndCargo(const Flight* flight)
         placeSprite(FALLING_SPRITES + i, parcel->x, parcel->y, PARCEL_TILES + parcel->kind);
         if (parcel->kind == flight->missingKind && isFlashFrame(flight->frame)) whitenSprites(FALLING_SPRITES + i, 1);
     }
-    if (flight->isHandover) hideCorner();
+    if (flight->isHandover || !hasOrder(&flight->order)) hideCorner();
     else placeCorner(flight->missingKind, flight->frame);
     placeRope(&flight->rope, flight->shipX, flight->shipY);
 }
 
-// How often something nobody ordered falls past. Where crates are packed there are several to
-// choose from.
+// How often something nobody ordered falls past. Without an order it's all there is, so then
+// there's more of it.
 #define STRAY_INTERVAL_FRAMES 150
 #define SHORT_STRAY_INTERVAL_FRAMES 40
-
-static void lookForMissing(Flight* flight)
-{
-    flight->missingKind = findMissing(&flight->order, flight->handover.isTicked, &flight->rope);
-}
 
 static void setUpFlight(Flight* flight, u16 number, u32 titleFrame)
 {
@@ -3321,18 +3201,17 @@ static void setUpFlight(Flight* flight, u16 number, u32 titleFrame)
     flight->plan = &flightPlans[number];
     flight->gatesLeft = flight->plan->gateCount;
     flight->lost.canBeSaved = flight->plan->canSaveCargo;
-    flight->rope.canPackCrates = flight->plan->canPackCrates;
     flight->shipX = PLAYER_START_X;
     flight->shipY = PLAYER_START_Y;
     flight->rope.shipX = FIX32(PLAYER_START_X);
     flight->rope.shipY = FIX32(PLAYER_START_Y);
     flight->order = makeOrder(flight->plan->orderCount);
-    lookForMissing(flight);
-    flight->falling[ORDERED_PARCEL] = (Parcel) { .x = 240, .y = JUST_ABOVE_SCREEN, .kind = flight->missingKind };
-    for (u16 i = STRAY_PARCEL; i < FALLING_COUNT; i++) flight->falling[i] = (Parcel) { .y = SCREEN_HEIGHT };
+    flight->missingKind = findMissing(&flight->order, &flight->rope);
+    for (u16 i = 0; i < FALLING_COUNT; i++) flight->falling[i] = (Parcel) { .y = SCREEN_HEIGHT };
+    if (hasOrder(&flight->order)) flight->falling[ORDERED_PARCEL] = (Parcel) { .x = 240, .y = JUST_ABOVE_SCREEN, .kind = flight->missingKind };
     flight->strayFramesLeft = STRAY_INTERVAL_FRAMES;
     flight->isTunnelShowing = TRUE;
-    setUpTunnel(&flight->tunnel, titleFrame, number == 0, flight->plan->canPackCrates);
+    setUpTunnel(&flight->tunnel, titleFrame, number == 0, !hasOrder(&flight->order));
 
     placeShipAndCargo(flight);
     placeLostCargo(&flight->lost);
@@ -3349,7 +3228,7 @@ static void takeHit(Flight* flight, const Hit* hit)
     probeHitCount++;
     probeLostCount += countCargo(&flight->rope, hit->parcelsLeft);
     cutRope(&flight->rope, &flight->lost, hit);
-    lookForMissing(flight);
+    flight->missingKind = findMissing(&flight->order, &flight->rope);
 }
 
 static void leaveTunnel(Flight* flight)
@@ -3376,7 +3255,7 @@ static void catchFallingParcels(Flight* flight)
     {
         Parcel* parcel = &flight->falling[i];
         if (hasLeftScreen(parcel)) continue;
-        Catcher catcher = findCatcher(&flight->rope, (Vect2D_s16) { flight->shipX, flight->shipY }, parcel->x, parcel->y);
+        Catcher catcher = findCatcher(&flight->rope, (Vect2D_s16) { flight->shipX, flight->shipY }, parcel->x, parcel->y, 0);
         if (catcher == NOBODY) continue;
         collect(&flight->rope, &flight->lost, parcel->kind, catcher);
         if (catcher == ROPE_END) probeEndCatchCount++;
@@ -3396,26 +3275,13 @@ static void sendParcel(Flight* flight, u16 index, u16 kind)
     parcel->kind = kind;
 }
 
-// About one in three matches the end of the rope. Without that, three alike were mostly luck:
-// a pilot who looked for them got hardly more crates than one who took everything.
-#define STRAYS_PER_MATCH 3
-static u16 chooseStray(const Flight* flight)
-{
-    const Rope* rope = &flight->rope;
-    if (rope->canPackCrates && rope->count > 0 && randomBelow(STRAYS_PER_MATCH) == 0)
-    {
-        u16 last = contentOf(rope->parcels[rope->count - 1].kind);
-        if (last != NO_PARCEL) return last;
-    }
-    return randomBelow(PARCEL_KIND_COUNT);
-}
-
 static void sendParcels(Flight* flight)
 {
     if (flight->musicTime >= LAST_ARRIVAL_TIME) return;
     if (hasLeftScreen(&flight->falling[ORDERED_PARCEL]) && flight->missingKind != NO_PARCEL) sendParcel(flight, ORDERED_PARCEL, flight->missingKind);
 
-    u16 lastStray = flight->plan->areStraysMany ? FALLING_COUNT - 1 : STRAY_PARCEL;
+    bool areStraysMany = !hasOrder(&flight->order);
+    u16 lastStray = areStraysMany ? FALLING_COUNT - 1 : STRAY_PARCEL;
     u16 stray = STRAY_PARCEL;
     while (stray < lastStray && !hasLeftScreen(&flight->falling[stray])) stray++;
     if (!flight->tunnel.isInSpace || !hasLeftScreen(&flight->falling[stray])) return;
@@ -3425,8 +3291,8 @@ static void sendParcels(Flight* flight)
         return;
     }
     flight->falling[stray].x = randomBelow(RIGHTMOST_X);
-    flight->strayFramesLeft = flight->plan->areStraysMany ? SHORT_STRAY_INTERVAL_FRAMES : STRAY_INTERVAL_FRAMES;
-    sendParcel(flight, stray, chooseStray(flight));
+    flight->strayFramesLeft = areStraysMany ? SHORT_STRAY_INTERVAL_FRAMES : STRAY_INTERVAL_FRAMES;
+    sendParcel(flight, stray, randomBelow(PARCEL_KIND_COUNT));
 }
 
 static void updateProbes(const Flight* flight)
@@ -3497,8 +3363,6 @@ static const u16 dropOffTimes[DROP_OFFS_MAX] = {
 static void finishDropOff(Flight* flight)
 {
     addToDelivery(&flight->delivery, &flight->order, &flight->handover);
-    memset(flight->handover.isTicked, 0, sizeof(flight->handover.isTicked));
-    flight->order = makeOrder(flight->plan->orderCount);
     flight->isHatchNear = FALSE;
 }
 
@@ -3595,11 +3459,10 @@ static void updateFlight(Flight* flight, Stars* stars)
     moveFallingParcels(flight);
     catchFallingParcels(flight);
     sendParcels(flight);
-    if (!flight->isHandover) packCrates(&flight->rope);
     swingRope(&flight->rope, flight->shipX, flight->shipY);
     bool isSlow = flight->isHandover && flight->framesSinceDeparture == 0;
     if (!isSlow || flight->frame % 2 == 0) moveStars(stars, flight->tunnel.starRush);
-    lookForMissing(flight);
+    flight->missingKind = findMissing(&flight->order, &flight->rope);
     flight->frame++;
     placeShipAndCargo(flight);
 
