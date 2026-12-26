@@ -30,12 +30,14 @@
 #define CLEARING SECONDS(1.2)
 #define MOST_BLIND SECONDS(3.5)
 
-// On the lake: how long a stroke keeps the dark water glowing. A steady rhythm adds to it.
-#define FULL_GLOW SECONDS(6)
-#define FIRST_GLOW SECONDS(1)
-#define SWELLING 4 // times as fast as it fades
-#define RHYTHM_GLOW SECONDS(0.6)
-#define MOST_LASTING 4
+// On the lake: how brightly the water glows. The console only has eight shades of each primary colour, so a
+// quick change always shows as flashing. That's why the light never follows a single stroke, only your pace.
+#define FULL_GLOW 32
+#define FIRST_GLOW 10
+#define GLOW_PER_HARMONY 3
+#define BRIGHTENS_EVERY SECONDS(0.4)
+#define DIMS_EVERY SECONDS(1)
+#define AURORA_UNFOLDS_EVERY SECONDS(0.5)
 
 // ---- What the hardware is used for ----
 
@@ -294,7 +296,8 @@ static s16 yourDrift;
 static u16 yourSpeed;
 static u16 sinceYourStroke;
 static u16 unrest; // time until the water is still
-static u16 clarity; // of the water at sea, and on the lake how brightly it glows
+static u16 clarity; // of the water at sea
+static u16 glow;    // of the lake
 static u16 rippleReach;
 static u8 bandLevels[BANDS];
 static const s8 *bandWaves[BANDS];
@@ -311,6 +314,7 @@ u16 probeOars;
 u16 probeSpeed;
 u16 probeHarmony;
 u16 probeAurora;
+u16 probeGlow;
 u16 probeAwake;
 u16 probeOtherX;
 u16 probeLightX;
@@ -364,12 +368,8 @@ static void addStrokeRing(const Boat *boat) {
     addRing(pixel(boat->x) + 12, pixel(boat->y) + 6);
 }
 
-static u16 glow; // how long until the water is dark
 static u16 sinceYouRowed;
-
-static u16 lastingGlow(void) {
-    return min(harmony, MOST_LASTING) * RHYTHM_GLOW;
-}
+static bool isAlone; // nobody has rowed for so long that the lake goes dark
 
 // An even pace is one stroke that takes about as long as the last one. It doesn't matter which pace it is.
 static void listenForAnEvenPace(u16 time, bool wasFull) {
@@ -411,7 +411,7 @@ static void beginStroke(void) {
     strokes = min(strokes + 1, 2);
     lastBegan = now;
     pullBegan = you.oars;
-    glow = min(max(glow, lastingGlow()) + FIRST_GLOW, FULL_GLOW);
+    isAlone = FALSE;
     addStrokeRing(&you);
     if (fillsTheGap()) fillTheGap();
     else if (place == LAKE) playMusicBox(PULL_BEGINS);
@@ -435,7 +435,6 @@ static void leanBack(void) {
     you.oars = pullEnded = min(before + leanStep(), FULL_SWEEP);
     if (place == LAKE && passesTheMiddle(before, you.oars)) playMusicBox(HALFWAY_BACK);
     you.rest = sinceYourStroke = sinceYouRowed = 0;
-    glow = min(glow + tick * SWELLING, FULL_GLOW);
 }
 
 static void reachForward(void) {
@@ -713,15 +712,27 @@ static void spreadRipples(u16 restless) {
     }
 }
 
-static void letTheGlowFade(void) {
+static void loseThePace(void) {
     sinceYouRowed += tick;
-    if (sinceYouRowed > LATEST_BEAT) {
-        sinceYouRowed -= FADES_EVERY;
-        if (harmony) harmony--;
-    }
-    if (probeFrame % 8 == 0) approach(&aurora, min(harmony > 1 ? (harmony - 1) * 4 : 0, WHOLE_AURORA));
-    glow = waking ? FULL_GLOW : max(glow > tick ? glow - tick : 0, lastingGlow());
-    if (probeFrame & 1) approach(&clarity, divu(times(glow, FULL_CLARITY) + FULL_GLOW / 2, FULL_GLOW));
+    if (sinceYouRowed <= LATEST_BEAT) return;
+    sinceYouRowed -= FADES_EVERY;
+    if (harmony) harmony--;
+    else isAlone = TRUE;
+}
+
+static void approachSlowly(u16 *level, u16 wanted, u16 *waited, u16 every) {
+    *waited += tick;
+    if (*waited < every) return;
+    *waited = 0;
+    approach(level, wanted);
+}
+
+static void lightTheLake(void) {
+    static u16 glowWaited, auroraWaited;
+    loseThePace();
+    const u16 wanted = isAlone ? 0 : min(FIRST_GLOW + harmony * GLOW_PER_HARMONY, FULL_GLOW);
+    approachSlowly(&glow, wanted, &glowWaited, glow < wanted ? BRIGHTENS_EVERY : DIMS_EVERY);
+    approachSlowly(&aurora, min(harmony > 1 ? (harmony - 1) * 4 : 0, WHOLE_AURORA), &auroraWaited, AURORA_UNFOLDS_EVERY);
     if (probeFrame % 3 == 0) spreadRipples(you.rest < SECONDS(2.5) ? GENTLE : 0);
 }
 
@@ -748,6 +759,12 @@ static void makeWaves(void) {
     }
 }
 
+// The northern lights hang like a curtain in a draught: each row of the water follows the one above it.
+static s16 swayOf(u16 band) {
+    static const s8 sway[32] = {0, 1, 2, 3, 4, 4, 5, 5, 5, 5, 5, 4, 4, 3, 2, 1, 0, -1, -2, -3, -4, -4, -5, -5, -5, -5, -5, -4, -4, -3, -2, -1};
+    return place == LAKE ? sway[((probeFrame >> 5) - band) & 31] : 0;
+}
+
 // The console can push every line of the picture sideways by its own distance. That gives both the
 // ripples and the depth: the mist, the bank, the hills and the near water pass at different speeds.
 static void scrollEverything(void) {
@@ -765,7 +782,7 @@ static void scrollEverything(void) {
     for (u16 band = 0, start = horizon; start < LINES; band++, start += 8) {
         const s8 *wave = bandWaves[band];
         const s16 front = band < NEAR_BAND ? bank : -camera;
-        const s16 back = band < HILL_BANDS ? hills : 0;
+        const s16 back = band < HILL_BANDS ? hills : swayOf(band);
         for (u16 i = min(8, LINES - start); i; i--) {
             const s16 shift = *wave++;
             *line++ = front + shift;
@@ -786,6 +803,8 @@ typedef struct {
 static const Colours beginnings[] = {[LAKE] = {LAKE_DUSK_DARK, LAKE_DUSK_GLOWING}, [SEA] = {SEA_FIRST_LIGHT_BROKEN, SEA_FIRST_LIGHT_STILL}};
 static const Colours ends[] = {[LAKE] = {LAKE_NIGHT_DARK, LAKE_NIGHT_GLOWING}, [SEA] = {SEA_SUNRISE_BROKEN, SEA_SUNRISE_STILL}};
 
+#define THIRD_SKY_COLOUR 3 // the ones before it are where the sky is brightest
+
 static u16 colours[COLOURS];
 
 static inline u16 mix(u16 from, u16 to, u16 part, u16 bits) {
@@ -795,13 +814,6 @@ static inline u16 mix(u16 from, u16 to, u16 part, u16 bits) {
 // The windows have a colour of their own, so the house can sleep in the colour of its walls.
 static bool isAWindowAsleep(u16 number) {
     return place == LAKE && !isAwake[1] && (number == WINDOW_COLOUR || number == 16 + WINDOW_COLOUR);
-}
-
-// How strong the northern lights are in one of the colours. They flicker slowly, each colour in its own time.
-static u16 auroraIn(u16 which) {
-    static const u8 flicker[16] = {0, 1, 2, 4, 6, 7, 7, 6, 5, 3, 2, 3, 4, 3, 1, 0};
-    if (aurora < WHOLE_AURORA / 4) return aurora;
-    return aurora - flicker[((probeFrame >> 4) + which * 5) & 15];
 }
 
 // Which of the northern lights' colours a colour turns into.
@@ -821,24 +833,57 @@ static u16 mixColour(u16 number) {
     const u16 which = place == LAKE && aurora ? lightsIn(number) : NOT_LIT;
     const u16 at = (isAWindowAsleep(number) ? number + DARK_COLOUR - WINDOW_COLOUR : number) * 3;
     const Colours *beginning = &beginnings[place], *end = &ends[place];
+    const u16 light = place == LAKE ? glow : clarity * (32 / FULL_CLARITY);
     u16 parts[3];
     for (u16 i = 0; i < 3; i++) {
-        const u16 before = mix(beginning->before[at + i], beginning->after[at + i], clarity, 3);
-        const u16 after = mix(end->before[at + i], end->after[at + i], clarity, 3);
+        const u16 before = mix(beginning->before[at + i], beginning->after[at + i], light, 5);
+        const u16 after = mix(end->before[at + i], end->after[at + i], light, 5);
         u16 part = mix(before, after, journey, 5);
-        if (which != NOT_LIT) part = mix(part, NORTHERN_LIGHTS[which * 3 + i], auroraIn(which), 5);
+        if (which != NOT_LIT) part = mix(part, NORTHERN_LIGHTS[which * 3 + i], aurora, 5);
         parts[i] = (mix(part, 0, darkness, 3) + 16) >> 5;
     }
     return RGB3_3_3_TO_VDPCOLOR(parts[0], parts[1], parts[2]);
 }
 
-// Colours that are on their way somewhere change a few at a time, so nothing ever flashes.
+// A colour is three numbers from 0 to 7 in one word: 0000 BBB0 GGG0 RRR0.
+static u16 oneShadeCloser(u16 colour, u16 wanted) {
+    for (u16 one = 0x002; one <= 0x200; one <<= 4) {
+        const u16 primary = one * 7;
+        if ((colour ^ wanted) & primary) return (colour & primary) < (wanted & primary) ? colour + one : colour - one;
+    }
+    return colour;
+}
+
+// Until they appear, the northern lights must have exactly the colours of the sky around them.
+static void hideTheNorthernLights(void) {
+    static const u8 lights[] = {LIT_COLOUR_0, LIT_COLOUR_1, LIT_COLOUR_2};
+    for (u16 i = 0; i < 3; i++) colours[16 + lights[i]] = colours[16 + THIRD_SKY_COLOUR + i];
+}
+
+// One shade is a big step when it colours a fifth of the picture, and several at once look like a flash.
+// So the lake changes one shade of one colour at a time.
+#define FRAMES_PER_SHADE 7
+
+static void mixAllColours(void) {
+    for (u16 i = 0; i < COLOURS; i++) colours[i] = mixColour(i);
+}
+
 static void mixSomeColours(u16 count) {
-    static u16 next;
+    static u16 next, sinceAShade;
+    const bool isGentle = place == LAKE && !darkness;
+    sinceAShade++;
     while (count--) {
-        colours[next] = mixColour(next);
+        const u16 wanted = mixColour(next);
+        if (isGentle && colours[next] != wanted) {
+            if (sinceAShade < FRAMES_PER_SHADE) break;
+            sinceAShade = 0;
+            colours[next] = oneShadeCloser(colours[next], wanted);
+        } else {
+            colours[next] = wanted;
+        }
         next = (next + 1) % COLOURS;
     }
+    if (isGentle && !aurora) hideTheNorthernLights();
     PAL_setColors(0, colours, COLOURS, DMA_QUEUE);
 }
 
@@ -1130,10 +1175,13 @@ static void arriveAt(Place next) {
     phrase = 0;
     journey = 0;
     unrest = 0;
-    clarity = place == LAKE ? 0 : FULL_CLARITY;
+    clarity = FULL_CLARITY;
+    glow = 0;
+    isAlone = TRUE;
     if (place == LAKE) {
         VDP_loadTileData(lakeTiles, TILE_USER_INDEX + FIRST_TILE_OF_A_PLACE, LAKE_TILES, DMA);
         drawLake();
+        mixAllColours();
     } else {
         VDP_loadTileData(seaTiles, TILE_USER_INDEX + FIRST_TILE_OF_A_PLACE, SEA_TILES, DMA);
         drawSea();
@@ -1185,7 +1233,7 @@ int main(bool hard) {
         else playTheLastScene();
         followYou();
         lookUp();
-        if (place == LAKE) letTheGlowFade();
+        if (place == LAKE) lightTheLake();
         else calmTheWater();
         makeWaterSounds();
         makeWaves();
@@ -1203,6 +1251,7 @@ int main(bool hard) {
         probeSpeed = yourSpeed;
         probeHarmony = harmony;
         probeAurora = aurora;
+        probeGlow = glow;
         probeAwake = awake;
         probeOtherX = pixel(other.x);
         probeLightX = lightX();

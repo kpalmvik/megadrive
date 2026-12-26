@@ -12,7 +12,7 @@ There is one game, the beginning and end of another, and one tech demo.
 
 [Mondrava's gameplay](docs/mondrava-gameplay.md) describes the game it's meant to become, which is quite different from what you can play today.
 
-**[Tarn](tarn/)** is a quiet journey by rowing boat. A small light invites you out on a dark lake. Each stroke makes the water glow, things wake up where the light stops, and an even pace brings out music and northern lights. So far there is a lake and the last scene, a few minutes in all.
+**[Tarn](tarn/)** is a quiet journey by rowing boat. A small light invites you out on a dark lake. The water glows as you find your pace, things wake up where the light stops, and an even pace brings out music and northern lights. So far there is a lake and the last scene, a few minutes in all.
 
 ![A rowing boat with a hooded rower by a jetty at night. The forest and the moon are upside down in the dark water, and a small round light floats close to the boat](tarn/title.png)
 

@@ -6,7 +6,6 @@ import { right } from "./sea.ts";
 
 let game: Awaited<ReturnType<typeof buildRom>>;
 const newRower = async () => new Rower(await Console.switchOn(game));
-const glow = (rower: Rower) => rower.clarity;
 const awake = ({ console }: Rower) => console.u16("probeAwake");
 const lead = (rower: Rower) => rower.console.u16("probeOtherX") - rower.x;
 
@@ -28,8 +27,6 @@ test("the light waits a few strokes away, and something wakes up when you reach 
   expect(Math.abs(rower.console.u16("probeOtherX") - waiting)).toBeLessThanOrEqual(12);
   expect(awake(rower)).toBe(0);
   expect(rowUntilAwake(rower, 1, 6)).toBeLessThanOrEqual(5);
-  rower.wait(3);
-  expect(glow(rower)).toBe(8);
 });
 
 test("then it leads you on to the next place", async () => {

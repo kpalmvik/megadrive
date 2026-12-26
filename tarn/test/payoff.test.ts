@@ -33,7 +33,7 @@ function sky({ console }: Rower) {
 
 test("keeping the pace unfolds northern lights in the water, and they shine on when you rest", async () => {
   const [new_, settled] = [await rowerWith(game), await rowerWith(harmonious)];
-  for (const rower of [new_, settled]) rower.wait(5);
+  for (const rower of [new_, settled]) rower.wait(17);
   expect(sky(new_).green).toBeLessThan(50);
   expect(sky(new_).violet).toBeLessThan(10);
   expect(sky(settled).green).toBeGreaterThan(400);

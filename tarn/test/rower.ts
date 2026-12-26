@@ -40,7 +40,12 @@ export class Rower {
     return this.console.u16("probeY");
   }
 
-  /** 0 when the water is blind, 8 when it's still. */
+  /** How brightly the lake glows, 0-32. */
+  get glow() {
+    return this.console.u16("probeGlow");
+  }
+
+  /** At sea: 0 when the water is blind, 8 when it's still. */
   get clarity() {
     return this.console.u16("probeClarity");
   }

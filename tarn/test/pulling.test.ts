@@ -118,15 +118,3 @@ test("short, hurried strokes get you somewhere too, but without harmony", async 
   expect(rower.x - x).toBeGreaterThan(8 * 6);
   expect(harmony(rower)).toBe(0);
 });
-
-test("the light swells while you pull and ebbs when you lean forward", async () => {
-  const rower = await newRower();
-  reach(rower);
-  rower.console.play(12, right);
-  const early = rower.clarity;
-  pull(rower);
-  const swollen = rower.clarity;
-  rower.console.play(150, left);
-  expect(early).toBeLessThan(swollen - 2);
-  expect(rower.clarity).toBeLessThan(swollen - 2);
-});

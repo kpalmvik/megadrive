@@ -4,41 +4,102 @@ import { Console } from "./console.ts";
 import { Rower } from "./rower.ts";
 import { right } from "./sea.ts";
 
+const FULL_GLOW = 32;
+const NOTICEABLE = 4; // of 255, in the mean of the whole picture
 let game: Awaited<ReturnType<typeof buildRom>>;
-const newRower = async () => new Rower(await Console.switchOn(game));
-const glow = (rower: Rower) => rower.clarity;
+let harmonious: typeof game;
+const rowerWith = async (rom: typeof game) => new Rower(await Console.switchOn(rom));
 
 beforeAll(async () => {
   game = await buildRom();
+  harmonious = await buildRom((source) => source.replace("#define FIRST_HARMONY 0", "#define FIRST_HARMONY 12"));
 });
 
-test("the first stroke lights up the dark water", async () => {
-  const rower = await newRower();
-  expect(glow(rower)).toBe(0);
-  rower.console.play(48, right);
-  expect(glow(rower)).toBeGreaterThanOrEqual(4);
-});
+function brightness({ console }: Rower) {
+  const { rgba } = console.picture();
+  let sum = 0;
+  for (let i = 0; i < rgba.length; i += 4) sum += rgba[i] * 0.299 + rgba[i + 1] * 0.587 + rgba[i + 2] * 0.114;
+  return sum / (rgba.length / 4);
+}
 
-test("a steady rhythm keeps the water lit between strokes, long after a single one has faded", async () => {
-  const pastBothPlaces = await buildRom((source) => source.replace("#define START_X 84", "#define START_X 900"));
-  const [single, steady] = [new Rower(await Console.switchOn(pastBothPlaces)), new Rower(await Console.switchOn(pastBothPlaces))];
-  single.stroke(right, 5.6);
-  for (const rest of [3, 3, 5.6]) steady.stroke(right, rest);
-  expect(steady.console.u16("probeAwake")).toBe(0);
-  expect(glow(single)).toBe(0);
-  expect(glow(steady)).toBeGreaterThanOrEqual(2);
-});
-
-test("hurrying doesn't build a rhythm, but it never puts out the light either", async () => {
-  const rower = await newRower();
-  const levels = Array.from({ length: 6 }, () => {
-    rower.stroke(right, 0.5);
-    return glow(rower);
+/** The brightness of the whole picture, ten times a second. */
+function watch(rower: Rower, seconds: number, buttons = {}) {
+  return Array.from({ length: seconds * 10 }, () => {
+    rower.console.play(6, buttons);
+    return brightness(rower);
   });
-  expect(Math.min(...levels.slice(2))).toBeGreaterThan(0);
-  rower.wait(3.5);
-  const steady = await newRower();
-  for (let i = 0; i < 4; i++) steady.stroke(right, 3);
-  steady.wait(0.5);
-  expect(glow(rower)).toBeLessThan(glow(steady));
+}
+
+const largestJump = (levels: number[]) => Math.max(...levels.slice(1).map((level, i) => Math.abs(level - levels[i])));
+const deepestDip = (levels: number[]) => Math.max(...levels.map((level, i) => Math.max(...levels.slice(0, i + 1)) - level));
+
+test("the first stroke begins to light up the dark lake, and drifting doesn't", async () => {
+  const rower = await rowerWith(game);
+  rower.console.play(120, { down: true });
+  expect(rower.glow).toBe(0);
+  rower.stroke(right, 4);
+  expect(rower.glow).toBeGreaterThanOrEqual(4);
 });
+
+test("while you keep the pace, the lake gets brighter without ever pulsing", async () => {
+  const rower = await rowerWith(game);
+  const levels: number[] = [];
+  for (let i = 0; i < 9; i++) levels.push(...watch(rower, 1.7, { right: true }), ...watch(rower, 1.7, { left: true }));
+  expect(largestJump(levels)).toBeLessThan(NOTICEABLE);
+  expect(deepestDip(levels)).toBeLessThan(NOTICEABLE);
+  expect(rower.glow).toBe(FULL_GLOW);
+});
+
+test("the light stays when you rest, and fades slowly if you stay away", async () => {
+  const rower = await rowerWith(harmonious);
+  for (let i = 0; i < 5; i++) rower.stroke(right, 4);
+  const bright = rower.glow;
+  rower.wait(8);
+  expect(rower.glow).toBeGreaterThanOrEqual(bright);
+  const levels = watch(rower, 60);
+  expect(largestJump(levels)).toBeLessThan(NOTICEABLE);
+  expect(rower.glow).toBeLessThan(bright / 2);
+});
+
+test("a lake that has been left alone is dark again", async () => {
+  const rower = await rowerWith(game);
+  rower.stroke(right, 4);
+  expect(rower.glow).toBeGreaterThan(0);
+  rower.wait(30);
+  expect(rower.glow).toBe(0);
+});
+
+test("hurrying leaves the lake dimmer than an even pace does, but never puts it out", async () => {
+  const [hurried, even] = [await rowerWith(game), await rowerWith(game)];
+  for (let i = 0; i < 24; i++) hurried.stroke(right, 0.5);
+  for (let i = 0; i < 4; i++) even.stroke(right, 3);
+  expect(hurried.glow).toBeGreaterThan(0);
+  expect(hurried.glow).toBeLessThan(even.glow);
+});
+
+test("the northern lights sway from side to side, and shine steadily", async () => {
+  const everlasting = await buildRom((source) =>
+    source.replace("#define FIRST_HARMONY 0", "#define FIRST_HARMONY 12").replace("if (harmony) harmony--;", "if (harmony) return;"),
+  );
+  const rower = await rowerWith(everlasting);
+  rower.wait(35);
+  const levels: number[] = [];
+  const places: number[] = [];
+  for (let i = 0; i < 40; i++) {
+    rower.wait(0.5);
+    levels.push(brightness(rower));
+    places.push(middleOfTheGreen(rower));
+  }
+  expect(Math.max(...levels) - Math.min(...levels)).toBeLessThan(2);
+  expect(Math.max(...places) - Math.min(...places)).toBeGreaterThan(3);
+});
+
+function middleOfTheGreen({ console }: Rower) {
+  const { rgba, width } = console.picture();
+  const columns: number[] = [];
+  for (let x = 40; x < 300; x++) {
+    const [r, g, b] = rgba.slice((132 * width + x) * 4);
+    if (g > b + 20 && g > r + 20) columns.push(x);
+  }
+  return columns.reduce((sum, x) => sum + x, 0) / columns.length;
+}

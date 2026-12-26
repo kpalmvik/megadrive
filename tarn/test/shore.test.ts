@@ -32,7 +32,7 @@ const litWindows = (rower: Rower) => shorePixels(rower).filter(([red, green, blu
 test("the shore shows against the glow, so you can see that you are moving", async () => {
   const rower = await newRower();
   const dark = shoreContrast(rower);
-  rower.console.play(60, right);
+  for (let i = 0; i < 4; i++) rower.stroke(right, 3);
   expect(shoreContrast(rower)).toBeGreaterThan(45);
   expect(shoreContrast(rower)).toBeGreaterThan(dark * 2);
 });
@@ -44,5 +44,6 @@ test("the house sleeps until you rest beside it, and then its windows light up",
   expect(litWindows(rower)).toBe(0);
   for (let i = 0; i < 4; i++) rower.stroke(right, 3);
   expect(rower.console.u16("probeAwake")).toBe(1);
+  rower.wait(4);
   expect(litWindows(rower)).toBeGreaterThan(50);
 });

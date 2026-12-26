@@ -56,7 +56,6 @@ test("up and down let the boat drift towards a shore, without a stroke", async (
   rower.console.play(120, { down: true });
   expect(rower.y).toBeGreaterThan(y + 15);
   expect(rower.x).toBe(x);
-  expect(rower.clarity).toBe(0);
   rower.console.play(120, { up: true });
   expect(Math.abs(rower.y - y)).toBeLessThanOrEqual(5);
 });

@@ -214,9 +214,17 @@ Two other ways were considered. Holding the button to keep rowing leaves nothing
 - **Left and right are the two halves of a stroke.** The rower sits facing left, so the button, the body and the picture move the same way. The thumb gets the side-to-side rhythm of Wind Down, and nothing is left to wait for. The oars stay where you leave them.
 - **An even pace gives harmony.** A stroke counts if it takes about as long as the last one, whichever pace that is. Uneven strokes give nothing but take nothing away, and only very short ones do. Looking around for up to eight seconds is free, and after that harmony fades slowly.
 - **The oars are a music box.** There are four notes along their way. One is heard at first, and the others join as harmony grows, and then a deep note and an octave. The song always keeps the player's pace.
-- **Northern lights unfold in the water.** They glow on when you rest and the water goes dark, so resting has a beauty of its own.
+- **Northern lights unfold in the water.** They glow on when you rest, so resting has a beauty of its own.
 
 It takes a little over a minute to cross the lake now, so that there is time to see them.
+
+### What the seventh playtest changed
+
+The light “feels like it is flashing a bit, shifting up and down in intensity across the whole screen. Not the calm feeling we are after.” Measured, the picture's brightness jumped by up to 7% of full white at once, up and down with every stroke. The console has only eight shades of each primary colour, so a light that changes quickly can't be made smooth.
+
+- **The lake follows your pace, not your strokes.** It brightens over about half a minute of even rowing and stays bright when you rest. It fades only if you stay away. A single stroke leaves its swirl by the oar, and nothing else lights up.
+- **One shade of one colour changes at a time,** at least seven frames apart. The largest step is now about 1.5% of full white.
+- **The northern lights sway instead of flickering.** Moving is the one thing the console can do smoothly, a pixel at a time.
 
 ### Trying it on people
 
