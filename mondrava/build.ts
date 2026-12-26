@@ -47,7 +47,11 @@ export async function buildRom(change = (source: string) => source) {
   await writeFile(path("resources.h"), header);
   const result = await buildGenesisC({
     sources: { "main.c": change(await readFile(path("main.c"), "utf8")) },
-    headers: { "resources.h": header, "letters.h": await readFile(path("letters.h"), "utf8") },
+    headers: {
+      "resources.h": header,
+      "letters.h": await readFile(path("letters.h"), "utf8"),
+      "stamp.h": await readFile(path("stamp.h"), "utf8"),
+    },
   });
   if (!result.ok || !result.binary) {
     const errors = result.log.split("\n\nAnalyzing compilation unit")[0];

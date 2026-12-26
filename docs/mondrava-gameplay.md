@@ -114,9 +114,10 @@ The owner decides whether a step passes. It also helps to hand the controller to
 - **The order.** The corner shows what is missing, and that parcel flashes and keeps falling. When nothing is missing, the corner shows the platform.
 - **The cut.** The game freezes for a sixth of a second with the rock and everything it takes in white. Then the lost cargo tumbles away and the ship sinks back down. Each rock only hits once.
 
-- **The handover.** The platform slides past at the climax. Its hatch is 64 pixels wide, which is forgiving: only slow, wide swings make you miss. Then the ship flies off and the next flight starts.
+- **The handover.** The platform slides past at the climax. Its hatch is 64 pixels wide, which is forgiving: only slow, wide swings make you miss. Then the ship flies off.
+- **The stamp.** A delivery note shows what was ordered next to what arrived, and calls what nobody ordered a bonus. The stamp slams down on a bar line, and the next flight starts when the tune ends.
 
-There is no stamp yet, and every flight is as hard as the last.
+Every flight is still as hard as the last, and there is no end.
 
 ## Why it looks like this
 

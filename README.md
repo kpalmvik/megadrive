@@ -35,7 +35,7 @@ The rocks come in formations, in a new order each time, along an invisible lane 
 
 A rock cuts the rope where it hits. The game stops for a moment and shows the rock and everything it takes in white. Then the lost parcels tumble away, still tied together, and the ship sinks back down. If a rock hits the ship, the whole rope is lost, but you fly on.
 
-At the music's climax, after a little more than a minute, the company's platform slides past below you. Steer so that your parcels pass over its hatch. Each one that touches it falls in, and the ones the company ordered are ticked off. Then the ship flies off to its next job.
+At the music's climax, after a little more than a minute, the company's platform slides past below you. Steer so that your parcels pass over its hatch. Each one that touches it falls in, and the ones the company ordered are ticked off. Then the ship flies off, and you get to see how the company thinks it went.
 
 ## How it fits together
 
@@ -44,6 +44,7 @@ At the music's climax, after a little more than a minute, the company's platform
 | [main.c](mondrava/main.c) | The whole game, with all graphics except the title's letters. It's annotated, so start here |
 | [letters.h](mondrava/letters.h) | The title's letters as hex digits, 32x32 pixels each |
 | [res/make_letters.py](mondrava/res/make_letters.py) | Draws those letters from a list of corners |
+| [stamp.h](mondrava/stamp.h), [res/make_stamp.py](mondrava/res/make_stamp.py) | The delivery stamps, and the script that draws them |
 | [res/title.mml](mondrava/res/title.mml), [res/theme.mml](mondrava/res/theme.mml) | The music for the title screen and the game as text: notes, instruments and drum patterns |
 | [res/title.vgm](mondrava/res/title.vgm), [res/theme.vgm](mondrava/res/theme.vgm) | The same music compiled to sound chip commands |
 | [res/make_samples.py](mondrava/res/make_samples.py) | Generates the drum and catch sounds as WAV files |
@@ -103,6 +104,7 @@ Keep the core and the recordings outside the repo, or delete them afterwards.
 - **Right isn't always calm.** A real rope whips at its loose end too, so neighbours on ours also even out their speeds, as if it were a little stiff.
 - **There are two processors.** The 68000 runs the game, while the Z80 plays the music almost for free.
 - **The music can be the clock.** The Z80 counts the frames it has played, so the first parcel in space falls on the tune's first beat, at 50 Hz too. But starting a tune only leaves the Z80 a message, and until it's read, the clock still shows the previous tune's time.
+- **Wide sprites run out before many ones do.** Each line shows at most 20 sprites, but also at most 320 sprite pixels. The two stamps are 224 and 160 pixels wide, so when they shared a few lines, the end of one was cut off.
 - **The limits shape the design.** There is 64 KB of RAM and no floating point hardware. The screen shows at most 80 sprites, 20 on any one line, and only about 7 KB of graphics can be sent per frame. [Designing a game](docs/designing-a-game.md) has the full list, with measured costs.
 
 - **Two tunes can be one story.** The title music ends on E major, which wants to move to A minor, and the game's theme starts there. Pressing Start gives the answer the title was waiting for.

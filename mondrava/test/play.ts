@@ -19,6 +19,12 @@ export const withoutRocks = (source: string) => change(source, /else moveRocks\(
 export const withShortField = (source: string) =>
   change(source, /#define HANDOVER_TIME .*/, "#define HANDOVER_TIME (THEME_INTRO_FRAMES + 400)");
 
+export const withOnlyRedOrdered = (source: string) =>
+  change(source, /order\.kinds\[i\] = randomBelow\(PARCEL_KIND_COUNT\);/, "order.kinds[i] = RED_PARCEL;");
+
+export const withOrderOf = (count: number) => (source: string) =>
+  change(source, /makeOrder\((?!u16)[^)]*\);/, `makeOrder(${count});`);
+
 export function chaseParcel(game: Console) {
   game.play(1, steer(game.s16("probePlayerX"), game.s16("probeParcelX")));
 }

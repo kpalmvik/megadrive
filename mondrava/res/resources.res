@@ -4,3 +4,4 @@ WAV sfx_catch "catch.wav" XGM2
 WAV sfx_cut "cut.wav" XGM2
 WAV sfx_dump "dump.wav" XGM2
 WAV sfx_deliver "deliver.wav" XGM2
+WAV sfx_stamp "stamp.wav" XGM2

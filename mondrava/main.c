@@ -10,6 +10,7 @@
 #include <genesis.h>
 #include "resources.h"
 #include "letters.h"
+#include "stamp.h"
 
 // Vect2D_s16 positions start in the top left corner, and y grows downwards.
 #define SCREEN_WIDTH 320
@@ -58,6 +59,11 @@
 #define CORNER_FRAME_SIZE 24
 #define CORNER_FRAME_SIDE_TILES (CORNER_FRAME_SIZE / BLOCK_SIZE)
 #define TILES_PER_CORNER_FRAME (CORNER_FRAME_SIDE_TILES * CORNER_FRAME_SIDE_TILES)
+
+#define STAMP_BLOCK_SIZE 32
+#define TILES_PER_STAMP_BLOCK 16
+#define DELIVERED_STAMP_BLOCKS (DELIVERED_STAMP_COLUMNS * DELIVERED_STAMP_ROWS)
+#define ELSEWHERE_STAMP_BLOCKS (ELSEWHERE_STAMP_COLUMNS * ELSEWHERE_STAMP_ROWS)
 
 // Old TVs hide the edges of the picture.
 #define CORNER_X 12
@@ -138,7 +144,11 @@ enum
     ROCK_SPRITES = TUNNEL_PARCEL_SPRITES,
     TICK_SPRITES = TUNNEL_PARCEL_SPRITES,
     LIST_SPRITES = TICK_SPRITES + ORDER_MAX,
-    DROPPED_SPRITES = LIST_SPRITES + ORDER_MAX
+    DROPPED_SPRITES = LIST_SPRITES + ORDER_MAX,
+
+    // The stamp comes when the flight is over, so it can use any of them.
+    DELIVERED_SPRITES = 0,
+    ELSEWHERE_SPRITES = DELIVERED_SPRITES + DELIVERED_STAMP_BLOCKS
 };
 _Static_assert(DROPPED_SPRITES + TOWED_MAX <= SPRITE_COUNT, "The handover must fit among the tunnel's sprites");
 _Static_assert(ROCK_SPRITES + ROCK_COUNT <= SPRITE_COUNT, "The rocks must fit among the tunnel's sprites");
@@ -159,6 +169,14 @@ _Static_assert(SPRITE_COUNT <= SAT_MAX_SIZE, "The VDP only has room for 80 sprit
 
 #define FLOOR_TILES (LETTER_TILES + LETTER_COUNT * TILES_PER_LETTER)
 #define PLATE_TILES (FLOOR_TILES + FLOOR_TILE_COUNT)
+#define PAPER_TILES (PLATE_TILES + PLATE_TURNS * TILES_PER_PLATE)
+#define PAPER_LETTER_TILES (PAPER_TILES + PAPER_TILE_COUNT)
+#define DELIVERED_STAMP_TILES (PAPER_LETTER_TILES + ALPHABET_LENGTH)
+#define ELSEWHERE_STAMP_TILES (DELIVERED_STAMP_TILES + DELIVERED_STAMP_BLOCKS * TILES_PER_STAMP_BLOCK)
+#define FIRST_FREE_TILE (ELSEWHERE_STAMP_TILES + ELSEWHERE_STAMP_BLOCKS * TILES_PER_STAMP_BLOCK)
+
+// SGDK works out how much room there is when the game starts, so this number is measured.
+#define ROOM_FOR_TILES 1425
 
 // The VDP has four palettes. The game uses the first, and the title the others. When
 // the title is over, the launch tunnel takes two of them and the last one turns white.
@@ -208,6 +226,7 @@ volatile s16 probeHatchY;
 volatile u16 probeHatchWidth;
 volatile u16 probeDeliveredCount;
 volatile u16 probeTickedCount;
+volatile u16 probeStampCount;
 volatile u16 probeTowedCount;
 volatile s16 probeRopeEndX;
 volatile u16 probeHitCount;
@@ -511,6 +530,46 @@ static const u32 floorTiles[FLOOR_TILE_COUNT][8] = {
     }
 };
 
+enum { PAPER_PLAIN, PAPER_EDGE, PAPER_LINE, PAPER_TILE_COUNT };
+
+// Also in the floor's palette: 7 is paper, 8 a line on it and 9 ink.
+static const u32 paperTiles[PAPER_TILE_COUNT][8] = {
+    [PAPER_PLAIN] = {
+        0x77777777,
+        0x77777777,
+        0x77777777,
+        0x77777777,
+        0x77777777,
+        0x77777777,
+        0x77777777,
+        0x77777777
+    },
+    [PAPER_EDGE] = {
+        0x70000007,
+        0x77000077,
+        0x77700777,
+        0x77777777,
+        0x77777777,
+        0x77777777,
+        0x77777777,
+        0x77777777
+    },
+    [PAPER_LINE] = {
+        0x77777777,
+        0x77777777,
+        0x77777777,
+        0x88888888,
+        0x77777777,
+        0x77777777,
+        0x77777777,
+        0x77777777
+    }
+};
+
+#define PAPER_COLOR 0x7
+#define INK_COLOR 0x9
+#define ALPHABET_LENGTH 26
+
 // The console only has 8 levels each of red, green and blue, so these ordinary RGB
 // values are rounded to the nearest colour it can show.
 static const u16 gameColors[16] = {
@@ -555,7 +614,10 @@ static const u16 bayColors[32] = {
     [16 + 3] = RGB24_TO_VDPCOLOR(0x6D6D92),
     [16 + 4] = RGB24_TO_VDPCOLOR(0xB69200),
     [16 + 5] = RGB24_TO_VDPCOLOR(0x242424),
-    [16 + 6] = RGB24_TO_VDPCOLOR(0x6D4924)
+    [16 + 6] = RGB24_TO_VDPCOLOR(0x6D4924),
+    [16 + PAPER_COLOR] = RGB24_TO_VDPCOLOR(0xFFFFDB),
+    [16 + 8] = RGB24_TO_VDPCOLOR(0xB6B692),
+    [16 + INK_COLOR] = RGB24_TO_VDPCOLOR(0x242449)
 };
 
 static u16 paletteColor(u16 palette, u16 color)
@@ -690,6 +752,24 @@ static void loadPlateTiles(void)
     }
 }
 
+// SGDK's letters in ink on paper. They are packed in the ROM, and their pixels are either 0
+// or F.
+extern const TileSet font_default;
+static void loadPaperLetterTiles(void)
+{
+    TileSet* font = unpackTileSet(&font_default, NULL);
+    for (u16 letter = 0; letter < ALPHABET_LENGTH; letter++)
+    {
+        const u32* original = &font->tiles[('A' - ' ' + letter) * 8];
+        u32 tile[8];
+        for (u16 y = 0; y < 8; y++) tile[y] = (original[y] & (INK_COLOR * 0x11111111u)) | (~original[y] & (PAPER_COLOR * 0x11111111u));
+        VDP_loadTileData(tile, PAPER_LETTER_TILES + letter, 1, DMA);
+    }
+    MEM_free(font);
+}
+
+_Static_assert(FIRST_FREE_TILE - TILE_USER_INDEX <= ROOM_FOR_TILES, "The VDP's memory is full");
+
 // The VDP can only show tiles that are in its own memory. DMA is a fast hardware
 // copy that puts them there.
 static void loadTiles(void)
@@ -706,6 +786,10 @@ static void loadTiles(void)
     loadLetterTiles();
     VDP_loadTileData(floorTiles[0], FLOOR_TILES, FLOOR_TILE_COUNT, DMA);
     loadPlateTiles();
+    VDP_loadTileData(paperTiles[0], PAPER_TILES, PAPER_TILE_COUNT, DMA);
+    loadPaperLetterTiles();
+    VDP_loadTileData(deliveredStamp[0][0], DELIVERED_STAMP_TILES, DELIVERED_STAMP_BLOCKS * TILES_PER_STAMP_BLOCK, DMA);
+    VDP_loadTileData(elsewhereStamp[0][0], ELSEWHERE_STAMP_TILES, ELSEWHERE_STAMP_BLOCKS * TILES_PER_STAMP_BLOCK, DMA);
 }
 
 // Sprites are small images that can be at any pixel position. This only updates a
@@ -759,6 +843,11 @@ static void playDeliverySound(bool isOrdered)
 {
     if (isOrdered) XGM2_playPCM((const u8*) sfx_deliver, sizeof(sfx_deliver), DELIVERY_CHANNEL);
     else XGM2_playPCM((const u8*) sfx_dump, sizeof(sfx_dump), DELIVERY_CHANNEL);
+}
+
+static void playStampSound(void)
+{
+    XGM2_playPCM((const u8*) sfx_stamp, sizeof(sfx_stamp), CUT_CHANNEL);
 }
 
 static bool isThemeIntroOver(void)
@@ -1992,7 +2081,9 @@ typedef struct
     s16 x, y;
     u16 kind;
     u16 age;
+    s16 orderSlot;
 } DroppedParcel;
+#define NOT_ORDERED -1
 
 typedef struct
 {
@@ -2028,14 +2119,23 @@ static u16 platformTile(const Handover* handover, u16 column, u16 row)
 }
 
 // The background is only 32 rows high, but it repeats. So each row is drawn just before it
-// slides in at the top, over one that has left at the bottom. After the platform come
-// empty rows.
+// slides in at the top, over one that has left at the bottom.
+static u16 slidingBackgroundRow(u16 row)
+{
+    return BACKGROUND_ROWS - 1 - row % BACKGROUND_ROWS;
+}
+
+static bool isRowDue(u16 row, u16 scroll)
+{
+    return row * BLOCK_SIZE < scroll + BLOCK_SIZE;
+}
+
+// After the platform come empty rows.
 static void drawPlatformRow(const Handover* handover, u16 row)
 {
     u16 tiles[SCREEN_COLUMNS];
     for (u16 column = 0; column < SCREEN_COLUMNS; column++) tiles[column] = row < PLATFORM_ROWS ? platformTile(handover, column, row) : 0;
-    u16 backgroundRow = (2 * BACKGROUND_ROWS - 1 - row % BACKGROUND_ROWS) % BACKGROUND_ROWS;
-    VDP_setTileMapDataRow(BG_A, tiles, backgroundRow, 0, SCREEN_COLUMNS, DMA_QUEUE_COPY);
+    VDP_setTileMapDataRow(BG_A, tiles, slidingBackgroundRow(row), 0, SCREEN_COLUMNS, DMA_QUEUE_COPY);
 }
 
 #define HATCH_MARGIN_COLUMNS 3
@@ -2060,11 +2160,18 @@ static bool isPlatformGone(const Handover* handover)
     return handover->scroll >= PLATFORM_ROWS * BLOCK_SIZE + SCREEN_HEIGHT;
 }
 
+// Nothing hangs lower than this, so the hatch has passed the whole rope.
+#define HATCH_PASSED_Y (PLAYER_START_Y + 2 * BLOCK_SIZE)
+static bool hasHatchPassed(const Handover* handover)
+{
+    return hatchPlace(handover).y >= HATCH_PASSED_Y;
+}
+
 static void slidePlatform(Handover* handover)
 {
     if (isPlatformGone(handover)) return;
     handover->scroll += PLATFORM_SPEED;
-    if (handover->rowsDrawn * BLOCK_SIZE < handover->scroll + BLOCK_SIZE)
+    if (isRowDue(handover->rowsDrawn, handover->scroll))
     {
         drawPlatformRow(handover, handover->rowsDrawn);
         handover->rowsDrawn++;
@@ -2085,17 +2192,16 @@ static bool isInHatch(const Handover* handover, Vect2D_s16 parcel)
     return x >= 0 && x < (s16) handover->hatchColumns * BLOCK_SIZE && y >= 0 && y < HATCH_HEIGHT;
 }
 
-// Returns whether the company had ordered it.
-static bool tickOff(Handover* handover, const Order* order, u16 kind)
+static s16 tickOff(Handover* handover, const Order* order, u16 kind)
 {
     for (u16 i = 0; i < order->count; i++)
     {
         if (order->kinds[i] != kind || handover->isTicked[i]) continue;
         handover->isTicked[i] = TRUE;
         handover->tickedCount++;
-        return TRUE;
+        return i;
     }
-    return FALSE;
+    return NOT_ORDERED;
 }
 
 static void dropParcels(Handover* handover, const Order* order, Rope* rope)
@@ -2105,8 +2211,9 @@ static void dropParcels(Handover* handover, const Order* order, Rope* rope)
         TowedParcel* parcel = &rope->parcels[i];
         Vect2D_s16 place = nearestPixel(parcel);
         if (parcel->kind == NO_PARCEL || !isInHatch(handover, place)) continue;
-        handover->dropped[handover->droppedCount++] = (DroppedParcel) { .x = place.x, .y = place.y, .kind = parcel->kind };
-        playDeliverySound(tickOff(handover, order, parcel->kind));
+        s16 orderSlot = tickOff(handover, order, parcel->kind);
+        handover->dropped[handover->droppedCount++] = (DroppedParcel) { .x = place.x, .y = place.y, .kind = parcel->kind, .orderSlot = orderSlot };
+        playDeliverySound(orderSlot != NOT_ORDERED);
         parcel->kind = NO_PARCEL;
     }
 }
@@ -2133,6 +2240,197 @@ static void placeList(const Handover* handover, const Order* order)
         placeSprite(LIST_SPRITES + i, x, CORNER_Y, PARCEL_TILES + order->kinds[i]);
         if (handover->isTicked[i]) placeSprite(TICK_SPRITES + i, x + 2, CORNER_Y + 3, TICK_TILE);
     }
+}
+
+// ---- The delivery note ----
+
+// What was ordered next to what arrived. Then the stamp, which is always as proud.
+#define NOTE_COLUMNS 28
+#define NOTE_ROWS 22
+#define NOTE_LEFT_COLUMN ((SCREEN_COLUMNS - NOTE_COLUMNS) / 2)
+#define NOTE_BOTTOM_Y 200
+#define NOTE_SPEED 8
+#define NOTE_PARCELS_COLUMN 10
+#define NOTE_LABELS_COLUMN 2
+
+enum { ORDERED_ROW = 5, ARRIVED_ROW = 8, BONUS_ROW = 11 };
+
+static const struct { u8 column, row; const char* text; } noteTexts[] = {
+    { 2, 2, "MONDRAVA INTERPLANETARY" },
+    { NOTE_LABELS_COLUMN, ORDERED_ROW, "ORDERED" },
+    { NOTE_LABELS_COLUMN, ARRIVED_ROW, "ARRIVED" },
+    { NOTE_LABELS_COLUMN, BONUS_ROW, "BONUS" }
+};
+
+static u16 paperAttributes(u16 tile, bool isUpsideDown)
+{
+    return TILE_ATTR_FULL(FLOOR_PALETTE, FALSE, isUpsideDown, FALSE, PAPER_TILES + tile);
+}
+
+static u16 noteTile(u16 row)
+{
+    if (row == 0) return paperAttributes(PAPER_EDGE, FALSE);
+    if (row == NOTE_ROWS - 1) return paperAttributes(PAPER_EDGE, TRUE);
+    return paperAttributes(row == 3 ? PAPER_LINE : PAPER_PLAIN, FALSE);
+}
+
+static void writeTexts(u16* tiles, u16 row)
+{
+    for (u16 i = 0; i < sizeof(noteTexts) / sizeof(noteTexts[0]); i++)
+    {
+        if (noteTexts[i].row != row) continue;
+        u16* tile = &tiles[noteTexts[i].column];
+        for (const char* letter = noteTexts[i].text; *letter; letter++, tile++)
+            if (*letter != ' ') *tile = TILE_ATTR_FULL(FLOOR_PALETTE, FALSE, FALSE, FALSE, PAPER_LETTER_TILES + *letter - 'A');
+    }
+}
+
+// The big parcels were made for sprites, so their tiles go down each column first.
+static u16 bigParcelTile(u16 kind, u16 column, u16 row)
+{
+    return TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, BIG_PARCEL_TILES + kind * TILES_PER_BIG_PARCEL + column * BIG_PARCEL_SIDE_TILES + row);
+}
+
+static void drawOrder(u16* tiles, const Order* order, u16 row)
+{
+    if (row < ORDERED_ROW || row >= ORDERED_ROW + BIG_PARCEL_SIDE_TILES) return;
+    for (u16 i = 0; i < order->count * BIG_PARCEL_SIDE_TILES; i++)
+        tiles[NOTE_PARCELS_COLUMN + i] = bigParcelTile(order->kinds[i / BIG_PARCEL_SIDE_TILES], i % BIG_PARCEL_SIDE_TILES, row - ORDERED_ROW);
+}
+
+// The note slides in from the top, so its last row comes first.
+static u16 noteBackgroundRow(u16 row)
+{
+    return slidingBackgroundRow(NOTE_ROWS - 1 - row);
+}
+
+static void drawNoteRow(const Order* order, u16 row)
+{
+    u16 tiles[NOTE_COLUMNS];
+    for (u16 column = 0; column < NOTE_COLUMNS; column++) tiles[column] = noteTile(row);
+    writeTexts(tiles, row);
+    drawOrder(tiles, order, row);
+    VDP_setTileMapDataRow(BG_A, tiles, noteBackgroundRow(row), NOTE_LEFT_COLUMN, NOTE_COLUMNS, DMA_QUEUE_COPY);
+}
+
+static void showNextFrame(Stars* stars)
+{
+    moveStars(stars, 0);
+    sendSprites();
+    SYS_doVBlankProcess();
+}
+
+static void waitForMusic(Stars* stars, u16 musicTime)
+{
+    while (XGM2_getElapsed() < musicTime) showNextFrame(stars);
+}
+
+static u16 nextMusicTime(u16 interval)
+{
+    return (XGM2_getElapsed() / interval + 1) * interval;
+}
+
+static void slideInNote(Stars* stars, const Order* order)
+{
+    u16 rowsDrawn = 0;
+    for (u16 scroll = NOTE_SPEED; scroll <= NOTE_BOTTOM_Y; scroll += NOTE_SPEED)
+    {
+        while (rowsDrawn < NOTE_ROWS && isRowDue(rowsDrawn, scroll))
+        {
+            drawNoteRow(order, NOTE_ROWS - 1 - rowsDrawn);
+            rowsDrawn++;
+        }
+        scrollFloor(scroll);
+        showNextFrame(stars);
+    }
+}
+
+static void drawArrival(u16 kind, u16 slot, u16 row)
+{
+    for (u16 y = 0; y < BIG_PARCEL_SIDE_TILES; y++)
+        for (u16 x = 0; x < BIG_PARCEL_SIDE_TILES; x++)
+            VDP_setTileMapXY(BG_A, bigParcelTile(kind, x, y), NOTE_LEFT_COLUMN + NOTE_PARCELS_COLUMN + slot * BIG_PARCEL_SIDE_TILES + x, noteBackgroundRow(row + y));
+}
+
+// One at a time, in time with the music. What nobody ordered is a bonus.
+static void showArrivals(Stars* stars, const Handover* handover)
+{
+    u16 bonusCount = 0;
+    waitForMusic(stars, nextMusicTime(THEME_FRAMES_PER_BEAT));
+    for (u16 i = 0; i < handover->droppedCount; i++)
+    {
+        const DroppedParcel* parcel = &handover->dropped[i];
+        bool isOrdered = parcel->orderSlot != NOT_ORDERED;
+        if (isOrdered) drawArrival(parcel->kind, parcel->orderSlot, ARRIVED_ROW);
+        else drawArrival(parcel->kind, bonusCount++, BONUS_ROW);
+        playDeliverySound(isOrdered);
+        waitForMusic(stars, nextMusicTime(THEME_FRAMES_PER_BEAT / 2));
+    }
+}
+
+static void placeStamp(u16 firstSprite, u16 firstTile, u16 columns, u16 rows, s16 x, s16 y)
+{
+    for (u16 row = 0; row < rows; row++)
+        for (u16 column = 0; column < columns; column++)
+        {
+            u16 block = row * columns + column;
+            u16 tile = TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, firstTile + block * TILES_PER_STAMP_BLOCK);
+            VDP_setSprite(firstSprite + block, x + column * STAMP_BLOCK_SIZE, y + row * STAMP_BLOCK_SIZE, SPRITE_SIZE(4, 4), tile);
+        }
+}
+
+// The stamp falls faster and faster, and then everything shakes.
+#define STAMP_FALL_FRAMES 8
+#define STAMP_SHAKE_FRAMES 12
+#define STAMP_FLASH_FRAMES 2
+static void slamStamp(Stars* stars, u16 firstSprite, u16 firstTile, u16 columns, u16 rows, s16 y)
+{
+    s16 x = (SCREEN_WIDTH - columns * STAMP_BLOCK_SIZE) / 2;
+    for (s16 frame = 0; frame < STAMP_FALL_FRAMES; frame++)
+    {
+        s16 height = 3 * (STAMP_FALL_FRAMES * STAMP_FALL_FRAMES - frame * frame);
+        placeStamp(firstSprite, firstTile, columns, rows, x, y - height);
+        showNextFrame(stars);
+    }
+    playStampSound();
+    for (s16 framesLeft = STAMP_SHAKE_FRAMES; framesLeft >= 0; framesLeft--)
+    {
+        s16 shake = framesLeft % 2 == 0 ? framesLeft / 2 : -framesLeft / 2;
+        placeStamp(firstSprite, firstTile, columns, rows, x + shake, y);
+        if (framesLeft > STAMP_SHAKE_FRAMES - STAMP_FLASH_FRAMES) whitenSprites(firstSprite, columns * rows);
+        VDP_setHorizontalScroll(BG_A, shake);
+        showNextFrame(stars);
+    }
+}
+
+// The VDP shows at most 320 sprite pixels per line, and the stamps are 224 and 160 wide.
+// So they must not share a line, or the end of the second one disappears.
+#define DELIVERED_Y 104
+#define DELIVERED_ELSEWHERE_Y 56
+#define ELSEWHERE_Y (DELIVERED_ELSEWHERE_Y + DELIVERED_STAMP_ROWS * STAMP_BLOCK_SIZE)
+static void stampDelivered(Stars* stars, bool hasArrived)
+{
+    waitForMusic(stars, nextMusicTime(THEME_FRAMES_PER_BAR) - STAMP_FALL_FRAMES);
+    slamStamp(stars, DELIVERED_SPRITES, DELIVERED_STAMP_TILES, DELIVERED_STAMP_COLUMNS, DELIVERED_STAMP_ROWS, hasArrived ? DELIVERED_Y : DELIVERED_ELSEWHERE_Y);
+    if (hasArrived) return;
+    waitForMusic(stars, nextMusicTime(THEME_FRAMES_PER_BAR) - STAMP_FALL_FRAMES);
+    slamStamp(stars, ELSEWHERE_SPRITES, ELSEWHERE_STAMP_TILES, ELSEWHERE_STAMP_COLUMNS, ELSEWHERE_STAMP_ROWS, ELSEWHERE_Y);
+}
+
+// Long enough to laugh at, and if possible until the music has played its last part.
+#define SHORTEST_LOOK_FRAMES 160
+#define THEME_END THEME_PART_START(THEME_PART_COUNT)
+#define FADE_FRAMES 16
+static void showDeliveryNote(Stars* stars, const Order* order, const Handover* handover)
+{
+    hideSprites(0, SPRITE_COUNT);
+    VDP_clearTileMapRect(BG_A, 0, 0, SCREEN_COLUMNS, BACKGROUND_ROWS);
+    slideInNote(stars, order);
+    showArrivals(stars, handover);
+    stampDelivered(stars, handover->droppedCount > 0);
+    probeStampCount++;
+    u16 now = XGM2_getElapsed();
+    waitForMusic(stars, max(THEME_END - FADE_FRAMES, now + SHORTEST_LOOK_FRAMES));
 }
 
 // ---- The game ----
@@ -2322,7 +2620,7 @@ static void handOver(Flight* flight)
     placeList(&flight->handover, &flight->order);
 }
 
-// With the platform behind it, the ship is off to the next job.
+// With the hatch behind it, the ship is off to the next job.
 #define DEPARTURE_ACCELERATION_SHIFT 3
 static void flyAway(Flight* flight)
 {
@@ -2339,7 +2637,7 @@ static void updateFlight(Flight* flight, Stars* stars)
 {
     flight->musicTime = XGM2_getElapsed();
     flight->shipX = movePlayer(flight->shipX, JOY_readJoypad(JOY_1));
-    if (isPlatformGone(&flight->handover)) flyAway(flight);
+    if (hasHatchPassed(&flight->handover)) flyAway(flight);
     else flight->shipY = makeRoomForRope(flight->shipY, flight->rope.count);
 
     if (flight->isTunnelShowing) leaveTunnel(flight);
@@ -2380,9 +2678,9 @@ static void playFlight(Stars* stars, u16 number, u32 titleFrame)
         // a steady speed.
         SYS_doVBlankProcess();
     }
+    showDeliveryNote(stars, &flight.order, &flight.handover);
 }
 
-#define FADE_FRAMES 16
 static void fadeToBlack(void)
 {
     PAL_fadeOut(paletteColor(PAL0, 0), paletteColor(FLOOR_PALETTE, 15), FADE_FRAMES, FALSE);
