@@ -1,8 +1,18 @@
 import type { Buttons, Console } from "./console.ts";
+import { ROCK_BYTES, ROCK_COUNT } from "./pilot.ts";
+
+const THEME_FRAMES_PER_BAR = 96;
+export const CLIMAX_STARTS = (4 + 5 * 8) * THEME_FRAMES_PER_BAR;
 
 export const steer = (from: number, to: number): Buttons => ({ left: to < from - 1, right: to > from + 1 });
 export const towed = (game: Console) => game.u16("probeTowedCount");
 export const lost = (game: Console) => game.u16("probeLostCount");
+
+export function withoutRocks(source: string) {
+  const changed = source.replace(/else moveRocks\(.*\);/, "");
+  if (changed === source) throw new Error("The line that moves the rocks has changed");
+  return changed;
+}
 
 export function chaseParcel(game: Console) {
   game.play(1, steer(game.s16("probePlayerX"), game.s16("probeParcelX")));
@@ -36,4 +46,10 @@ export function missingFrom(ordered: number[], towedNow: number[]) {
     if (found >= 0) unclaimed.splice(found, 1);
     return found < 0;
   });
+}
+
+export function rocksOnScreen(game: Console) {
+  const rocks = game.behindPointer("probeRocks", ROCK_COUNT * ROCK_BYTES);
+  const tops = Array.from({ length: ROCK_COUNT }, (_, i) => rocks.readInt16BE(i * ROCK_BYTES + 2));
+  return tops.filter((y) => y > -16 && y < 224).length;
 }

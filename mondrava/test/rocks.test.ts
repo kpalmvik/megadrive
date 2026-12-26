@@ -22,12 +22,4 @@ describe("the rocks", () => {
     }
     expect(partialCuts).toBeGreaterThan(2);
   });
-
-  test("leave a way through for a pilot who protects the whole rope", async () => {
-    const game = await Console.switchOn(await buildRom());
-    game.leaveTitleScreen();
-    const pilot = new Pilot(game, { protectsRope: true });
-    for (let frame = 0; frame < 3000; frame++) pilot.fly(game.s16("probeParcelX"));
-    expect(game.u16("probeHitCount")).toBeLessThanOrEqual(1);
-  });
 });

@@ -10,10 +10,10 @@ const ENGINE_PUSH = 0.086;
 const STIFFNESS = 1 / 4;
 const DRAG = 2 / 128;
 const ROCK_REACH = 11;
-const ROCK_COUNT = 10;
+export const ROCK_COUNT = 16;
 const TOWED_MAX = 8;
 const TOWED_PARCEL_BYTES = 20;
-const ROCK_BYTES = 8;
+export const ROCK_BYTES = 8;
 const FIX32 = 1024;
 
 type Thing = { x: number; y: number };

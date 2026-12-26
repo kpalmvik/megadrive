@@ -34,15 +34,11 @@
 #define ROPE_LINK_LENGTH 11
 #define TOWED_MAX ((PLAYER_START_Y - PLAYER_HIGHEST_Y) / ROPE_LINK_LENGTH)
 
-// Rocks enter one at a time with this many frames between them, about eight on the screen
-// at once.
 #define ROCK_SIZE 16
 #define ROCK_SIDE_TILES (ROCK_SIZE / BLOCK_SIZE)
 #define TILES_PER_ROCK (ROCK_SIDE_TILES * ROCK_SIDE_TILES)
 #define ROCK_KINDS 3
-#define ROCK_COUNT 10
-#define ROCK_INTERVAL_FRAMES 14
-#define ROCK_ENTRY_SPREAD 24
+#define ROCK_COUNT 16
 
 // Lost cargo is gone from the screen in a second, so only a few more than a full rope can
 // be falling at once.
@@ -97,7 +93,13 @@
 #define THEME_INTRO_BARS 4
 #define THEME_BEATS_PER_BAR 4
 #define THEME_FRAMES_PER_BEAT 24
-#define THEME_INTRO_FRAMES (THEME_INTRO_BARS * THEME_BEATS_PER_BAR * THEME_FRAMES_PER_BEAT)
+#define THEME_FRAMES_PER_BAR (THEME_BEATS_PER_BAR * THEME_FRAMES_PER_BEAT)
+#define THEME_INTRO_FRAMES (THEME_INTRO_BARS * THEME_FRAMES_PER_BAR)
+
+// After the intro the theme has six parts of eight bars each, and the flight follows them.
+enum { TUNE_PART, HARMONY_PART, BRIDGE_PART, BREAKDOWN_PART, RETURN_PART, CLIMAX_PART, THEME_PART_COUNT };
+#define THEME_FRAMES_PER_PART (8 * THEME_FRAMES_PER_BAR)
+#define THEME_PART_START(part) (THEME_INTRO_FRAMES + (part) * THEME_FRAMES_PER_PART)
 
 enum { FAR, MIDDLE, NEAR, STAR_DISTANCE_COUNT };
 
@@ -195,6 +197,7 @@ volatile s16 probeRopeEndX;
 volatile u16 probeHitCount;
 volatile u16 probeLostCount;
 volatile u16 probeEndCatchCount;
+volatile u16 probeMusicTime;
 volatile u32 probeFrame;
 // Where the order, the rope and the rocks are, for a simulated pilot.
 const void* volatile probeOrder;
@@ -686,6 +689,12 @@ static bool isThemeIntroOver(void)
     return XGM2_getElapsed() >= THEME_INTRO_FRAMES;
 }
 
+static u16 themePart(u16 musicTime)
+{
+    if (musicTime < THEME_INTRO_FRAMES) return TUNE_PART;
+    return min((musicTime - THEME_INTRO_FRAMES) / THEME_FRAMES_PER_PART, CLIMAX_PART);
+}
+
 // XGM2_play only leaves a message for the Z80. Until the Z80 has read it, its clock
 // still shows how long the title music has played.
 #define CLOCK_JUST_STARTED 4
@@ -1030,15 +1039,57 @@ typedef struct
 typedef struct
 {
     Rock rocks[ROCK_COUNT];
-    u16 next;
-    u16 framesUntilNext;
+    s16 laneX;
+    s16 distanceToNext;
+    u16 lastFormation;
 } Rocks;
-_Static_assert(ROCK_COUNT * ROCK_INTERVAL_FRAMES * FALL_SPEED >= SCREEN_HEIGHT + ROCK_SIZE + ROCK_ENTRY_SPREAD, "A rock must have left the screen before it's used again");
+
+// There's always a way through. An invisible lane winds its way up through the rocks, and
+// the formations are built along it, one after another in a random order. The numbers say
+// how far a rock is from the middle of the lane and how far up it is in its formation.
+typedef struct
+{
+    u8 length;
+    s8 drift;
+    u8 count;
+    struct { s8 besideLane; u8 up; } rocks[6];
+} Formation;
+
+static const Formation formations[] = {
+    { 40, 0, 2, { { -34, 20 }, { 34, 20 } } },                                                 // a gate
+    { 88, 0, 4, { { 34, 8 }, { 37, 32 }, { 34, 56 }, { 37, 80 } } },                           // a fence
+    { 72, 0, 6, { { -76, 8 }, { 76, 8 }, { -54, 32 }, { 54, 32 }, { -34, 58 }, { 34, 58 } } }, // a funnel
+    { 112, 72, 6, { { -36, 16 }, { 40, 16 }, { -36, 56 }, { 40, 56 }, { -36, 96 }, { 40, 96 } } }, // stairs
+    { 56, 40, 4, { { -34, 12 }, { -56, 20 }, { -38, 38 }, { -60, 46 } } },                     // a pile
+    { 128, 0, 4, { { -32, 20 }, { 48, 52 }, { -32, 84 }, { 48, 116 } } },                      // a slalom
+    { 80, 24, 6, { { -34, 10 }, { 34, 10 }, { -34, 40 }, { 34, 40 }, { -34, 70 }, { 34, 70 } } }  // a corridor
+};
+#define FORMATION_COUNT (sizeof(formations) / sizeof(formations[0]))
+
+#define LANE_LEFTMOST_X 48
+#define LANE_RIGHTMOST_X (SCREEN_WIDTH - LANE_LEFTMOST_X)
+#define LANE_CLEARANCE 44
+
+// The rocks thin out when the music calms down and close in when it rises. The gap is
+// between two formations, and the extra rocks are scattered outside the lane.
+static const struct { u8 gap, extraRocks; } density[THEME_PART_COUNT] = {
+    [TUNE_PART] = { 48, 1 },
+    [HARMONY_PART] = { 32, 1 },
+    [BRIDGE_PART] = { 24, 2 },
+    [BREAKDOWN_PART] = { 120, 0 },
+    [RETURN_PART] = { 8, 2 },
+    [CLIMAX_PART] = { 0, 0 }
+};
+
+// The last rocks must have left the screen when the climax begins.
+#define TALLEST_FORMATION 128
+#define LAST_ROCK_TIME (THEME_PART_START(CLIMAX_PART) - (SCREEN_HEIGHT + ROCK_SIZE + TALLEST_FORMATION) / FALL_SPEED)
 
 static void setUpRocks(Rocks* rocks)
 {
     memset(rocks, 0, sizeof(*rocks));
     for (u16 i = 0; i < ROCK_COUNT; i++) rocks->rocks[i].y = SCREEN_HEIGHT;
+    rocks->laneX = SCREEN_WIDTH / 2;
     hideSprites(ROCK_SPRITES, ROCK_COUNT);
 }
 
@@ -1057,29 +1108,70 @@ static bool isClearOfRocks(const Rocks* rocks, s16 middleX, s16 middleY)
     return TRUE;
 }
 
-// There's always room for the ship between two rocks, and between a rock and a falling
-// parcel. If the random place is too close to something, the rock tries again next frame.
-static void sendNextRock(Rocks* rocks, const Parcel* falling)
+static bool isClearOfParcels(const Rock* rock, const Parcel* falling)
 {
-    Rock rock = {
-        .x = (s16) randomBelow(SCREEN_WIDTH) - ROCK_SIZE / 2,
-        .y = -ROCK_SIZE - (s16) randomBelow(ROCK_ENTRY_SPREAD),
+    for (u16 i = 0; i < FALLING_COUNT; i++) if (isTooClose(rock, falling[i].x + BLOCK_SIZE / 2, falling[i].y + BLOCK_SIZE / 2)) return FALSE;
+    return TRUE;
+}
+
+// Rocks that don't fit are left out: beside the screen, in the way of a parcel or when all
+// of them are in use.
+static void sendRock(Rocks* rocks, const Parcel* falling, s16 middleX, u16 up)
+{
+    Rock new = {
+        .x = middleX - ROCK_SIZE / 2,
+        .y = -ROCK_SIZE - up,
         .kind = randomBelow(ROCK_KINDS)
     };
-    for (u16 i = 0; i < FALLING_COUNT; i++) if (isTooClose(&rock, falling[i].x + BLOCK_SIZE / 2, falling[i].y + BLOCK_SIZE / 2)) return;
-    if (!isClearOfRocks(rocks, rock.x + ROCK_SIZE / 2, rock.y + ROCK_SIZE / 2)) return;
-    rocks->rocks[rocks->next] = rock;
-    rocks->next = (rocks->next + 1) % ROCK_COUNT;
-    rocks->framesUntilNext = ROCK_INTERVAL_FRAMES;
+    if (new.x <= -ROCK_SIZE || new.x >= SCREEN_WIDTH || !isClearOfParcels(&new, falling)) return;
+    for (u16 i = 0; i < ROCK_COUNT; i++)
+    {
+        if (rocks->rocks[i].y < SCREEN_HEIGHT) continue;
+        rocks->rocks[i] = new;
+        return;
+    }
 }
 
-static void moveRocks(Rocks* rocks, const Parcel* falling)
+static void sendExtraRock(Rocks* rocks, const Parcel* falling, const Formation* formation, s16 drift)
+{
+    u16 up = randomBelow(formation->length);
+    s16 x = randomBelow(SCREEN_WIDTH);
+    s16 laneX = rocks->laneX + drift * up / formation->length;
+    if (abs(x - laneX) < LANE_CLEARANCE || !isClearOfRocks(rocks, x, -ROCK_SIZE / 2 - up)) return;
+    sendRock(rocks, falling, x, up);
+}
+
+static void sendFormation(Rocks* rocks, const Parcel* falling, u16 part)
+{
+    u16 number = (rocks->lastFormation + 1 + randomBelow(FORMATION_COUNT - 1)) % FORMATION_COUNT;
+    const Formation* formation = &formations[number];
+    rocks->lastFormation = number;
+
+    s16 side = randomBelow(2) ? 1 : -1;
+    s16 laneEndX = rocks->laneX + side * formation->drift;
+    if (laneEndX < LANE_LEFTMOST_X || laneEndX > LANE_RIGHTMOST_X) side = -side;
+    s16 drift = side * formation->drift;
+
+    for (u16 i = 0; i < formation->count; i++)
+    {
+        u16 up = formation->rocks[i].up;
+        sendRock(rocks, falling, rocks->laneX + drift * up / formation->length + side * formation->rocks[i].besideLane, up);
+    }
+    for (u16 i = 0; i < density[part].extraRocks; i++) sendExtraRock(rocks, falling, formation, drift);
+
+    rocks->laneX += drift;
+    rocks->distanceToNext = formation->length + density[part].gap;
+}
+
+static void moveRocks(Rocks* rocks, const Parcel* falling, u16 musicTime)
 {
     for (u16 i = 0; i < ROCK_COUNT; i++) if (rocks->rocks[i].y < SCREEN_HEIGHT) rocks->rocks[i].y += FALL_SPEED;
-    if (rocks->framesUntilNext > 0) rocks->framesUntilNext--;
-    if (rocks->framesUntilNext == 0) sendNextRock(rocks, falling);
+    rocks->distanceToNext -= FALL_SPEED;
+    if (rocks->distanceToNext <= 0 && musicTime < LAST_ROCK_TIME) sendFormation(rocks, falling, themePart(musicTime));
 }
 
+// A sprite can wait far above the screen. The VDP counts lines modulo 512 and starts 128
+// lines above the picture, so nothing shows until y is almost 0.
 static void placeRocks(const Rocks* rocks)
 {
     for (u16 i = 0; i < ROCK_COUNT; i++)
@@ -1804,6 +1896,7 @@ typedef struct
     Order order;
     u16 missingKind;
     u32 frame;
+    u16 musicTime;
     Parcel falling[FALLING_COUNT];
     u16 strayFramesLeft;
     Tunnel tunnel;
@@ -1939,6 +2032,7 @@ static void updateProbes(const Flight* flight)
     probeMissingKind = flight->missingKind;
     probeTowedCount = rope->count;
     probeRopeEndX = rope->count == 0 ? flight->shipX : F32_toRoundedInt(rope->parcels[rope->count - 1].x);
+    probeMusicTime = flight->musicTime;
     probeOrder = &flight->order;
     probeRope = rope;
     probeRocks = &flight->rocks;
@@ -1954,11 +2048,12 @@ static void playGame(Stars* stars, u32 titleFrame)
 
     while (TRUE)
     {
+        flight.musicTime = XGM2_getElapsed();
         flight.shipX = movePlayer(flight.shipX, JOY_readJoypad(JOY_1));
         flight.shipY = makeRoomForRope(flight.shipY, flight.rope.count);
 
         if (flight.isTunnelShowing) leaveTunnel(&flight);
-        else moveRocks(&flight.rocks, flight.falling);
+        else moveRocks(&flight.rocks, flight.falling, flight.musicTime);
 
         moveFallingParcels(&flight);
         catchFallingParcels(&flight);

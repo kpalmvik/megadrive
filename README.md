@@ -6,7 +6,7 @@ So far there is one: **[Mondrava](mondrava/)**, a working title. You fly a small
 
 ![The title MONDRAVA in large pink, orange and yellow letters on a starry night sky, with PRESS START below](mondrava/title.png)
 
-![A blue block flying between grey rocks in space, towing eight parcels in green, red, yellow and blue on a rope that swings to one side. A picture of a platform in the corner shows that nothing is missing](mondrava/screenshot.png)
+![A blue block flying between grey rocks in space, towing eight parcels in green, red and yellow on a swinging rope. A picture of a platform in the corner shows that nothing is missing](mondrava/screenshot.png)
 
 [Mondrava's gameplay](docs/mondrava-gameplay.md) describes the game it's meant to become, which is quite different from what you can play today.
 
@@ -30,6 +30,8 @@ The first build after `npm ci` also downloads the browser emulator, so it needs 
 Press Start, which is the Enter key, to leave the title screen. The left and right arrow keys move the block. The ship starts in Mondrava's launch tunnel, which hasn't been serviced for a while. It falls apart in time with the drums, in a different way each time, while undelivered parcels tumble towards you. Fly into them, or swing the end of your rope into them, and they're tied on. When the music's intro is over, what's left of the tunnel blows away and you're in space, where the rocks are. Missing an ordered parcel costs nothing: the same one falls again.
 
 The corner shows what the company has ordered, one parcel at a time: the first one missing from your rope. The same parcel flashes on its way towards you. When you have them all, the corner shows the platform you're taking them to. Parcels come in four colours, each with its own mark, and only the number of each colour counts. What the ship catches slides down the rope and is tied to its end. The end of the rope catches things too, so you can save a near miss by swinging at it. The ship climbs to make room for each parcel, and the rope is full at eight, when the ship is halfway up the screen. After that, a new parcel knocks off the last one.
+
+The rocks come in formations, in a new order each time, along an invisible lane that is always clear. They thin out when the music calms down and close in when it rises.
 
 A rock cuts the rope where it hits. The game stops for a moment and shows the rock and everything it takes in white. Then the lost parcels tumble away, still tied together, and the ship sinks back down. If a rock hits the ship, the whole rope is lost, but you fly on.
 
