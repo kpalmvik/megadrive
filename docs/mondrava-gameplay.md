@@ -89,6 +89,8 @@ If it's still too easy to sit still, change `rockGap` in `flightPlans`. At 6 ins
 
 A simulated pilot who dodges rocks on the way got most of its parcels into the hatches and was hit 0-2 times per flight. One who flies straight there lost most of its cargo first, with one or two hits per visit. When half of the rocks went for the hatch, that failed almost every time. `ROCKS_PER_ROCK_TO_HATCH` sets how many do.
 
+**Saving loose cargo is built too,** on the same flight. What a rock cuts off is shoved aside and drifts away slower than the ship sinks back. After half a second, the ship and the end of the rope can catch it again, one parcel at a time. Simulated pilots got back 2 of 42 parcels by sitting still and 28 by going after them. Without the shove, sitting still saved a third, and a cut cost almost nothing.
+
 ### Three alike
 
 *New.* The rope is already like the column in Tetris or Columns: new parcels are added at the bottom, and a cut removes everything below it. So the order can matter:
@@ -186,7 +188,7 @@ Built and played:
 Next, on a single flight, with the journey, customs, music and ending left alone:
 
 6. **Shifting asteroids.** Passed on 26 December 2026. First, because it's the smallest change and goes straight at the driving through the countryside. *Sitting still is a bad idea, and you still know why you were hit.*
-7. **Drop-offs along the way,** and saving cargo that came loose. The hatches are built, but not judged yet. *You hesitate at a hatch.*
+7. **Drop-offs along the way,** and saving cargo that came loose. Both are built, but not judged yet. *You hesitate at a hatch.*
 8. **Three alike become a crate.** *You avoid a parcel on purpose, or cut one off.*
 
 After that, in the order that seems most needed:

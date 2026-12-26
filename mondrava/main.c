@@ -276,6 +276,8 @@ volatile s16 probeRopeEndX;
 volatile u16 probeHitCount;
 volatile u16 probeLostCount;
 volatile u16 probeEndCatchCount;
+volatile u16 probeSavedCount;
+volatile u16 probeLooseCount;
 volatile u16 probeGateCount;
 volatile u16 probeMusicTime;
 volatile u32 probeFrame;
@@ -283,6 +285,7 @@ volatile u32 probeFrame;
 const void* volatile probeOrder;
 const void* volatile probeRope;
 const void* volatile probeRocks;
+const void* volatile probeLoose;
 const void* volatile probeGate;
 
 // ---- Graphics ----
@@ -1097,11 +1100,11 @@ static s16 excessShare(u32 lengthSquared)
     return divu(excess << 8, sum >> 7);
 }
 
-static void glide(TowedParcel* parcel)
+static void glide(TowedParcel* parcel, fix32 push)
 {
     parcel->speedX -= (parcel->speedX * CARGO_DRAG) >> CARGO_DRAG_SHIFT;
     parcel->speedY -= (parcel->speedY * CARGO_DRAG) >> CARGO_DRAG_SHIFT;
-    parcel->speedY += ENGINE_PUSH;
+    parcel->speedY += push;
     parcel->x += parcel->speedX;
     parcel->y += parcel->speedY;
 }
@@ -1137,7 +1140,7 @@ static void moveCargo(Rope* rope)
     TowedParcel* parcel = rope->parcels;
     for (u16 i = rope->count; i > 0; i--)
     {
-        glide(parcel);
+        glide(parcel, ENGINE_PUSH);
         pullTight(above, aboveX, aboveY, parcel);
         aboveX = parcel->x;
         aboveY = parcel->y;
@@ -1785,18 +1788,43 @@ typedef struct
     TowedParcel parcels[LOST_MAX];
     bool isTiedToPrevious[LOST_MAX];
     u16 count;
+    bool canBeSaved;
+    u16 framesUntilCatch;
 } LostCargo;
 
+// When cargo can be saved, it drifts away slower than the ship sinks back, so the ship catches
+// up with it. The wait shows that something was lost before you can have it back.
+#define DRIFT_PUSH FIX32(0.0125)
+#define FRAMES_BEFORE_SAVING 30
+#define FRAMES_BETWEEN_SAVES 4
+
+static void removeLost(LostCargo* lost, u16 number)
+{
+    lost->count--;
+    for (u16 i = number; i < lost->count; i++)
+    {
+        lost->parcels[i] = lost->parcels[i + 1];
+        lost->isTiedToPrevious[i] = lost->isTiedToPrevious[i + 1];
+    }
+    lost->isTiedToPrevious[number] = FALSE;
+}
+
+// The knock goes to whatever was hit. Cargo that can be saved is also shoved aside as a whole.
+// Otherwise the ship sinks right into it, and half of it comes back by itself.
 #define KNOCK_SPEED FIX32(2.5)
+#define SHOVE_SPEED FIX32(1)
 
 static void loseCargo(Rope* rope, LostCargo* lost, u16 parcelsLeft, fix32 knockSpeed)
 {
     if (parcelsLeft == rope->count) return;
     rope->parcels[parcelsLeft].speedX += knockSpeed;
-    for (u16 i = parcelsLeft; i < rope->count && lost->count < LOST_MAX; i++)
+    lost->framesUntilCatch = FRAMES_BEFORE_SAVING;
+    for (u16 i = parcelsLeft; i < rope->count; i++)
     {
+        if (lost->count == LOST_MAX) removeLost(lost, 0);
         lost->parcels[lost->count] = rope->parcels[i];
         lost->parcels[lost->count].slideFramesLeft = 0;
+        if (lost->canBeSaved) lost->parcels[lost->count].speedX += knockSpeed > 0 ? SHOVE_SPEED : -SHOVE_SPEED;
         lost->isTiedToPrevious[lost->count] = i > parcelsLeft;
         lost->count++;
     }
@@ -1828,11 +1856,36 @@ static void moveLostCargo(LostCargo* lost)
     {
         TowedParcel* parcel = &lost->parcels[i];
         TowedParcel* above = parcel - 1;
-        glide(parcel);
+        glide(parcel, lost->canBeSaved ? DRIFT_PUSH : ENGINE_PUSH);
         if (lost->isTiedToPrevious[i]) pullTight(above, above->x, above->y, parcel);
         if (parcel->y < FIX32(SCREEN_HEIGHT)) isAnyVisible = TRUE;
     }
     if (!isAnyVisible) lost->count = 0;
+}
+
+// A full rope can't take anything back, or it would knock off one parcel after another.
+static void saveLostCargo(LostCargo* lost, Rope* rope, Vect2D_s16 ship)
+{
+    if (!lost->canBeSaved || lost->count == 0) return;
+    if (lost->framesUntilCatch > 0)
+    {
+        lost->framesUntilCatch--;
+        return;
+    }
+    if (rope->count == TOWED_MAX) return;
+    for (u16 i = 0; i < lost->count; i++)
+    {
+        u16 kind = lost->parcels[i].kind;
+        Vect2D_s16 place = nearestPixel(&lost->parcels[i]);
+        if (kind == NO_PARCEL || place.y >= SCREEN_HEIGHT) continue;
+        Catcher catcher = findCatcher(rope, ship, place.x, place.y);
+        if (catcher == NOBODY) continue;
+        collect(rope, lost, kind, catcher);
+        removeLost(lost, i);
+        lost->framesUntilCatch = FRAMES_BETWEEN_SAVES;
+        probeSavedCount++;
+        return;
+    }
 }
 
 static void placeLostCargo(const LostCargo* lost)
@@ -3014,11 +3067,12 @@ typedef struct
     u8 gateCount;
     u16 gateSpeed;
     u8 dropOffCount;
+    bool canSaveCargo;
     u8 hatchColumns;
 } FlightPlan;
 
 static const FlightPlan flightPlans[] = {
-    { .orderCount = 3, .areRocksShifting = TRUE, .rockGap = 28, .extraRocks = 0, .gateCount = 0, .dropOffCount = DROP_OFFS_MAX, .hatchColumns = 8 },
+    { .orderCount = 3, .areRocksShifting = TRUE, .rockGap = 28, .extraRocks = 0, .gateCount = 0, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hatchColumns = 8 },
     { .orderCount = 4, .rockGap = 72, .extraRocks = 0, .gateCount = 0, .hatchColumns = 8 },
     { .orderCount = 4, .rockGap = 56, .extraRocks = 0, .gateCount = 1, .gateSpeed = SUBPIXELS / 2, .hatchColumns = 8 },
     { .orderCount = 5, .rockGap = 40, .extraRocks = 1, .gateCount = 1, .gateSpeed = SUBPIXELS * 3 / 4, .hatchColumns = 8 },
@@ -3100,6 +3154,7 @@ static void setUpFlight(Flight* flight, u16 number, u32 titleFrame)
     flight->number = number;
     flight->plan = &flightPlans[number];
     flight->gatesLeft = flight->plan->gateCount;
+    flight->lost.canBeSaved = flight->plan->canSaveCargo;
     flight->shipX = PLAYER_START_X;
     flight->shipY = PLAYER_START_Y;
     flight->rope.shipX = FIX32(PLAYER_START_X);
@@ -3214,6 +3269,8 @@ static void updateProbes(const Flight* flight)
     probeOrder = &flight->order;
     probeRope = rope;
     probeRocks = &flight->rocks;
+    probeLoose = &flight->lost;
+    probeLooseCount = flight->lost.count;
     probeGate = &flight->gate;
     probeFrame++;
 }
@@ -3361,6 +3418,7 @@ static void updateFlight(Flight* flight, Stars* stars)
     placeShipAndCargo(flight);
 
     moveLostCargo(&flight->lost);
+    if (!flight->isHandover) saveLostCargo(&flight->lost, &flight->rope, (Vect2D_s16) { flight->shipX, flight->shipY });
     placeLostCargo(&flight->lost);
     if (flight->isHandover) handOver(flight);
     else if (!flight->isTunnelShowing) flyThroughRocks(flight);

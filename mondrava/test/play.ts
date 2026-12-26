@@ -62,6 +62,15 @@ export function towedKinds(game: Console) {
   return Array.from({ length: towed(game) }, (_, i) => rope.readUInt16BE(i * parcelBytes + kindOffset));
 }
 
+export function looseParcels(game: Console) {
+  const [parcelBytes, pixel, screenHeight] = [20, 1024, 224];
+  const count = game.u16("probeLooseCount");
+  const parcels = game.behindPointer("probeLoose", 12 * parcelBytes);
+  return Array.from({ length: count }, (_, i) => i * parcelBytes)
+    .map((at) => ({ x: parcels.readInt32BE(at) / pixel, y: parcels.readInt32BE(at + 4) / pixel }))
+    .filter(({ y }) => y < screenHeight);
+}
+
 export function missingFrom(ordered: number[], towedNow: number[]) {
   const unclaimed = [...towedNow];
   return ordered.filter((kind) => {
