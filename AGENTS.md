@@ -19,12 +19,13 @@ npm ci          # once, and after dependency changes
 npm run build   # writes mondrava.bin and mondrava.html
 npm run music title   # compiles res/title.mml to res/title.vgm, run it before build
 npm test        # plays the real ROM in an emulator, no browser needed
+npm run measure 3     # flies all seven flights with simulated pilots and prints how hard they are
 npm run screenshots   # updates title.png and screenshot.png
 ```
 
 There is no lint or CI setup yet. Don't report a change as tested because it builds.
 
-The tests in `mondrava/test/` build the ROM from `main.c`, press buttons and read the `probe*` variables. `console.ts` is the emulated console. `pilot.ts` flies by itself and can protect either the ship or the whole rope, so use it to check that a flight is fair. It simulates the rope with a copy of the physics and sizes in `main.c`, so change both together. After changing a test, break the game on purpose and check that it fails.
+The tests in `mondrava/test/` build the ROM from `main.c`, press buttons and read the `probe*` variables. `console.ts` is the emulated console. `pilot.ts` flies by itself and can protect either the ship or the whole rope, so use it to check that a flight is fair. It simulates the rope with a copy of the physics and sizes in `main.c`, so change both together. `survey.ts` counts hits, rocks and dropped frames over a whole flight. Rules belong in a test. Numbers without a right answer, such as how hard a flight is, belong in `npm run measure`, where the number after it picks another random flight. After changing a test, break the game on purpose and check that it fails.
 
 ## Generated files
 

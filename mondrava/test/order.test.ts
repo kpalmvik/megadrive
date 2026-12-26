@@ -2,12 +2,14 @@ import { beforeEach, describe, expect, test } from "vitest";
 import { buildRom } from "../build.ts";
 import { Console } from "./console.ts";
 import { Pilot } from "./pilot.ts";
-import { missingFrom, NOTHING_MISSING, orderedKinds, playUntil, towed, towedKinds } from "./play.ts";
+import { missingFrom, NOTHING_MISSING, orderedKinds, playUntil, startingWithFlight, towed, towedKinds } from "./play.ts";
+
+const FLIGHT_WITH_A_LONG_ORDER = 5;
 
 describe("the order", () => {
   let game: Console;
   beforeEach(async () => {
-    game = await Console.switchOn(await buildRom());
+    game = await Console.switchOn(await buildRom(startingWithFlight(FLIGHT_WITH_A_LONG_ORDER)));
   });
 
   test("starts with something the company wants flying to you, even if you do nothing", () => {

@@ -1,19 +1,25 @@
 import { expect, test } from "vitest";
 import { buildRom } from "../build.ts";
 import { Console } from "./console.ts";
-import { CLIMAX_STARTS, playUntil, rocksOnScreen } from "./play.ts";
-import { Pilot } from "./pilot.ts";
+import { gateOnScreen, Pilot } from "./pilot.ts";
+import { rocksOnScreen, startingWithFlight } from "./play.ts";
+import { surveyFlight } from "./survey.ts";
 
-test.each([1, 2])("a careful pilot gets through the whole field, and the rocks are gone at the climax (flight %i)", async (seed) => {
-  const game = await Console.switchOn(await buildRom());
-  game.leaveTitleScreen(100 + seed);
-  const pilot = new Pilot(game, { protectsRope: true });
-  let mostRocks = 0;
-  playUntil(game, () => game.u16("probeMusicTime") >= CLIMAX_STARTS, () => {
-    pilot.fly(game.s16("probeParcelX"));
-    mostRocks = Math.max(mostRocks, rocksOnScreen(game));
-  });
-  expect(mostRocks).toBeGreaterThan(8);
-  expect(game.u16("probeHitCount")).toBeLessThanOrEqual(1);
+async function flyCarefully(flight: number) {
+  const game = await Console.switchOn(await buildRom(startingWithFlight(flight)));
+  game.leaveTitleScreen(102);
+  return { game, survey: surveyFlight(game, new Pilot(game, { protectsRope: true })) };
+}
+
+test.each([
+  { flight: 1, gates: 0, fewestRocks: 4 },
+  { flight: 7, gates: 2, fewestRocks: 7 },
+])("a careful pilot gets through flight $flight, and nothing is left at the climax", async ({ flight, gates, fewestRocks }) => {
+  const { game, survey } = await flyCarefully(flight);
+  expect(survey.averageRocks).toBeGreaterThan(fewestRocks);
+  expect(survey.hits).toBeLessThanOrEqual(2);
+  expect(survey.droppedFrames).toBe(0);
+  expect(game.u16("probeGateCount")).toBe(gates);
   expect(rocksOnScreen(game)).toBe(0);
+  expect(gateOnScreen(game)).toBeUndefined();
 });

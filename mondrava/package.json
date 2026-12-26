@@ -9,6 +9,7 @@
     "build": "node build.ts",
     "music": "node music.ts",
     "test": "vitest run",
+    "measure": "node measure.ts",
     "screenshots": "node screenshots.ts"
   },
   "devDependencies": {

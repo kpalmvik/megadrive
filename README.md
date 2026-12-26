@@ -31,7 +31,9 @@ Press Start, which is the Enter key, to leave the title screen. The left and rig
 
 The corner shows what the company has ordered, one parcel at a time: the first one missing from your rope. The same parcel flashes on its way towards you. When you have them all, the corner shows the platform you're taking them to. Parcels come in four colours, each with its own mark, and only the number of each colour counts. What the ship catches slides down the rope and is tied to its end. The end of the rope catches things too, so you can save a near miss by swinging at it. The more you tow, the fuller the music gets. The ship climbs to make room for each parcel, and the rope is full at eight, when the ship is halfway up the screen. After that, a new parcel knocks off the last one.
 
-The rocks come in formations, in a new order each time, along an invisible lane that is always clear. They thin out when the music calms down and close in when it rises.
+The rocks come in formations, in a new order each time, along an invisible lane that is always clear. They thin out when the music calms down and close in when it rises, and get closer together from one flight to the next.
+
+From the third flight on, you also have to get through customs: a wall across the whole screen with an opening that slides sideways. It starts moving away while your rope is still passing through, and faster in later flights. The ship always has time to reach the opening. Whether the end of your rope does depends on how you got there.
 
 A rock cuts the rope where it hits. The game stops for a moment and shows the rock and everything it takes in white. Then the lost parcels tumble away, still tied together, and the ship sinks back down. If a rock hits the ship, the whole rope is lost, but you fly on.
 
@@ -59,7 +61,7 @@ At the music's climax, after a little more than a minute, the company's platform
 
 ### Testing
 
-`npm test` builds the ROM and plays it without a browser, about twenty times faster than real time. The tests press buttons and read the game's own variables from the console's memory. A simulated pilot tries a dozen ways to steer, looks a second ahead and picks the best one. If it protects only the ship, the rocks hit it about eleven times a minute. If it protects the rope too, it's almost never hit. That difference is the skill the game is about.
+`npm test` builds the ROM and plays it without a browser, about twenty times faster than real time. The tests press buttons and read the game's own variables from the console's memory. A simulated pilot tries a dozen ways to steer, looks a second ahead and picks the best one. If it protects only the ship, the rocks hit it about eleven times a minute. If it protects the rope too, it's almost never hit. That difference is the skill the game is about. `npm run measure` lets both pilots fly all seven flights and prints how hard each one is, in about a minute.
 
 ### Changing the music
 
@@ -103,6 +105,7 @@ Keep the core and the recordings outside the repo, or delete them afterwards.
 - **A rope has to pull back.** Everything on the rope glides freely until its link is tight, and then the link pulls equally on both ends. An earlier version only pulled the lower parcel. That made energy from nothing, and the end of the rope cracked like a whip in quick turns.
 - **Right isn't always calm.** A real rope whips at its loose end too, so neighbours on ours also even out their speeds, as if it were a little stiff.
 - **There are two processors.** The 68000 runs the game, while the Z80 plays the music almost for free.
+- **A wall is cheaper as a background.** Customs would need at least ten sprites side by side, half of what the VDP can show on a line. Drawn on a background, it's free. But a background moves as one piece, and the opening has to slide sideways while the wall comes down. So the game redraws the wall's three rows whenever the opening has moved eight pixels, and two sprites hide the jumps.
 - **The music can be the clock.** The Z80 counts the frames it has played, so the first parcel in space falls on the tune's first beat, at 50 Hz too. But starting a tune only leaves the Z80 a message, and until it's read, the clock still shows the previous tune's time.
 - **Wide sprites run out before many ones do.** Each line shows at most 20 sprites, but also at most 320 sprite pixels. The two stamps are 224 and 160 pixels wide, so when they shared a few lines, the end of one was cut off.
 - **The limits shape the design.** There is 64 KB of RAM and no floating point hardware. The screen shows at most 80 sprites, 20 on any one line, and only about 7 KB of graphics can be sent per frame. [Designing a game](docs/designing-a-game.md) has the full list, with measured costs.

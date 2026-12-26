@@ -118,7 +118,12 @@ The owner decides whether a step passes. It also helps to hand the controller to
 - **The handover.** The platform slides past at the climax. Its hatch is 64 pixels wide, which is forgiving: only slow, wide swings make you miss. Then the ship flies off.
 - **The stamp.** A delivery note shows what was ordered next to what arrived, and calls what nobody ordered a bonus. The stamp slams down on a bar line, and the next flight starts when the tune ends.
 
-Every flight is still as hard as the last, and there is no end.
+- **The journey.** Seven flights, in `flightPlans` in `main.c`. The orders grow from three to seven parcels, the rocks get denser and the hatch narrower.
+- **Customs,** from the third flight. The opening is 64 pixels wide, and its speed decides how hard it is. Up to half a pixel per frame the rope usually just follows the ship through. At ¾, reaching the opening at the last moment costs 1-3 parcels, and at 1, the fastest we use, about 3. Wherever the ship is, it has a third of a second to react and still reach the opening.
+
+`npm run measure` shows how hard each flight is. In one round, the pilot who only protects the ship was hit 5 times in the first flight and 11-14 times in the others, and the one who protects the rope at most twice.
+
+There is no end yet. The seventh flight repeats.
 
 ## Why it looks like this
 

@@ -5,7 +5,7 @@ import { Pilot } from "./test/pilot.ts";
 
 const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url));
 
-const FRAMES_OF_FLIGHT = 1010;
+const FRAMES_OF_FLIGHT = 1760;
 
 const game = await Console.switchOn(await buildRom());
 game.play(120);

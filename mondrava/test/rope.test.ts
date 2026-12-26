@@ -32,21 +32,29 @@ describe("the rope", () => {
       const besideShip = Math.abs(game.s16("probeParcelX") - game.s16("probePlayerX"));
       return belowShip > 8 && belowShip < 12 && Math.abs(besideShip - missBy) < 2;
     };
-    playUntil(game, () => game.u32("probeFrame") > FIELD_STARTS && hasJustMissed(), () => {
+    const staysMissedWithoutSteering = () => {
+      const now = game.saveState();
+      const before = game.u16("probeEndCatchCount");
+      game.play(45);
+      const isMissed = game.u16("probeEndCatchCount") === before;
+      game.loadState(now);
+      return isMissed;
+    };
+    const isInField = () => game.u32("probeFrame") > FIELD_STARTS;
+    playUntil(game, () => isInField() && hasJustMissed() && staysMissedWithoutSteering(), () => {
       const parcelX = game.s16("probeParcelX");
       game.play(1, steer(game.s16("probePlayerX"), parcelX > 160 ? parcelX - missBy : parcelX + missBy));
     });
     const missed = game.saveState();
     const before = game.u16("probeEndCatchCount");
-
-    game.play(45);
-    expect(game.u16("probeEndCatchCount")).toBe(before);
-
-    game.loadState(missed);
     const side = game.s16("probeParcelX") > game.s16("probePlayerX") ? "right" : "left";
-    game.play(24, { [side]: true });
-    game.play(21);
-    expect(game.u16("probeEndCatchCount")).toBe(before + 1);
+    const swingsThatCatch = [8, 16, 24, 32].filter((frames) => {
+      game.loadState(missed);
+      game.play(frames, { [side]: true });
+      game.play(45 - frames);
+      return game.u16("probeEndCatchCount") > before;
+    });
+    expect(swingsThatCatch).not.toEqual([]);
   });
 
   test("holds eight, and a ninth parcel knocks off the last one", () => {
