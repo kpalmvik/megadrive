@@ -57,7 +57,7 @@ This gives up a promise: there will no longer be a lane that is always clear. Th
 - Some fall faster than others, and some drift sideways.
 - None is too fast to react to. With a full rope, you see about a second ahead.
 
-**Built on the first flight, and waiting to be played.** The other six still have formations and a lane, so one journey lets you compare them. How it works for now:
+**Built on the first flight, and passed.** The owner found the rocks great and that flight much more fun than before. The other six still have formations and a lane until the rest of the new flight is ready. How it works:
 
 - A rock falls at 1.5 to 2.5 pixels per frame, where parcels fall at 2, and drifts up to 0.75 to either side. With a full rope, the fastest one gives 45 frames of warning.
 - **About one rock in three is aimed at where the ship is when it appears.** Without that, a ship parked at the right edge was hit only six times in a test flight. A rock never turns, so moving out of its way is always enough.
@@ -176,7 +176,7 @@ Built and played:
 
 Next, on a single flight, with the journey, customs, music and ending left alone:
 
-6. **Shifting asteroids.** Built, but not judged yet. First, because it's the smallest change and goes straight at the driving through the countryside. *Sitting still is a bad idea, and you still know why you were hit.*
+6. **Shifting asteroids.** Passed on 26 December 2026. First, because it's the smallest change and goes straight at the driving through the countryside. *Sitting still is a bad idea, and you still know why you were hit.*
 7. **Drop-offs along the way,** and saving cargo that came loose. *You hesitate at a hatch.*
 8. **Three alike become a crate.** *You avoid a parcel on purpose, or cut one off.*
 
