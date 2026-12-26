@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, test } from "vitest";
 import { buildRom } from "../build.ts";
 import { Console } from "./console.ts";
-import { hatchIsNear, missingFrom, orderedKinds, playUntil, steer, towed, towedKinds, whereToGo, withJourneyOf, withoutRocks } from "./play.ts";
+import { hatchIsNear, missingFrom, orderedKinds, playUntil, steer, towed, towedKinds, whereToGo, withJourneyOf, withoutCrates, withoutRocks } from "./play.ts";
 
 const NO_PARCEL = 4;
 const SHIP_START_Y = 200;
@@ -14,7 +14,7 @@ describe("the hatches along the way", () => {
   let brought: number[];
   let wanted: number[];
   beforeAll(async () => {
-    game = await Console.switchOn(await buildRom((source) => withJourneyOf(1)(withoutRocks(source))));
+    game = await Console.switchOn(await buildRom((source) => withJourneyOf(1)(withoutCrates(withoutRocks(source)))));
     game.leaveTitleScreen();
     playUntil(game, () => hatchIsNear(game));
     hatchComes = game.saveState();

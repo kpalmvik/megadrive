@@ -18,6 +18,15 @@ export const withoutRocks = (source: string) => change(source, /isGateDue \? NO_
 
 export const withoutHatches = (source: string) => change(source, /\.dropOffCount = DROP_OFFS_MAX/, ".dropOffCount = 0");
 
+export const withoutCrates = (source: string) => change(source, /\.canPackCrates = TRUE, \.areStraysMany = TRUE/, ".canPackCrates = FALSE");
+
+export const withCaughtKinds = (kinds: number[]) => (source: string) =>
+  change(
+    source,
+    /static void collect\(.*\)\n\{/,
+    `$&\n    static const u8 caught[] = { ${kinds.join(", ")} };\n    static u16 catches;\n    kind = caught[catches++ % sizeof(caught)];`,
+  );
+
 export const withShortField = (source: string) =>
   change(
     change(source, /#define HANDOVER_TIME .*/, "#define HANDOVER_TIME (THEME_INTRO_FRAMES + 400)"),
@@ -91,4 +100,25 @@ export const hatchIsNear = (game: Console) => game.u16("probeIsDropOff") === 1;
 export function whereToGo(game: Console) {
   if (game.u16("probeIsHandover") || hatchIsNear(game)) return game.s16("probeHatchX") + game.u16("probeHatchWidth") / 2 - 4;
   return game.s16("probeParcelX");
+}
+
+const SHIP_REACH = 8;
+
+function fallingParcels(game: Console) {
+  const [parcelBytes, parcelCount] = [6, 4];
+  const falling = game.behindPointer("probeFalling", parcelBytes * parcelCount);
+  return Array.from({ length: parcelCount }, (_, i) => i * parcelBytes)
+    .map((at) => ({ x: falling.readInt16BE(at), y: falling.readInt16BE(at + 2), kind: falling.readUInt16BE(at + 4) }))
+    .filter(({ y }) => y < 224);
+}
+
+export function whereToFindAnotherAlike(game: Console) {
+  if (game.u16("probeIsHandover") || hatchIsNear(game)) return whereToGo(game);
+  const [shipX, shipY, last] = [game.s16("probePlayerX"), game.s16("probePlayerY"), towedKinds(game).at(-1)];
+  const canStartAnew = last === undefined || last >= NOTHING_MISSING;
+  const [closest] = fallingParcels(game)
+    .filter(({ kind }) => canStartAnew || kind === last)
+    .filter(({ x, y }) => y < shipY && Math.abs(x - shipX) < shipY - y + SHIP_REACH)
+    .sort((a, b) => b.y - a.y);
+  return closest?.x ?? shipX;
 }

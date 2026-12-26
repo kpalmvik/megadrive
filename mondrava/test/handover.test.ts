@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, test } from "vitest";
 import { buildRom } from "../build.ts";
 import { Console } from "./console.ts";
 import { Pilot } from "./pilot.ts";
-import { missingFrom, orderedKinds, playUntil, steer, towedKinds, whereToGo, withOnlyRedOrdered, withOrderOf, withoutRocks, withShortField } from "./play.ts";
+import { missingFrom, orderedKinds, playUntil, steer, towedKinds, whereToGo, withOnlyRedOrdered, withOrderOf, withoutCrates, withoutRocks, withShortField } from "./play.ts";
 
 const SHIP_WIDTH = 8;
 const NO_PARCEL = 4;
@@ -12,7 +12,7 @@ describe("the handover", () => {
   let platformComes: Uint8Array;
   let towed: number[];
   beforeAll(async () => {
-    game = await Console.switchOn(await buildRom((source) => [withOnlyRedOrdered, withOrderOf(8), withoutRocks, withShortField].reduce((changed, change) => change(changed), source)));
+    game = await Console.switchOn(await buildRom((source) => [withOnlyRedOrdered, withOrderOf(8), withoutCrates, withoutRocks, withShortField].reduce((changed, change) => change(changed), source)));
     game.leaveTitleScreen();
     const pilot = new Pilot(game, { protectsRope: true });
     playUntil(game, () => game.u16("probeIsHandover") === 1, () => pilot.fly(game.s16("probeParcelX")));

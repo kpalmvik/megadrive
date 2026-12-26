@@ -101,6 +101,16 @@ A simulated pilot who dodges rocks on the way got about 70% of its parcels into 
 
 **This is also our first try at power-ups.** An asteroid shield and a stronger rope are what the crate gives you, but you have to earn it, and you can lose it. If that isn't enough, power-ups to pick up are the next thing to try.
 
+**Built on the first flight, and waiting to be played.** How it works for now:
+
+- **A crate holds its three parcels.** That's what makes it worth more in a game without a score: it takes one place on the rope and delivers three. A hatch that wants the colour ticks off up to three at once.
+- **The first rock bounces off a crate and dents it.** That protects the whole rope, even if the rock touched its neighbours too. The next rock cuts there as usual.
+- A full rope can still be completed: the third one alike makes a crate instead of knocking off the last parcel. But a pair can't be started on a full rope, because the new parcel knocks off the one it would match.
+- **There's more to choose from.** Up to three parcels that nobody ordered fall at the same time, and about one in three matches the end of the rope.
+- **The hangar throws fewer parcels.** Before, the rope was often full before the flight had begun, so there was no room to collect three alike.
+
+Simulated pilots got 4.3 crates per flight by going for what matches the end of the rope, and lost about 4 parcels. By taking everything they got 2.2 crates and lost about 16. Without the parcels that match, choosing hardly helped.
+
 ### Details
 
 These are suggestions until we've tried them:
@@ -189,7 +199,7 @@ Next, on a single flight, with the journey, customs, music and ending left alone
 
 6. **Shifting asteroids.** Passed on 26 December 2026. First, because it's the smallest change and goes straight at the driving through the countryside. *Sitting still is a bad idea, and you still know why you were hit.*
 7. **Drop-offs along the way,** and saving cargo that came loose. The hatches passed on 26 December 2026, except for their orders. Saving cargo is built, but not judged yet. *You hesitate at a hatch.*
-8. **Three alike become a crate.** *You avoid a parcel on purpose, or cut one off.*
+8. **Three alike become a crate.** Built, but not judged yet. *You avoid a parcel on purpose, or cut one off.*
 
 After that, in the order that seems most needed:
 
@@ -206,7 +216,7 @@ The owner decides whether a step passes. It also helps to hand the controller to
 
 - **Is it too much to watch?** Not with rocks and hatches. Ask again when the order on the rope matters.
 - What makes it worth waiting for a longer rope, instead of handing over at every hatch? We're trying hatches that are hard to reach. Crates may help too. If not, a full rope has to be worth more than two half ones.
-- What should happen to the orders? It doesn't matter at all today whether a hatch gets what it wants.
+- What should happen to the orders? It didn't matter at all to the owner whether a hatch got what it wanted. They stay until we know if crates give the colours a meaning.
 - Does a flight still need a big handover at the end?
 - What does an empty rope feel like after a ship hit? It mustn't mean waiting for the flight to end.
 - How do shifting rocks and customs go together?
@@ -214,7 +224,7 @@ The owner decides whether a step passes. It also helps to hand the controller to
 
 ## What exists today
 
-This is what the first playtest was about. Of the new ideas, [shifting asteroids](#shifting-asteroids) and [drop-offs along the way](#drop-offs-along-the-way) have been added since, and only on the first flight.
+This is what the first playtest was about. Of the new ideas, [shifting asteroids](#shifting-asteroids), [drop-offs along the way](#drop-offs-along-the-way) and [crates](#three-alike) have been added since, and only on the first flight.
 
 - **The launch,** in time with the drums and different each time. Whatever you touch in the tunnel sticks to the rope.
 - **The rope,** with up to eight parcels, heavy and slow to swing. The ship and the end of the rope catch. What the ship catches slides down the rope and bumps the others. A ninth parcel knocks off the last one.
