@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, test } from "vitest";
 import { buildRom } from "../build.ts";
 import { Console } from "./console.ts";
-import { catchingNothing, hatchIsNear, playUntil, steer, THEME_ENDS, whereToCollect, whereToGo, withoutRocks } from "./play.ts";
+import { BLUE, catchingNothing, GREEN, hatchIsNear, playUntil, RED, steer, THEME_ENDS, towed, whereToCollect, whereToGo, withoutRocks, withRopeOf, YELLOW } from "./play.ts";
 
 const LONG_ENOUGH_TO_LAUGH = 150;
 const FIRST_FLIGHT = 0;
@@ -10,7 +10,7 @@ describe("the delivery note", () => {
   let game: Console;
   let start: Uint8Array;
   beforeAll(async () => {
-    game = await Console.switchOn(await buildRom(withoutRocks));
+    game = await Console.switchOn(await buildRom((source) => withRopeOf([YELLOW, YELLOW, YELLOW, RED, BLUE, GREEN, RED, BLUE])(withoutRocks(source))));
     game.leaveTitleScreen();
     start = game.saveState();
   });
@@ -22,14 +22,15 @@ describe("the delivery note", () => {
 
   test.each([
     { name: "three full ropes", goal: atEveryHatch, fewest: 20, most: 24 },
+    { name: "more ropes than most, thanks to three yellow", goal: atEveryHatch, isCalling: true, fewest: 30, most: 48 },
     { name: "one full rope", goal: onlyAtTheEnd, fewest: 7, most: 8 },
     { name: "nothing at all", goal: atNoHatch, fewest: 0, most: 0 },
-  ])("is counted, stamped and gone before the tune starts over, with $name", ({ goal, fewest, most }) => {
+  ])("is counted, stamped and gone before the tune starts over, with $name", ({ goal, isCalling = false, fewest, most }) => {
     game.loadState(start);
     let [delivered, stampedAt, clock] = [0, 0, 0];
     playUntil(game, () => game.u16("probeFlightNumber") !== FIRST_FLIGHT, () => {
       const before = game.u16("probeDeliveredCount");
-      game.play(1, steer(game.s16("probePlayerX"), goal()));
+      game.play(1, { ...steer(game.s16("probePlayerX"), goal()), a: isCalling && towed(game) > 6 });
       delivered += Math.max(0, game.u16("probeDeliveredCount") - before);
       const now = game.u16("probeMusicTime");
       if (game.u16("probeStampCount") === 1 && stampedAt === 0) stampedAt = now;

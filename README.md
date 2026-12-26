@@ -8,7 +8,7 @@ There is one game, the beginning and end of another, and one tech demo.
 
 ![The title MONDRAVA in large pink, orange and yellow letters on a starry night sky, with PRESS START below](mondrava/title.png)
 
-![A small patched-up freighter inside a round shield, flying between grey rocks in space. It tows seven coloured parcels on a chain that swings out behind it, and one of them gleams white. Two more parcels fall past, and a dock with a striped hatch comes in at the right edge of the screen](mondrava/screenshot.png)
+![A small patched-up freighter flying between grey rocks in space, with seven coloured parcels on a rope that swings out behind it. The three red ones closest to the ship are on fire, and green magnet waves close in on the ship from both sides. A yellow parcel falls towards it](mondrava/screenshot.png)
 
 [Mondrava's gameplay](docs/mondrava-gameplay.md) describes the game it's meant to become, which is quite different from what you can play today.
 

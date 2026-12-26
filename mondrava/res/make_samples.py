@@ -73,6 +73,10 @@ def bounce(t):
     clang = sum(level * math.sin(2 * math.pi * 520 * ratio * t) * math.exp(-decay * t) for ratio, level, decay in partials)
     return clang + 0.5 * rng.uniform(-1, 1) * math.exp(-120 * t)
 
+def crack(t):
+    crunch = rng.uniform(-1, 1) * (math.exp(-60 * t) + 0.5 * math.exp(-60 * abs(t - 0.05)))
+    return crunch + 0.6 * drop(t, 120, 300, 40) * math.exp(-25 * t)
+
 save("kick.wav", 0.20, kick, 1.0)
 save("snare.wav", 0.18, snare, 0.95)
 save("catch.wav", 0.42, catch, 0.55)
@@ -86,3 +90,4 @@ save("deliver.wav", 0.17, deliver, 0.8)
 save("stamp.wav", 0.50, stamp, 1.0)
 save("power.wav", 0.50, power, 0.55)
 save("bounce.wav", 0.35, bounce, 0.8)
+save("crack.wav", 0.18, crack, 0.8)

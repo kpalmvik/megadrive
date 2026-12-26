@@ -85,14 +85,20 @@
 #define DELIVERED_STAMP_BLOCKS (DELIVERED_STAMP_COLUMNS * DELIVERED_STAMP_ROWS)
 #define ELSEWHERE_STAMP_BLOCKS (ELSEWHERE_STAMP_COLUMNS * ELSEWHERE_STAMP_ROWS)
 
-// Old TVs hide the edges of the picture.
-#define POWER_UP_SIZE 16
-#define POWER_UP_SIDE_TILES (POWER_UP_SIZE / BLOCK_SIZE)
-#define TILES_PER_POWER_UP (POWER_UP_SIDE_TILES * POWER_UP_SIDE_TILES)
 #define BUBBLE_SIZE 24
 #define BUBBLE_SIDE_TILES (BUBBLE_SIZE / BLOCK_SIZE)
 #define TILES_PER_BUBBLE (BUBBLE_SIDE_TILES * BUBBLE_SIDE_TILES)
+#define FIRE_SIZE 16
+#define FIRE_SIDE_TILES (FIRE_SIZE / BLOCK_SIZE)
+#define TILES_PER_FIRE (FIRE_SIDE_TILES * FIRE_SIDE_TILES)
+#define FIRE_PICTURES 3
+#define CALL_BUTTON_SIZE 16
+#define CALL_BUTTON_SIDE_TILES (CALL_BUTTON_SIZE / BLOCK_SIZE)
+#define TILES_PER_CALL_BUTTON (CALL_BUTTON_SIDE_TILES * CALL_BUTTON_SIDE_TILES)
+#define MAGNET_WAVES 2
+#define MAGNET_WAVE_TILES 2
 
+// Old TVs hide the edges of the picture.
 #define CORNER_X 12
 #define CORNER_Y 12
 
@@ -146,15 +152,17 @@ enum { RED_PARCEL, BLUE_PARCEL, YELLOW_PARCEL, GREEN_PARCEL, PARCEL_KIND_COUNT }
 #define STRAYS_MAX 3
 enum { ORDERED_PARCEL, STRAY_PARCEL, FALLING_COUNT = STRAY_PARCEL + STRAYS_MAX };
 
-enum { SHIELD, CHAIN, POWER_UP_KIND_COUNT };
+// What three in a row of each colour give the ship.
+enum { FIRE = RED_PARCEL, SHIELD = BLUE_PARCEL, HATCH_CALL = YELLOW_PARCEL, MAGNET = GREEN_PARCEL };
 
 #define ORDER_MAX 8
 
 // Everything delivered on the whole journey ends up in one pile.
 #define JOURNEY_FLIGHTS 7
 #define DROP_OFFS_MAX 2
-#define HANDOVERS_MAX (DROP_OFFS_MAX + 1)
-#define PILE_MAX (JOURNEY_FLIGHTS * TOWED_MAX + DROP_OFFS_MAX * TOWED_MAX)
+#define CALLED_HATCHES_MAX 3
+#define HANDOVERS_MAX (DROP_OFFS_MAX + CALLED_HATCHES_MAX + 1)
+#define PILE_MAX ((JOURNEY_FLIGHTS + DROP_OFFS_MAX + CALLED_HATCHES_MAX) * TOWED_MAX)
 #define RAIN_MAX 8
 
 // The sound driver can mix three samples, one per channel, with the music. The
@@ -162,7 +170,7 @@ enum { SHIELD, CHAIN, POWER_UP_KIND_COUNT };
 #define CATCH_CHANNEL SOUND_PCM_CH2
 #define CUT_CHANNEL SOUND_PCM_CH3
 #define DELIVERY_CHANNEL SOUND_PCM_CH2
-#define POWER_UP_CHANNEL SOUND_PCM_CH2
+#define POWER_CHANNEL SOUND_PCM_CH2
 #define BOUNCE_CHANNEL SOUND_PCM_CH3
 
 enum
@@ -178,10 +186,11 @@ enum
     TUNNEL_PARCEL_SPRITES = LOST_KNOT_SPRITES + LOST_MAX,
     PLATE_SPRITES = TUNNEL_PARCEL_SPRITES + TUNNEL_PARCELS,
     LOOSE_LETTER_SPRITES = PLATE_SPRITES + FLYING_PLATES,
-    SPRITE_COUNT = LOOSE_LETTER_SPRITES + TITLE_LENGTH,
+    MAGNET_WAVE_SPRITES = LOOSE_LETTER_SPRITES + TITLE_LENGTH,
+    SPRITE_COUNT = MAGNET_WAVE_SPRITES + MAGNET_WAVES,
 
-    // Only flights without an order have power-ups, and they have nothing in the corner.
-    POWER_UP_SPRITE = CORNER_PICTURE_SPRITE,
+    // Only flights without an order have powers, and they have no parcel in the corner.
+    CALL_BUTTON_SPRITE = CORNER_PICTURE_SPRITE,
     BUBBLE_SPRITE = CORNER_FRAME_SPRITE,
 
     // The rocks come when the tunnel is gone, and the platform when the rocks are gone, so
@@ -219,10 +228,13 @@ enum
     CORNER_FRAME_TILES = PLATFORM_PICTURE_TILES + TILES_PER_BIG_PARCEL,
     TICK_TILE = CORNER_FRAME_TILES + TILES_PER_CORNER_FRAME,
     SMALL_PARCEL_TILES = TICK_TILE + 1,
-    POWER_UP_TILES = SMALL_PARCEL_TILES + PARCEL_KIND_COUNT * SMALL_PARCEL_SIZES,
-    BUBBLE_TILES = POWER_UP_TILES + POWER_UP_KIND_COUNT * TILES_PER_POWER_UP,
-    CHAIN_LINK_TILE = BUBBLE_TILES + TILES_PER_BUBBLE,
-    LETTER_TILES = CHAIN_LINK_TILE + 1,
+    BUBBLE_TILES = SMALL_PARCEL_TILES + PARCEL_KIND_COUNT * SMALL_PARCEL_SIZES,
+    FIRE_TILES = BUBBLE_TILES + TILES_PER_BUBBLE,
+    CALL_BUTTON_TILES = FIRE_TILES + FIRE_PICTURES * TILES_PER_FIRE,
+    WAITING_CALL_BUTTON_TILES = CALL_BUTTON_TILES + TILES_PER_CALL_BUTTON,
+    MAGNET_WAVE_TILE = WAITING_CALL_BUTTON_TILES + TILES_PER_CALL_BUTTON,
+    SPLINTER_TILE = MAGNET_WAVE_TILE + MAGNET_WAVE_TILES,
+    LETTER_TILES = SPLINTER_TILE + 1,
     FLOOR_TILES = LETTER_TILES + LETTER_COUNT * TILES_PER_LETTER,
     PLATE_TILES = FLOOR_TILES + FLOOR_TILE_COUNT,
     GATE_POST_TILES = PLATE_TILES + PLATE_TURNS * TILES_PER_PLATE,
@@ -300,12 +312,9 @@ volatile u16 probeSavedCount;
 volatile u16 probeLooseCount;
 volatile u16 probeGateCount;
 volatile u16 probeMusicTime;
-volatile u16 probePowerUpKind;
-volatile s16 probePowerUpX;
-volatile s16 probePowerUpY;
-volatile u16 probeHasShield;
-volatile u16 probeChainStrength;
 volatile u16 probeBounceCount;
+volatile u16 probeSplitCount;
+volatile u16 probeCalledHatchCount;
 volatile u32 probeFrame;
 // Where the order, the rope and the rocks are, for a simulated pilot.
 const void* volatile probeOrder;
@@ -314,6 +323,7 @@ const void* volatile probeRocks;
 const void* volatile probeLoose;
 const void* volatile probeFalling;
 const void* volatile probeGate;
+const void* volatile probePowers;
 
 // ---- Graphics ----
 
@@ -405,55 +415,136 @@ static const u32 ropeKnotTile[8] = {
     0x00000000
 };
 
-static const u32 chainLinkTile[8] = {
-    0x00000000,
-    0x00444400,
-    0x04E00EC0,
-    0x040000C0,
-    0x040000C0,
-    0x0EE00EC0,
-    0x00CCCC00,
-    0x00000000
+// It surrounds a parcel, so the middle of it never shows. The ship flies upwards, so the flames
+// lean downwards.
+static const u32 firePictures[FIRE_PICTURES][FIRE_SIZE][FIRE_SIDE_TILES] = {
+    {
+        { 0x00050000, 0x00000000 },
+        { 0x00090000, 0x00000000 },
+        { 0x00003333, 0x33333500 },
+        { 0x00093333, 0x33333590 },
+        { 0x09533333, 0x33333500 },
+        { 0x05333333, 0x33339000 },
+        { 0x00953333, 0x33339000 },
+        { 0x00003333, 0x33335900 },
+        { 0x00093333, 0x33333590 },
+        { 0x00533333, 0x33333590 },
+        { 0x95333333, 0x33330000 },
+        { 0x00053333, 0x33330000 },
+        { 0x00005335, 0x93355900 },
+        { 0x00009539, 0x05393350 },
+        { 0x09530950, 0x09503590 },
+        { 0x05330090, 0x00909000 }
+    },
+    {
+        { 0x00000000, 0x00000000 },
+        { 0x00000000, 0x00003500 },
+        { 0x00953333, 0x33333590 },
+        { 0x09533333, 0x33339000 },
+        { 0x00533333, 0x33330000 },
+        { 0x00003333, 0x33339000 },
+        { 0x00093333, 0x33333590 },
+        { 0x00533333, 0x33333590 },
+        { 0x95333333, 0x33335000 },
+        { 0x00533333, 0x33330000 },
+        { 0x00003333, 0x33339000 },
+        { 0x00003333, 0x33333590 },
+        { 0x00533593, 0x33953590 },
+        { 0x05335905, 0x35099000 },
+        { 0x00539009, 0x59000000 },
+        { 0x00090000, 0x90009000 }
+    },
+    {
+        { 0x00000000, 0x00005900 },
+        { 0x00530000, 0x00005000 },
+        { 0x09533333, 0x33330000 },
+        { 0x00093333, 0x33339000 },
+        { 0x00003333, 0x33333590 },
+        { 0x00053333, 0x33333590 },
+        { 0x09533333, 0x33333500 },
+        { 0x09533333, 0x33330000 },
+        { 0x00093333, 0x33330000 },
+        { 0x00003333, 0x33335900 },
+        { 0x00533333, 0x33333359 },
+        { 0x05333333, 0x33335900 },
+        { 0x05339359, 0x35330000 },
+        { 0x00090590, 0x59539000 },
+        { 0x00000900, 0x90953590 },
+        { 0x00050000, 0x00093359 }
+    }
 };
 
-// What falls past is a small version of what it gives you.
-static const u32 powerUpPictures[POWER_UP_KIND_COUNT][POWER_UP_SIZE][POWER_UP_SIDE_TILES] = {
-    [SHIELD] = {
-        { 0x00000004, 0x20000000 },
-        { 0x00004444, 0x22220000 },
-        { 0x00044000, 0x00022000 },
-        { 0x00400000, 0x00000200 },
-        { 0x04404420, 0x20000220 },
-        { 0x04004202, 0x02000020 },
-        { 0x04002020, 0x20200020 },
-        { 0x44000202, 0x02020022 },
-        { 0x22002020, 0x20200022 },
-        { 0x02000202, 0x02020020 },
-        { 0x02000020, 0x20200020 },
-        { 0x02200002, 0x02000220 },
-        { 0x00200000, 0x00000200 },
-        { 0x00022000, 0x00022000 },
-        { 0x00002222, 0x22220000 },
-        { 0x00000002, 0x20000000 }
+static const u32 callButtonPicture[CALL_BUTTON_SIZE][CALL_BUTTON_SIDE_TILES] = {
+    { 0x00000888, 0x88800000 },
+    { 0x00088844, 0x44888000 },
+    { 0x00884433, 0x33338800 },
+    { 0x08843333, 0x33333880 },
+    { 0x08433311, 0x11333380 },
+    { 0x88433113, 0x31133388 },
+    { 0x84333113, 0x31133338 },
+    { 0x84333111, 0x11133338 },
+    { 0x84333113, 0x31133338 },
+    { 0x84333113, 0x31133338 },
+    { 0x88333113, 0x31133388 },
+    { 0x08333333, 0x33333380 },
+    { 0x08833333, 0x33333880 },
+    { 0x00883333, 0x33338800 },
+    { 0x00088833, 0x33888000 },
+    { 0x00000888, 0x88800000 }
+};
+
+// The same button in grey, for when a hatch can't come yet.
+static const u32 waitingCallButtonPicture[CALL_BUTTON_SIZE][CALL_BUTTON_SIDE_TILES] = {
+    { 0x00000BBB, 0xBBB00000 },
+    { 0x000BBBEE, 0xEEBBB000 },
+    { 0x00BBEECC, 0xCCCCBB00 },
+    { 0x0BBECCCC, 0xCCCCCBB0 },
+    { 0x0BECCCBB, 0xBBCCCCB0 },
+    { 0xBBECCBBC, 0xCBBCCCBB },
+    { 0xBECCCBBC, 0xCBBCCCCB },
+    { 0xBECCCBBB, 0xBBBCCCCB },
+    { 0xBECCCBBC, 0xCBBCCCCB },
+    { 0xBECCCBBC, 0xCBBCCCCB },
+    { 0xBBCCCBBC, 0xCBBCCCBB },
+    { 0x0BCCCCCC, 0xCCCCCCB0 },
+    { 0x0BBCCCCC, 0xCCCCCBB0 },
+    { 0x00BBCCCC, 0xCCCCBB00 },
+    { 0x000BBBCC, 0xCCBBB000 },
+    { 0x00000BBB, 0xBBB00000 }
+};
+
+static const u32 magnetWaveTiles[MAGNET_WAVE_TILES][8] = {
+    {
+        0x00000000,
+        0x00600000,
+        0x00660000,
+        0x00066000,
+        0x00066000,
+        0x00006600,
+        0x00006600,
+        0x000066A0
     },
-    [CHAIN] = {
-        { 0x00000004, 0x20000000 },
-        { 0x00004444, 0x22220000 },
-        { 0x00044000, 0x00022000 },
-        { 0x00400000, 0x00000200 },
-        { 0x04400444, 0x00000220 },
-        { 0x04004E0E, 0xE0000020 },
-        { 0x04004000, 0xE0000020 },
-        { 0x44004E0E, 0x44000022 },
-        { 0x22000EE4, 0xE0EE0022 },
-        { 0x02000004, 0x000E0020 },
-        { 0x02000004, 0xE0EE0020 },
-        { 0x02200000, 0xEEE00220 },
-        { 0x00200000, 0x00000200 },
-        { 0x00022000, 0x00022000 },
-        { 0x00002222, 0x22220000 },
-        { 0x00000002, 0x20000000 }
+    {
+        0x000066A0,
+        0x00006600,
+        0x00006600,
+        0x00066000,
+        0x00066000,
+        0x00660000,
+        0x00600000,
+        0x00000000
     }
+};
+
+static const u32 splinterTile[8] = {
+    0x00044000,
+    0x004EEE00,
+    0x04EEECC0,
+    0x4EEECCB0,
+    0x0EECCCBB,
+    0x00CCCBBB,
+    0x000CBBB0,
+    0x0000BB00
 };
 
 static const u32 bubblePicture[BUBBLE_SIZE][BUBBLE_SIDE_TILES] = {
@@ -899,22 +990,26 @@ static void loadSmallParcelTiles(void)
     }
 }
 
-static void loadPowerUpTiles(void)
+// The tiles of a sprite go down each column first.
+static void loadSpritePicture(const u32* picture, u16 sideTiles, u16 firstTile)
 {
-    for (u16 kind = 0; kind < POWER_UP_KIND_COUNT; kind++)
-    {
-        u32 tiles[POWER_UP_SIDE_TILES][POWER_UP_SIDE_TILES][8];
-        for (u16 y = 0; y < POWER_UP_SIZE; y++)
-            for (u16 column = 0; column < POWER_UP_SIDE_TILES; column++)
-                tiles[column][y / 8][y % 8] = powerUpPictures[kind][y][column];
-        VDP_loadTileData(tiles[0][0], POWER_UP_TILES + kind * TILES_PER_POWER_UP, TILES_PER_POWER_UP, DMA);
-    }
-    u32 bubble[BUBBLE_SIDE_TILES][BUBBLE_SIDE_TILES][8];
-    for (u16 y = 0; y < BUBBLE_SIZE; y++)
-        for (u16 column = 0; column < BUBBLE_SIDE_TILES; column++)
-            bubble[column][y / 8][y % 8] = bubblePicture[y][column];
-    VDP_loadTileData(bubble[0][0], BUBBLE_TILES, TILES_PER_BUBBLE, DMA);
-    VDP_loadTileData(chainLinkTile, CHAIN_LINK_TILE, 1, DMA);
+    for (u16 column = 0; column < sideTiles; column++)
+        for (u16 row = 0; row < sideTiles; row++)
+        {
+            u32 tile[8];
+            for (u16 y = 0; y < 8; y++) tile[y] = picture[(row * 8 + y) * sideTiles + column];
+            VDP_loadTileData(tile, firstTile + column * sideTiles + row, 1, DMA);
+        }
+}
+
+static void loadPowerTiles(void)
+{
+    loadSpritePicture(bubblePicture[0], BUBBLE_SIDE_TILES, BUBBLE_TILES);
+    for (u16 i = 0; i < FIRE_PICTURES; i++) loadSpritePicture(firePictures[i][0], FIRE_SIDE_TILES, FIRE_TILES + i * TILES_PER_FIRE);
+    loadSpritePicture(callButtonPicture[0], CALL_BUTTON_SIDE_TILES, CALL_BUTTON_TILES);
+    loadSpritePicture(waitingCallButtonPicture[0], CALL_BUTTON_SIDE_TILES, WAITING_CALL_BUTTON_TILES);
+    VDP_loadTileData(magnetWaveTiles[0], MAGNET_WAVE_TILE, MAGNET_WAVE_TILES, DMA);
+    VDP_loadTileData(splinterTile, SPLINTER_TILE, 1, DMA);
 }
 
 static void loadCornerTiles(void)
@@ -998,7 +1093,7 @@ static void loadTiles(void)
     loadSmallParcelTiles();
     VDP_loadTileData(tickTile, TICK_TILE, 1, DMA);
     loadCornerTiles();
-    loadPowerUpTiles();
+    loadPowerTiles();
     loadLetterTiles();
     VDP_loadTileData(floorTiles[0], FLOOR_TILES, FLOOR_TILE_COUNT, DMA);
     loadPlateTiles();
@@ -1070,14 +1165,19 @@ static void playBumpSound(void)
     XGM2_playPCM((const u8*) sfx_dump, sizeof(sfx_dump), CATCH_CHANNEL);
 }
 
-static void playPowerUpSound(void)
+static void playPowerSound(void)
 {
-    XGM2_playPCM((const u8*) sfx_power, sizeof(sfx_power), POWER_UP_CHANNEL);
+    XGM2_playPCM((const u8*) sfx_power, sizeof(sfx_power), POWER_CHANNEL);
 }
 
 static void playBounceSound(void)
 {
     XGM2_playPCM((const u8*) sfx_bounce, sizeof(sfx_bounce), BOUNCE_CHANNEL);
+}
+
+static void playCrackSound(void)
+{
+    XGM2_playPCM((const u8*) sfx_crack, sizeof(sfx_crack), BOUNCE_CHANNEL);
 }
 
 static void playStampSound(void)
@@ -1484,99 +1584,127 @@ static void hideCorner(void)
     hideSprites(CORNER_FRAME_SPRITE, 1);
 }
 
-// ---- Power-ups ----
+// ---- Powers ----
 
-// Both last until they've been used. The shield saves the ship from one rock, and the chain saves
-// the rope from a few. The rocks bounce off.
+// Three parcels of the same colour in a row give the ship a power, for as long as they hang
+// together. It doesn't matter where on the rope they are. A power reaches from the first of them
+// to just before "end", and an end of 0 means that the ship doesn't have it.
+#define PARCELS_PER_POWER 3
 typedef struct
 {
-    Parcel falling;
-    u16 nextKind;
-    u16 framesUntilNext;
-    bool hasShield;
-    u16 chainStrength;
-} PowerUps;
+    u16 first, end;
+} Power;
 
-// It comes far enough away to be a detour, but never so far that the ship can't get there.
-#define FIRST_POWER_UP_FRAMES 120
-#define POWER_UP_INTERVAL_FRAMES 900
-#define POWER_UP_FALL_SPEED 1
-#define POWER_UP_NEAREST 96
-#define POWER_UP_FARTHEST 160
-_Static_assert(POWER_UP_FARTHEST / PLAYER_SPEED < (PLAYER_START_Y - TOWED_MAX * ROPE_LINK_LENGTH) / POWER_UP_FALL_SPEED, "The ship must have time to get there");
-
-#define NEW_CHAIN_STRENGTH 3
-#define WORN_CHAIN_BLINK_FRAMES 8
-#define FRAMES_PER_GLEAM_STEP 3
-
-static void setUpPowerUps(PowerUps* powerUps)
+typedef struct
 {
-    *powerUps = (PowerUps) {
-        .falling.y = SCREEN_HEIGHT,
-        .nextKind = randomBelow(POWER_UP_KIND_COUNT),
-        .framesUntilNext = FIRST_POWER_UP_FRAMES
-    };
+    Power of[PARCEL_KIND_COUNT];
+} Powers;
+
+static bool hasPower(const Powers* powers, u16 kind)
+{
+    return powers->of[kind].end > 0;
 }
 
-static bool isUseful(const PowerUps* powerUps, u16 kind)
+// The rope is never searched for what changed. Reading all of it once per frame is cheap, and
+// then it doesn't matter why it changed: a catch, a rock or a hatch. The gaps that a hatch leaves
+// are about to close, so they don't separate anything.
+static Powers findPowers(const Rope* rope)
 {
-    return kind == SHIELD ? !powerUps->hasShield : powerUps->chainStrength < NEW_CHAIN_STRENGTH;
+    Powers powers = { 0 };
+    u16 kind = NO_PARCEL;
+    u16 first = 0, alike = 0;
+    for (u16 i = 0; i < rope->count; i++)
+    {
+        u16 next = rope->parcels[i].kind;
+        if (next == NO_PARCEL) continue;
+        if (next != kind)
+        {
+            kind = next;
+            first = i;
+            alike = 0;
+        }
+        alike++;
+        if (alike >= PARCELS_PER_POWER) powers.of[kind] = (Power) { .first = first, .end = i + 1 };
+    }
+    return powers;
 }
 
-// They take turns, unless you already have the one that's next.
-static void sendPowerUp(PowerUps* powerUps, s16 shipX)
+static bool isAnyPowerNew(const Powers* powers, const Powers* before)
 {
-    powerUps->framesUntilNext = POWER_UP_INTERVAL_FRAMES;
-    u16 other = powerUps->nextKind == SHIELD ? CHAIN : SHIELD;
-    u16 kind = isUseful(powerUps, powerUps->nextKind) ? powerUps->nextKind : other;
-    if (!isUseful(powerUps, kind)) return;
-
-    s16 distance = POWER_UP_NEAREST + randomBelow(POWER_UP_FARTHEST - POWER_UP_NEAREST);
-    s16 x = shipX < SCREEN_WIDTH / 2 ? shipX + distance : shipX - distance;
-    powerUps->falling = (Parcel) { .x = clamp(x, 0, SCREEN_WIDTH - POWER_UP_SIZE), .y = -POWER_UP_SIZE, .kind = kind };
-    powerUps->nextKind = kind == SHIELD ? CHAIN : SHIELD;
+    for (u16 kind = 0; kind < PARCEL_KIND_COUNT; kind++) if (hasPower(powers, kind) && !hasPower(before, kind)) return TRUE;
+    return FALSE;
 }
 
-static void catchPowerUp(PowerUps* powerUps, const Rope* rope, Vect2D_s16 ship)
+// A gleam runs down the parcels that give a power, so that you see which ones to hold on to.
+#define FRAMES_PER_GLEAM_STEP 4
+#define GLEAM_STEPS 8
+static void placeGleam(const Powers* powers, u32 frame)
 {
-    Parcel* falling = &powerUps->falling;
-    s16 toMiddle = (POWER_UP_SIZE - BLOCK_SIZE) / 2;
-    if (findCatcher(rope, ship, falling->x + toMiddle, falling->y + toMiddle, toMiddle) == NOBODY) return;
-    if (falling->kind == SHIELD) powerUps->hasShield = TRUE;
-    else powerUps->chainStrength = NEW_CHAIN_STRENGTH;
-    falling->y = SCREEN_HEIGHT;
-    playPowerUpSound();
+    u16 step = frame / FRAMES_PER_GLEAM_STEP % GLEAM_STEPS;
+    for (u16 kind = 0; kind < PARCEL_KIND_COUNT; kind++)
+    {
+        u16 parcel = powers->of[kind].first + step;
+        if (parcel < powers->of[kind].end) whitenSprites(towedSprite(parcel), 1);
+    }
 }
 
-static void movePowerUps(PowerUps* powerUps, const Rope* rope, Vect2D_s16 ship)
+// The flames take the place of the rope's knots, which are behind the parcels, and copy where the
+// parcels are from our list of sprites. They burn from the ship to the last red parcel of the
+// three, and what hangs below that is on its own.
+#define FRAMES_PER_FIRE_PICTURE 4
+static void placeFire(u16 end, u32 frame)
 {
-    if (powerUps->falling.y >= SCREEN_HEIGHT) return;
-    powerUps->falling.y += POWER_UP_FALL_SPEED;
-    catchPowerUp(powerUps, rope, ship);
+    s16 margin = (FIRE_SIZE - BLOCK_SIZE) / 2;
+    u16 picture = modu(frame / FRAMES_PER_FIRE_PICTURE, FIRE_PICTURES);
+    for (u16 i = 0; i < end; i++)
+    {
+        const VDPSprite* parcel = &vdpSpriteCache[towedSprite(i)];
+        VDPSprite* flames = &vdpSpriteCache[ROPE_KNOT_SPRITES + i];
+        flames->x = parcel->x - margin;
+        flames->y = parcel->y - margin;
+        flames->size = SPRITE_SIZE(FIRE_SIDE_TILES, FIRE_SIDE_TILES);
+        flames->attribut = TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, FIRE_TILES + picture * TILES_PER_FIRE);
+        picture = picture == FIRE_PICTURES - 1 ? 0 : picture + 1;
+    }
 }
 
-// A gleam runs down the chain, one parcel at a time. The chain blinks when it only holds for one
-// more rock.
-static void placeChain(u16 strength, u16 towedCount, u32 frame)
+static void placeShield(Vect2D_s16 ship)
 {
-    if (strength == 1 && frame / WORN_CHAIN_BLINK_FRAMES % 2 == 0) return;
-    for (u16 i = 0; i < towedCount; i++) vdpSpriteCache[ROPE_KNOT_SPRITES + i].attribut = TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, CHAIN_LINK_TILE);
-    u16 gleam = frame / FRAMES_PER_GLEAM_STEP % TOWED_MAX;
-    if (gleam < towedCount) whitenSprites(towedSprite(gleam), 1);
-}
-
-static void placePowerUps(const PowerUps* powerUps, u16 towedCount, Vect2D_s16 ship, u32 frame)
-{
-    const Parcel* falling = &powerUps->falling;
-    u16 tile = POWER_UP_TILES + falling->kind * TILES_PER_POWER_UP;
-    VDP_setSprite(POWER_UP_SPRITE, falling->x, falling->y, SPRITE_SIZE(POWER_UP_SIDE_TILES, POWER_UP_SIDE_TILES), TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, tile));
-    if (isFlashFrame(frame)) whitenSprites(POWER_UP_SPRITE, 1);
-
     s16 margin = (BUBBLE_SIZE - BLOCK_SIZE) / 2;
-    s16 bubbleY = powerUps->hasShield ? ship.y - margin : SCREEN_HEIGHT;
-    VDP_setSprite(BUBBLE_SPRITE, ship.x - margin, bubbleY, SPRITE_SIZE(BUBBLE_SIDE_TILES, BUBBLE_SIDE_TILES), TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, BUBBLE_TILES));
+    VDP_setSprite(BUBBLE_SPRITE, ship.x - margin, ship.y - margin, SPRITE_SIZE(BUBBLE_SIDE_TILES, BUBBLE_SIDE_TILES), TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, BUBBLE_TILES));
+}
 
-    if (powerUps->chainStrength > 0) placeChain(powerUps->chainStrength, towedCount, frame);
+// The magnet pulls sideways and stops about a ship's width away, so you still have to steer the
+// last bit.
+#define MAGNET_PULL 1
+#define MAGNET_RANGE 96
+#define MAGNET_REST_DISTANCE 20
+_Static_assert(MAGNET_REST_DISTANCE - MAGNET_PULL >= SHIP_REACH, "The magnet must not catch parcels by itself");
+static s16 magnetPull(s16 x, s16 shipX)
+{
+    s16 distance = shipX - x;
+    if (abs(distance) <= MAGNET_REST_DISTANCE || abs(distance) > MAGNET_RANGE) return 0;
+    return distance > 0 ? MAGNET_PULL : -MAGNET_PULL;
+}
+
+// Two arcs close in on the ship from the sides, over and over.
+#define MAGNET_WAVE_NEAREST 14
+#define MAGNET_WAVE_FRAMES 32
+static void placeMagnetWaves(Vect2D_s16 ship, u32 frame)
+{
+    s16 distance = MAGNET_WAVE_NEAREST + (MAGNET_WAVE_FRAMES - 1 - frame % MAGNET_WAVE_FRAMES) / 2;
+    s16 y = ship.y - BLOCK_SIZE / 2;
+    VDP_setSprite(MAGNET_WAVE_SPRITES, ship.x + distance, y, SPRITE_SIZE(1, MAGNET_WAVE_TILES), TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, MAGNET_WAVE_TILE));
+    VDP_setSprite(MAGNET_WAVE_SPRITES + 1, ship.x - distance, y, SPRITE_SIZE(1, MAGNET_WAVE_TILES), TILE_ATTR_FULL(PAL0, TRUE, FALSE, TRUE, MAGNET_WAVE_TILE));
+}
+
+// It blinks when a hatch can come, and is grey when it can't.
+#define CALL_BUTTON_BLINK_FRAMES 16
+static void placeCallButton(bool canCall, u32 frame)
+{
+    if (canCall && frame / CALL_BUTTON_BLINK_FRAMES % 2 == 1) return;
+    u16 tile = canCall ? CALL_BUTTON_TILES : WAITING_CALL_BUTTON_TILES;
+    VDP_setSprite(CALL_BUTTON_SPRITE, CORNER_X, CORNER_Y, SPRITE_SIZE(CALL_BUTTON_SIDE_TILES, CALL_BUTTON_SIDE_TILES), TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, tile));
 }
 
 // ---- Rocks ----
@@ -1588,6 +1716,7 @@ typedef struct
     s16 x, y;
     u16 kind;
     bool hasHit;
+    bool isSplinter;
     fix16 exactX, exactY;
     fix16 speedX, speedY;
 } Rock;
@@ -1808,6 +1937,12 @@ static void placeRocks(const Rocks* rocks)
     for (u16 i = 0; i < ROCK_COUNT; i++)
     {
         const Rock* rock = &rocks->rocks[i];
+        if (rock->isSplinter)
+        {
+            s16 margin = (ROCK_SIZE - BLOCK_SIZE) / 2;
+            placeSprite(ROCK_SPRITES + i, rock->x + margin, rock->y + margin, SPLINTER_TILE);
+            continue;
+        }
         u16 tile = ROCK_TILES + rock->kind * TILES_PER_ROCK;
         VDP_setSprite(ROCK_SPRITES + i, rock->x, rock->y, SPRITE_SIZE(ROCK_SIDE_TILES, ROCK_SIDE_TILES), TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, tile));
     }
@@ -1826,13 +1961,15 @@ typedef struct
 // Rocks are round, so this compares the distance between the middles. It's a little
 // shorter than the pictures, so that a hit always looks like one.
 #define ROCK_REACH 11
-static bool isHitting(const Rock* rock, s16 x, s16 y)
+#define SPLINTER_REACH 7
+#define SHIELD_REACH 18
+static bool isHitting(const Rock* rock, s16 x, s16 y, s16 reach)
 {
     s16 distanceY = rock->y + (ROCK_SIZE - BLOCK_SIZE) / 2 - y;
-    if (abs(distanceY) >= ROCK_REACH) return FALSE;
+    if (abs(distanceY) >= reach) return FALSE;
     s16 distanceX = rock->x + (ROCK_SIZE - BLOCK_SIZE) / 2 - x;
-    if (abs(distanceX) >= ROCK_REACH) return FALSE;
-    return distanceX * distanceX + distanceY * distanceY < ROCK_REACH * ROCK_REACH;
+    if (abs(distanceX) >= reach) return FALSE;
+    return distanceX * distanceX + distanceY * distanceY < reach * reach;
 }
 
 #define BOUNCE_SPEED FIX16(2)
@@ -1844,55 +1981,78 @@ static void bounce(Rock* rock, s16 awayFromX)
     playBounceSound();
 }
 
-static bool bounceOffChain(Rock* rock, PowerUps* powerUps, const Rope* rope, const Vect2D_s16* places)
+// The shield cracks a rock into two splinters that fly out sideways. They can't hurt the ship as
+// long as it has the shield, but they can cut the rope.
+#define SPLINTER_SPEED FIX16(1.25)
+#define SPLINTER_START FIX16(5)
+static void crack(Rocks* rocks, Rock* rock)
 {
-    if (powerUps->chainStrength == 0) return FALSE;
-    for (u16 i = 0; i < rope->count; i++)
+    rock->isSplinter = TRUE;
+    Rock other = *rock;
+    rock->exactX -= SPLINTER_START;
+    rock->speedX = -SPLINTER_SPEED;
+    other.exactX += SPLINTER_START;
+    other.speedX = SPLINTER_SPEED;
+    probeSplitCount++;
+    playCrackSound();
+    for (u16 i = 0; i < ROCK_COUNT; i++)
     {
-        if (rope->parcels[i].slideFramesLeft > 0 || !isHitting(rock, places[i].x, places[i].y)) continue;
-        powerUps->chainStrength--;
-        bounce(rock, places[i].x);
-        return TRUE;
+        if (rocks->rocks[i].y < SCREEN_HEIGHT) continue;
+        rocks->rocks[i] = other;
+        return;
     }
-    return FALSE;
 }
 
-static bool bounceOffShield(Rock* rock, PowerUps* powerUps, s16 playerX, s16 playerY)
+// The one closest to the ship. Parcels that slide aren't in their place yet, so they can't be hit
+// there.
+static u16 findHitParcel(const Rock* rock, const Rope* rope, const Vect2D_s16* places, u16 count, s16 reach)
 {
-    if (!powerUps->hasShield || !isHitting(rock, playerX, playerY)) return FALSE;
-    powerUps->hasShield = FALSE;
-    bounce(rock, playerX);
-    return TRUE;
+    for (u16 i = 0; i < count; i++)
+    {
+        if (rope->parcels[i].slideFramesLeft > 0 || rope->parcels[i].kind == NO_PARCEL) continue;
+        if (isHitting(rock, places[i].x, places[i].y, reach)) return i;
+    }
+    return count;
 }
 
 // If several rocks hit at once, the one closest to the ship decides. A rock only hits
-// once, or it would cut off one parcel after another as the rope swings into it. Parcels
-// that slide aren't in their place yet, so they can't be hit there.
-static Hit hitWithRocks(Rocks* rocks, PowerUps* powerUps, const Rope* rope, s16 playerX, s16 playerY)
+// once, or it would cut off one parcel after another as the rope swings into it.
+static Hit hitWithRocks(Rocks* rocks, const Powers* powers, const Rope* rope, s16 playerX, s16 playerY)
 {
     Rock* hittingRock = NULL;
     Hit hit = { .isHit = FALSE, .parcelsLeft = rope->count };
+    bool hasShield = hasPower(powers, SHIELD);
     Vect2D_s16 places[TOWED_MAX];
     for (u16 i = 0; i < rope->count; i++) places[i] = nearestPixel(&rope->parcels[i]);
     for (u16 i = 0; i < ROCK_COUNT && !hit.isShipHit; i++)
     {
         Rock* rock = &rocks->rocks[i];
-        if (rock->hasHit || rock->y + ROCK_SIZE < playerY || rock->y >= SCREEN_HEIGHT) continue;
-        if (bounceOffChain(rock, powerUps, rope, places)) continue;
-        if (bounceOffShield(rock, powerUps, playerX, playerY)) continue;
-        if (isHitting(rock, playerX, playerY))
+        if (rock->hasHit || rock->y + ROCK_SIZE < playerY - SHIELD_REACH || rock->y >= SCREEN_HEIGHT) continue;
+        s16 reach = rock->isSplinter ? SPLINTER_REACH : ROCK_REACH;
+        if (hasShield)
+        {
+            if (!rock->isSplinter && isHitting(rock, playerX, playerY, SHIELD_REACH))
+            {
+                crack(rocks, rock);
+                continue;
+            }
+        }
+        else if (isHitting(rock, playerX, playerY, reach))
         {
             hittingRock = rock;
             hit.isShipHit = TRUE;
             hit.parcelsLeft = 0;
+            continue;
         }
-        for (u16 parcel = 0; parcel < hit.parcelsLeft; parcel++)
+        u16 parcel = findHitParcel(rock, rope, places, hit.parcelsLeft, reach);
+        if (parcel == hit.parcelsLeft) continue;
+        if (parcel < powers->of[FIRE].end)
         {
-            if (rope->parcels[parcel].slideFramesLeft > 0 || rope->parcels[parcel].kind == NO_PARCEL) continue;
-            if (!isHitting(rock, places[parcel].x, places[parcel].y)) continue;
-            hittingRock = rock;
-            hit.parcelsLeft = parcel;
+            bounce(rock, places[parcel].x);
+            continue;
         }
+        hittingRock = rock;
+        hit.parcelsLeft = parcel;
     }
     if (!hittingRock) return hit;
     hittingRock->hasHit = TRUE;
@@ -2067,6 +2227,7 @@ typedef struct
     u16 count;
     bool canBeSaved;
     u16 framesUntilCatch;
+    u16 firstToBounce;
 } LostCargo;
 
 // When cargo can be saved, it drifts away slower than the ship sinks back, so the ship catches
@@ -2158,14 +2319,23 @@ static void moveLostCargo(LostCargo* lost)
     if (!isAnyVisible) lost->count = 0;
 }
 
+// Only when there's room for it. With a full rope it would bounce off and be pulled back, over and
+// over, until the air was full of it.
+static void attractLostCargo(LostCargo* lost, s16 shipX)
+{
+    for (u16 i = 0; i < lost->count; i++) lost->parcels[i].x += FIX32(magnetPull(nearestPixel(&lost->parcels[i]).x, shipX));
+}
+
 // A full rope can't take anything back, or it would knock off one parcel after another. So the
 // cargo bounces, and you can keep it in the air until there's room. The whole rope counts here:
-// it hangs so far down that most of the cargo never gets as high as the ship.
+// it hangs so far down that most of the cargo never gets as high as the ship. That's up to
+// 108 pairs to compare, so every other parcel has to wait for the next frame.
 static void bounceLostCargo(LostCargo* lost, const Rope* rope, Vect2D_s16 ship)
 {
     Vect2D_s16 places[1 + TOWED_MAX] = { ship };
     for (u16 i = 0; i < rope->count; i++) places[i + 1] = nearestPixel(&rope->parcels[i]);
-    for (u16 i = 0; i < lost->count; i++)
+    lost->firstToBounce = 1 - lost->firstToBounce;
+    for (u16 i = lost->firstToBounce; i < lost->count; i += 2)
     {
         TowedParcel* parcel = &lost->parcels[i];
         if (parcel->kind == NO_PARCEL || parcel->speedY <= 0) continue;
@@ -2870,7 +3040,7 @@ static u16 floorAttributes(u16 tile, bool isMirrored)
 // Stripes around the hatch and arrows that point at it.
 static u16 platformTile(const Platform* platform, u16 column, u16 row)
 {
-    if (row >= platform->rows || column < platform->firstColumn || column >= platform->firstColumn + platform->columns) return 0;
+    if (row >= platform->rows) return 0;
     s16 columns = platform->hatchColumns;
     s16 rows = platform->hatchRows;
     s16 besideHatch = column - platform->hatchColumn;
@@ -2901,8 +3071,9 @@ static bool isRowDue(u16 row, u16 scroll)
 // After the platform come empty rows.
 static void drawPlatformRow(const Platform* platform, u16 row)
 {
-    u16 tiles[SCREEN_COLUMNS];
-    for (u16 column = 0; column < SCREEN_COLUMNS; column++) tiles[column] = platformTile(platform, column, row);
+    u16 tiles[SCREEN_COLUMNS] = { 0 };
+    u16 endColumn = platform->firstColumn + platform->columns;
+    for (u16 column = platform->firstColumn; column < endColumn; column++) tiles[column] = platformTile(platform, column, row);
     VDP_setTileMapDataRow(BG_A, tiles, slidingBackgroundRow(row), 0, SCREEN_COLUMNS, DMA_QUEUE_COPY);
 }
 
@@ -3423,12 +3594,12 @@ typedef struct
     u16 gateSpeed;
     u8 dropOffCount;
     bool canSaveCargo;
-    bool hasPowerUps;
+    bool hasPowers;
     u8 hatchColumns;
 } FlightPlan;
 
 static const FlightPlan flightPlans[] = {
-    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 28, .extraRocks = 0, .gateCount = 0, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowerUps = TRUE, .hatchColumns = 8 },
+    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 28, .extraRocks = 0, .gateCount = 0, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowers = TRUE, .hatchColumns = 8 },
     { .orderCount = 4, .rockGap = 72, .extraRocks = 0, .gateCount = 0, .hatchColumns = 8 },
     { .orderCount = 4, .rockGap = 56, .extraRocks = 0, .gateCount = 1, .gateSpeed = SUBPIXELS / 2, .hatchColumns = 8 },
     { .orderCount = 5, .rockGap = 40, .extraRocks = 1, .gateCount = 1, .gateSpeed = SUBPIXELS * 3 / 4, .hatchColumns = 8 },
@@ -3451,12 +3622,13 @@ typedef struct
     u16 strayFramesLeft;
     Tunnel tunnel;
     bool isTunnelShowing;
-    PowerUps powerUps;
+    Powers powers;
+    bool wasCallButtonPressed;
     Rocks rocks;
     Gate gate;
     u16 gatesLeft;
     bool isHandover;
-    u16 dropOffsReached;
+    u16 dropOffsReached, hatchesCalled;
     bool isDropOffShowing, isHatchNear;
     Handover handover;
     Delivery delivery;
@@ -3518,9 +3690,9 @@ static void setUpFlight(Flight* flight, u16 number, u32 titleFrame)
     for (u16 i = 0; i < FALLING_COUNT; i++) flight->falling[i] = (Parcel) { .y = SCREEN_HEIGHT };
     if (hasOrder(&flight->order)) flight->falling[ORDERED_PARCEL] = (Parcel) { .x = 240, .y = JUST_ABOVE_SCREEN, .kind = flight->missingKind };
     flight->strayFramesLeft = STRAY_INTERVAL_FRAMES;
-    if (flight->plan->hasPowerUps) setUpPowerUps(&flight->powerUps);
     flight->isTunnelShowing = TRUE;
     setUpTunnel(&flight->tunnel, titleFrame, number == 0, !hasOrder(&flight->order));
+    hideSprites(MAGNET_WAVE_SPRITES, MAGNET_WAVES);
 
     placeShipAndCargo(flight);
     placeLostCargo(&flight->lost);
@@ -3555,7 +3727,13 @@ static bool hasLeftScreen(const Parcel* parcel)
 static void moveFallingParcels(Flight* flight)
 {
     if (!flight->tunnel.isInSpace) return;
-    for (u16 i = 0; i < FALLING_COUNT; i++) if (!hasLeftScreen(&flight->falling[i])) flight->falling[i].y += FALL_SPEED;
+    for (u16 i = 0; i < FALLING_COUNT; i++)
+    {
+        Parcel* parcel = &flight->falling[i];
+        if (hasLeftScreen(parcel)) continue;
+        parcel->y += FALL_SPEED;
+        if (hasPower(&flight->powers, MAGNET)) parcel->x += magnetPull(parcel->x, flight->shipX);
+    }
 }
 
 static void catchFallingParcels(Flight* flight)
@@ -3584,6 +3762,18 @@ static void sendParcel(Flight* flight, u16 index, u16 kind)
     parcel->kind = kind;
 }
 
+// Three in a row are rare when the colours are random. So where they give a power, some of the
+// parcels match the end of the rope.
+#define STRAYS_PER_MATCH 3
+static u16 chooseStray(const Flight* flight)
+{
+    const Rope* rope = &flight->rope;
+    u16 kind = randomBelow(PARCEL_KIND_COUNT);
+    if (!flight->plan->hasPowers || rope->count == 0 || randomBelow(STRAYS_PER_MATCH) > 0) return kind;
+    u16 last = rope->parcels[rope->count - 1].kind;
+    return last == NO_PARCEL ? kind : last;
+}
+
 static void sendParcels(Flight* flight)
 {
     if (flight->musicTime >= LAST_ARRIVAL_TIME) return;
@@ -3601,21 +3791,36 @@ static void sendParcels(Flight* flight)
     }
     flight->falling[stray].x = randomBelow(RIGHTMOST_X);
     flight->strayFramesLeft = areStraysMany ? SHORT_STRAY_INTERVAL_FRAMES : STRAY_INTERVAL_FRAMES;
-    sendParcel(flight, stray, randomBelow(PARCEL_KIND_COUNT));
+    sendParcel(flight, stray, chooseStray(flight));
 }
 
-static void updatePowerUps(Flight* flight)
+// Hatches never share the screen, and the last one has to be gone when the platform comes. The
+// music doesn't wait for the short stops after each hit, so there's room for some of those.
+#define LAST_CALL_TIME (HANDOVER_TIME - 5 * THEME_FRAMES_PER_BAR)
+static bool hasHatchToCall(const Flight* flight)
 {
-    PowerUps* powerUps = &flight->powerUps;
+    return hasPower(&flight->powers, HATCH_CALL) && flight->hatchesCalled < CALLED_HATCHES_MAX && flight->musicTime < LAST_CALL_TIME;
+}
+
+static bool canCallHatch(const Flight* flight)
+{
+    return hasHatchToCall(flight) && !flight->isTunnelShowing && !flight->isDropOffShowing;
+}
+
+static void updatePowers(Flight* flight)
+{
+    if (!flight->plan->hasPowers) return;
     Vect2D_s16 ship = { flight->shipX, flight->shipY };
-    if (!flight->plan->hasPowerUps) return;
-    if (flight->tunnel.isInSpace && flight->musicTime < LAST_ARRIVAL_TIME)
-    {
-        if (powerUps->framesUntilNext > 0) powerUps->framesUntilNext--;
-        else sendPowerUp(powerUps, flight->shipX);
-    }
-    movePowerUps(powerUps, &flight->rope, ship);
-    placePowerUps(powerUps, flight->rope.count, ship, flight->frame);
+    Powers before = flight->powers;
+    flight->powers = findPowers(&flight->rope);
+    if (isAnyPowerNew(&flight->powers, &before)) playPowerSound();
+
+    hideSprites(MAGNET_WAVE_SPRITES, MAGNET_WAVES);
+    placeGleam(&flight->powers, flight->frame);
+    placeFire(flight->powers.of[FIRE].end, flight->frame);
+    if (hasPower(&flight->powers, SHIELD)) placeShield(ship);
+    if (hasPower(&flight->powers, MAGNET)) placeMagnetWaves(ship, flight->frame);
+    if (hasHatchToCall(flight)) placeCallButton(canCallHatch(flight), flight->frame);
 }
 
 static void updateProbes(const Flight* flight)
@@ -3646,11 +3851,7 @@ static void updateProbes(const Flight* flight)
     probeFalling = flight->falling;
     probeLooseCount = flight->lost.count;
     probeGate = &flight->gate;
-    probePowerUpKind = flight->powerUps.falling.kind;
-    probePowerUpX = flight->powerUps.falling.x;
-    probePowerUpY = flight->powerUps.falling.y;
-    probeHasShield = flight->powerUps.hasShield;
-    probeChainStrength = flight->powerUps.chainStrength;
+    probePowers = &flight->powers;
     probeFrame++;
 }
 
@@ -3704,17 +3905,40 @@ static void removeDropOff(Flight* flight)
     scrollFloor(0);
 }
 
+static void openDropOff(Flight* flight)
+{
+    flight->isDropOffShowing = TRUE;
+    flight->isHatchNear = TRUE;
+    setUpDropOff(&flight->handover, flight->shipX);
+}
+
+static bool isDropOffDue(const Flight* flight)
+{
+    return flight->dropOffsReached < flight->plan->dropOffCount && flight->musicTime >= dropOffTimes[flight->dropOffsReached];
+}
+
+// Holding the button down only counts once.
+static void callHatch(Flight* flight, u16 joy)
+{
+    bool isCallButtonPressed = isPressed(joy, BUTTON_A | BUTTON_B | BUTTON_C);
+    bool isCalling = isCallButtonPressed && !flight->wasCallButtonPressed;
+    flight->wasCallButtonPressed = isCallButtonPressed;
+    if (!isCalling || !canCallHatch(flight)) return;
+    flight->hatchesCalled++;
+    probeCalledHatchCount++;
+    playPowerSound();
+    openDropOff(flight);
+}
+
 static void visitDropOff(Flight* flight)
 {
     Handover* handover = &flight->handover;
     if (!flight->isHatchNear) closeOneGap(&flight->rope);
     if (!flight->isDropOffShowing)
     {
-        if (flight->dropOffsReached == flight->plan->dropOffCount || flight->musicTime < dropOffTimes[flight->dropOffsReached]) return;
+        if (!isDropOffDue(flight)) return;
         flight->dropOffsReached++;
-        flight->isDropOffShowing = TRUE;
-        flight->isHatchNear = TRUE;
-        setUpDropOff(handover, flight->shipX);
+        openDropOff(flight);
     }
     slidePlatform(handover);
     if (flight->isHatchNear)
@@ -3737,7 +3961,7 @@ static void flyThroughRocks(Flight* flight)
     }
     placeRocks(&flight->rocks);
     visitDropOff(flight);
-    Hit hit = hitWithRocks(&flight->rocks, &flight->powerUps, &flight->rope, flight->shipX, flight->shipY);
+    Hit hit = hitWithRocks(&flight->rocks, &flight->powers, &flight->rope, flight->shipX, flight->shipY);
     takeHit(flight, &hit);
     placeGate(&flight->gate);
     hit = hitWithGate(&flight->gate, &flight->rope, flight->shipX, flight->shipY);
@@ -3777,7 +4001,8 @@ static void updateFlight(Flight* flight, Stars* stars)
 {
     playAlong(flight);
     flight->musicTime = XGM2_getElapsed();
-    flight->shipX = movePlayer(flight->shipX, JOY_readJoypad(JOY_1));
+    u16 joy = JOY_readJoypad(JOY_1);
+    flight->shipX = movePlayer(flight->shipX, joy);
     if (flight->isHandover && hasHatchPassed(&flight->handover)) flyAway(flight);
     else flight->shipY = makeRoomForRope(flight->shipY, flight->rope.count);
 
@@ -3793,9 +4018,11 @@ static void updateFlight(Flight* flight, Stars* stars)
     flight->missingKind = findMissing(&flight->order, &flight->rope);
     flight->frame++;
     placeShipAndCargo(flight);
-    updatePowerUps(flight);
+    updatePowers(flight);
+    callHatch(flight, joy);
 
     moveLostCargo(&flight->lost);
+    if (hasPower(&flight->powers, MAGNET) && flight->rope.count < TOWED_MAX) attractLostCargo(&flight->lost, flight->shipX);
     if (!flight->isHandover) saveLostCargo(&flight->lost, &flight->rope, (Vect2D_s16) { flight->shipX, flight->shipY });
     placeLostCargo(&flight->lost);
     if (flight->isHandover) handOver(flight);

@@ -19,16 +19,12 @@ export const withoutRocks = (source: string) => change(source, /isGateDue \? NO_
 
 export const withFewParcels = (source: string) => change(source, /\.orderCount = 0/, ".orderCount = 3");
 
-export const withOnlyPowerUp = (kind: "SHIELD" | "CHAIN") => (source: string) =>
-  change(
-    change(source, /\.nextKind = randomBelow\(POWER_UP_KIND_COUNT\)/, `.nextKind = ${kind}`),
-    /if \(!isUseful\(powerUps, kind\)\) return;/,
-    `if (kind != ${kind} || !isUseful(powerUps, kind)) return;`,
-  );
+export const withoutPowers = (source: string) => change(source, /\.hasPowers = TRUE/, ".hasPowers = FALSE");
 
-export const withoutPowerUps = (source: string) => change(source, /\.hasPowerUps = TRUE/, ".hasPowerUps = FALSE");
+export const [RED, BLUE, YELLOW, GREEN] = [0, 1, 2, 3];
 
-export const withLatePowerUps = (source: string) => change(source, /#define FIRST_POWER_UP_FRAMES \d+/, "#define FIRST_POWER_UP_FRAMES 700");
+export const withRopeOf = (kinds: number[]) => (source: string) =>
+  change(source, /tieToEnd\(rope, kind, catcher == SHIP\);/, `static const u16 kinds[TOWED_MAX] = { ${kinds} };\n    tieToEnd(rope, kinds[rope->count], catcher == SHIP);`);
 
 export const catchingNothing = (source: string) =>
   change(source, /if \(isWithinReach\(ship, x, y, SHIP_REACH \+ extraReach\)\) return SHIP;/, "return NOBODY;");
@@ -84,7 +80,7 @@ export function looseParcels(game: Console) {
   const count = game.u16("probeLooseCount");
   const parcels = game.behindPointer("probeLoose", 12 * parcelBytes);
   return Array.from({ length: count }, (_, i) => i * parcelBytes)
-    .map((at) => ({ x: parcels.readInt32BE(at) / pixel, y: parcels.readInt32BE(at + 4) / pixel }))
+    .map((at) => ({ x: parcels.readInt32BE(at) / pixel, y: parcels.readInt32BE(at + 4) / pixel, speedX: parcels.readInt32BE(at + 8) / pixel }))
     .filter(({ y }) => y < screenHeight);
 }
 
@@ -129,6 +125,7 @@ export function whereToCollect(game: Console) {
   return closest?.x ?? shipX;
 }
 
-const POWER_UP_MARGIN = 4;
-export const powerUpIsFalling = (game: Console) => game.s16("probePowerUpY") > -16 && game.s16("probePowerUpY") < 224;
-export const whereToPowerUp = (game: Console) => game.s16("probePowerUpX") + POWER_UP_MARGIN;
+export function hasPower(game: Console, kind: number) {
+  const [powerBytes, endOffset] = [4, 2];
+  return game.behindPointer("probePowers", 4 * powerBytes).readUInt16BE(kind * powerBytes + endOffset) > 0;
+}

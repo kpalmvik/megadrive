@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, test } from "vitest";
 import { buildRom } from "../build.ts";
 import { Console } from "./console.ts";
-import { looseParcels, playUntil, steer, towed, whereToCollect, withoutHatches, withoutPowerUps, withoutRocks } from "./play.ts";
+import { looseParcels, playUntil, steer, towed, whereToCollect, withoutHatches, withoutPowers, withoutRocks } from "./play.ts";
 
 const FULL = 8;
 const FRAMES_IN_THE_AIR = 500;
@@ -10,7 +10,7 @@ describe("loose cargo, when the rope is full", () => {
   let game: Console;
   let justKnockedOff: Uint8Array;
   beforeAll(async () => {
-    game = await Console.switchOn(await buildRom((source) => withoutPowerUps(withoutHatches(withoutRocks(source)))));
+    game = await Console.switchOn(await buildRom((source) => withoutPowers(withoutHatches(withoutRocks(source)))));
     game.leaveTitleScreen();
     playUntil(game, () => towed(game) === FULL && looseParcels(game).length === 1, () =>
       game.play(1, steer(game.s16("probePlayerX"), whereToCollect(game))),

@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, test } from "vitest";
 import { buildRom } from "../build.ts";
 import { Console } from "./console.ts";
 import { Pilot } from "./pilot.ts";
-import { looseParcels, lost, playUntil, towed, whereToCollect, withoutPowerUps } from "./play.ts";
+import { looseParcels, lost, playUntil, towed, whereToCollect, withoutPowers } from "./play.ts";
 
 const FIRST_FLIGHT = 0;
 const CUTS_PER_FLIGHT = 4;
@@ -15,7 +15,7 @@ type Cut = { game: Console; state: Uint8Array; lost: number };
 describe("cargo that came loose", () => {
   const cuts: Cut[] = [];
   beforeAll(async () => {
-    const rom = await buildRom(withoutPowerUps);
+    const rom = await buildRom(withoutPowers);
     for (const wait of [101, 104, 107]) {
       const game = await Console.switchOn(rom);
       game.leaveTitleScreen(wait);

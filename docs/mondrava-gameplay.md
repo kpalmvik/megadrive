@@ -2,9 +2,9 @@
 
 **You'll make it through. Your cargo might not.**
 
-You fly for Mondrava, an interplanetary shipping company with a grand name and hopeless service. Parcels trail behind you on a long, heavy rope. You steer left and right, and that's all the controls there are.
+You fly for Mondrava, an interplanetary shipping company with a grand name and hopeless service. Parcels trail behind you on a long, heavy rope. You steer left and right, and that's all the controls there are, except for [one button that you sometimes get to press](#powers).
 
-This describes the game we're building towards, as of 26 December 2026. A first version is [built and played](#what-exists-today). It works, but it's boring, so the plan has changed. Everything marked *new* is an idea that isn't built or tested yet. The owner wants shifting asteroids, drop-offs along the way, power-ups and less epic music. Matching parcels was tried and [dropped](#why-it-looks-like-this). How they work in detail is only a suggestion.
+This describes the game we're building towards, as of 26 December 2026. A first version is [built and played](#what-exists-today). It works, but it's boring, so the plan has changed. Everything marked *new* is an idea that isn't built or tested yet. The owner wants shifting asteroids, drop-offs along the way, powers and less epic music. How they work in detail is only a suggestion.
 
 ## What the first playtest showed
 
@@ -32,7 +32,7 @@ When in doubt, take something away. A new idea has to make one of these better, 
 
 - **No weapons or enemies.** Rocks and your own rope are trouble enough.
 - **No losing.** There are no lives, no game over and no score. A bad flight ends with a poor delivery, not a restart. But this went too far when nothing you did mattered. The company shouldn't notice what you lose. You should.
-- **No extra buttons.**
+- **No extra buttons.** The hatch that three yellow parcels call is the only exception, and any button will do. The button shows in the corner when there's something to press it for.
 - **No explaining.** There's no tutorial, and no text you have to read to play.
 - **No joke items.** The comedy comes from ordinary parcels and an oblivious company.
 - **No long game.** One short journey with an ending, not endless play.
@@ -44,8 +44,9 @@ When in doubt, take something away. A new idea has to make one of these better, 
 3. **Rocks move by themselves.** *New.* Each one has its own speed and direction.
 4. **Touch to hand over.** Every parcel that touches a hatch is delivered. The ship touching it isn't enough. *New:* there are hatches all along the way, not only at the end.
 5. **More is better.** *New.* Nobody asks for a certain parcel. You take what you can get and try to hold on to it.
+6. **Three alike in a row give a power.** *New.* You have it until fewer than three are left.
 
-Parcels come in four clear colours, each with its own mark: red with tape, blue with string, yellow with a strap and green with a label. On the first flight they're only decoration.
+Parcels come in four clear colours, each with its own mark: red with tape, blue with string, yellow with a strap and green with a label. On the first flight, the colour decides [which power](#powers) three of them give.
 
 ### Shifting asteroids
 
@@ -96,26 +97,29 @@ The first version was hard, and measuring showed why. The simulated pilot reacte
 
 If saving is too easy, lower `POP_SPEED`. If too much comes back by itself, raise `SHOVE_SPEED`.
 
-### Power-ups
+### Powers
 
-*New.* Now and then something special falls past, and you have to risk going for it. It doesn't need a button or an explanation: you see what it does the next time a rock comes.
+*New.* Three parcels of the same colour in a row, anywhere on the rope, give the ship a power. You have it from the moment you catch the third one, and for as long as three of them hang together. A cut, a hatch or a ninth parcel can take it away. A gleam runs down the ones that give it.
 
-**Built on the first flight.** The owner goes for them, but can't really tell the two apart. How they work:
+**Built on the first flight, all four at once, and not playtested yet.** The ground rules are the owner's:
 
-- **A shield** is a bubble around the ship. One rock bounces off it, instead of costing you the whole rope.
-- **A chain** replaces the rope. Three rocks bounce off it, and it blinks when it only holds for one more. It doesn't protect the ship.
-- **Both last until they've been used.** The chain first lasted ten seconds, but in two flights out of three, a simulated pilot swept a full rope from side to side all that time without meeting a single rock. You'd have taken a risk for something you never noticed.
-- **They're a detour.** One falls about every 15 seconds, half as fast as the parcels and 96-160 pixels to the side of the ship. A ship with a full rope always has time to get there. One you already have doesn't fall.
-- They come in the same kind of bubble, so that you learn once what's worth chasing.
+- **Blue is a shield** around the ship. Rocks crack against it into two splinters that fly out sideways. It never wears out, but it doesn't protect the rope, and the splinters can cut it.
+- **Red is fire** around the rope. Rocks bounce off it. It burns from the ship to the last of the red ones, so what you catch after that hangs unprotected. It doesn't protect the ship.
+- **Green is a magnet.** Falling parcels and loose cargo within 96 pixels are pulled towards you, but stop about a ship's width away, so you have to steer the last bit yourself. Loose cargo is only pulled when there's room for it. Otherwise it bounced off the full rope and was pulled back, until up to eleven parcels hung in the air and the game slowed down.
+- **Yellow calls a hatch.** A blinking A in the corner shows that you can press A, B or C, and then a dock comes at the edge farthest from you. The hatch takes the yellow ones too, so the power is used up when you use it. The button is grey while you have to wait for another dock to pass. There's room for three calls per flight on the delivery note, and none towards the end, when the platform is on its way.
 
-| First flight, simulated pilots, average of six | Hits | Lost parcels | Delivered |
+**Three in a row have to be likely enough to go for.** If every colour is random, only 28% of full ropes have three alike in a row. So one parcel in three matches the end of the rope, and the others are random. A simulated pilot who goes for what matches then gets about three powers per flight. `STRAYS_PER_MATCH` sets how many match. It's the first thing to change if powers are too rare or too common.
+
+| First flight, simulated pilots, average of eight | Hits | Lost parcels | Delivered |
 |---|---|---|---|
-| Only protects the ship | 9.7 | 30 | 5 |
-| The same, but goes for the power-ups | 4.7 | 19 | 12 |
-| Protects the rope | 0.7 | 14 | 18 |
-| The same, but goes for the power-ups | 0.8 | 10 | 19 |
+| Only protects the ship, goes for matching colours | 7.8 | 21 | 9 |
+| The same, without powers | 9.1 | 29 | 8 |
+| Protects the rope, goes for matching colours | 1.8 | 11 | 16 |
+| The same, without powers | 1.0 | 8 | 15 |
 
-So they help the one who gets hit the most. If they make the flight too safe, lower `NEW_CHAIN_STRENGTH` or raise `POWER_UP_INTERVAL_FRAMES`.
+So they help the careless a little and don't make the flight too safe. Apart from calling hatches, the pilots don't know that they have a power, so a player who makes use of it should gain more. More than half of the few rocks that cracked against the shield sent a splinter into the pilots' own rope. If that feels unfair, lower `SPLINTER_REACH` or raise `SPLINTER_SPEED`.
+
+This replaces two power-ups in bubbles, a shield and a chain, that fell past now and then. The owner went for them, but couldn't really tell them apart.
 
 ### Details
 
@@ -206,7 +210,8 @@ Next, on a single flight, with the journey, customs, music and ending left alone
 6. **Shifting asteroids.** Passed on 26 December 2026. First, because it's the smallest change and goes straight at the driving through the countryside. *Sitting still is a bad idea, and you still know why you were hit.*
 7. **Drop-offs along the way,** and saving cargo that came loose. The hatches passed on 26 December 2026, except for their orders, which are gone. The owner sometimes went after loose cargo, but found it hard to save, so it was made easier. Now it's fairly easy, but sometimes a parcel right below the ship can't be caught. *You hesitate at a hatch.*
 8. **Three alike become a crate.** Didn't pass on 26 December 2026, and is gone: collecting many is fun, matching colours isn't.
-9. **Power-ups to pick up.** Half passed on 26 December 2026: the owner takes risks to get them, but the two kinds seem very similar. *You take a risk to get one, and know what you got.*
+9. **Power-ups to pick up.** Half passed on 26 December 2026: the owner took risks to get them, but the two kinds seemed very similar. Replaced by step 10.
+10. **Three alike in a row give a power,** one for each colour. Built, not playtested. *You know what you have, and you'd hate to lose it.*
 
 After that, in the order that seems most needed:
 
@@ -221,7 +226,7 @@ The owner decides whether a step passes. It also helps to hand the controller to
 
 ## Open questions
 
-- **Is it too much to watch?** Not with rocks and hatches. Ask again with power-ups.
+- **Is it too much to watch?** Not with rocks and hatches. Ask again with powers.
 - What makes it worth waiting for a longer rope, instead of handing over at every hatch? We're trying hatches that are hard to reach. If that isn't enough, a full rope has to be worth more than two half ones.
 - Should the orders go from the other flights too? Without them, what are the job titles based on?
 - Does a flight still need a big handover at the end?
@@ -231,7 +236,7 @@ The owner decides whether a step passes. It also helps to hand the controller to
 
 ## What exists today
 
-This is what the first playtest was about. Of the new ideas, [shifting asteroids](#shifting-asteroids), [drop-offs along the way](#drop-offs-along-the-way) and [power-ups](#power-ups) have been added since, and only on the first flight. That flight has no order either: up to three parcels fall at a time, and the hangar throws fewer than before, so that the rope isn't full before you reach space.
+This is what the first playtest was about. Of the new ideas, [shifting asteroids](#shifting-asteroids), [drop-offs along the way](#drop-offs-along-the-way) and [powers](#powers) have been added since, and only on the first flight. That flight has no order either: up to three parcels fall at a time, and the hangar throws fewer than before, so that the rope isn't full before you reach space.
 
 - **The launch,** in time with the drums and different each time. Whatever you touch in the tunnel sticks to the rope.
 - **The rope,** with up to eight parcels, heavy and slow to swing. The ship and the end of the rope catch. What the ship catches slides down the rope and bumps the others. A ninth parcel knocks off the last one.
@@ -273,14 +278,15 @@ And for the hardware:
 - **It fits.** With a full rope and twelve 32x32 rocks, the worst frame took 48% of the time available. The finished game uses more: about 85% in the fullest frames among the rocks and 94% in the busiest launches, but no frames are dropped. There isn't room for much more at once.
 - **The VDP shows 20 sprites per line.** The ship and a full rope use up to 9 of them, which leaves 11 for rocks and loose parcels.
 
-Power-ups were dropped too, because they'd weaken the one problem that makes the game interesting. They're [back](#power-ups), since the playtest showed that the problem isn't interesting enough yet.
+Power-ups were dropped too, because they'd weaken the one problem that makes the game interesting. They came back, since the playtest showed that the problem isn't interesting enough yet, and turned into [powers](#powers) that hang on the rope.
 
 Ideas we dropped, and why:
 
 - **Fruit as cargo.** It was left over from an earlier catching game and had nothing to do with a shipping company. Colours are also easier to tell apart than an 8x8 cherry and strawberry.
 - **A platform that takes everything by itself.** You would only watch. Now the handover is the last test of flying with a rope.
 - **Extra items as protection.** An item's risk depends mostly on how far it hangs from the ship, not on what hangs below it.
-- **Three alike become a crate.** Three of the same colour in a row were packed into one sturdy crate that survived a rock. It worked, and simulated pilots got twice as many crates by going for what matched. But to the owner, matching wasn't natural after the rest of the game, and the colours were pointless. What was fun was collecting many, so the extra parcels stayed.
+- **Three alike become a crate.** Three of the same colour in a row were packed into one sturdy crate that survived a rock. It worked, and simulated pilots got twice as many crates by going for what matched. But to the owner, matching wasn't natural after the rest of the game, and the colours were pointless. What was fun was collecting many, so the extra parcels stayed. Matching is back in the [powers](#powers), where the colours have a point and the parcels stay on the rope.
+- **Power-ups in bubbles.** A shield and a chain fell past now and then. They were worth going for, but had nothing to do with the cargo, and were too alike.
 - **An order at every hatch.** Nobody cared what the hatch wanted.
 - **The score.** It would only tell players to grab everything.
 - **A lane that is always clear.** It made the field fair, and sitting still the best way to fly.

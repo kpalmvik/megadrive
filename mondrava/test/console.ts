@@ -3,7 +3,7 @@ import { core } from "romdev-core-gpgx";
 import { LibretroHost } from "romdev-core-host";
 import { buildRom } from "../build.ts";
 
-export type Buttons = { left?: boolean; right?: boolean; start?: boolean };
+export type Buttons = { left?: boolean; right?: boolean; start?: boolean; a?: boolean; b?: boolean; c?: boolean };
 type Game = Awaited<ReturnType<typeof buildRom>>;
 
 export class Console {
@@ -24,7 +24,8 @@ export class Console {
   }
 
   play(frames: number, buttons: Buttons = {}) {
-    this.host.setInput({ ports: [buttons] });
+    const { a, b, c, ...others } = buttons;
+    this.host.setInput({ ports: [{ ...others, y: a, b, a: c }] });
     this.host.stepFrames(frames);
   }
 

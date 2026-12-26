@@ -11,6 +11,7 @@ const ENGINE_PUSH = 0.086;
 const STIFFNESS = 1 / 4;
 const DRAG = 2 / 128;
 const ROCK_REACH = 11;
+const SPLINTER_REACH = 7;
 export const ROCK_COUNT = 16;
 const TOWED_MAX = 8;
 const TOWED_PARCEL_BYTES = 20;
@@ -24,7 +25,7 @@ const THING_WIDTH = 8;
 
 type Thing = { x: number; y: number };
 type Towed = Thing & { speedX: number; speedY: number };
-export type Rock = Thing & { slot: number; speedX: number; speedY: number };
+export type Rock = Thing & { slot: number; isSplinter: boolean; speedX: number; speedY: number };
 type Gate = { y: number; openingX: number; openingWidth: number; slideSpeed: number };
 type Situation = { ship: Thing; rope: Towed[]; rocks: Rock[]; gate?: Gate };
 
@@ -45,6 +46,7 @@ export function rocksInField(game: Console): Rock[] {
     .filter(({ at }) => rocks.readUInt8(at + 6) === 0 && rocks.readInt16BE(at + 2) < 224)
     .map(({ slot, at }) => ({
       slot,
+      isSplinter: rocks.readUInt8(at + 7) === 1,
       x: rocks.readInt16BE(at) + 4,
       y: rocks.readInt16BE(at + 2) + 4,
       speedX: rocks.readInt16BE(at + 12) / FIX16,
@@ -110,10 +112,10 @@ function swing(rope: Towed[], ship: Thing, shipSpeedX: number) {
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
-const danger = (thing: Thing, rock: Thing, margin: number) => {
+const danger = (thing: Thing, rock: Thing, margin: number, reach: number) => {
   const distance = Math.hypot(thing.x - rock.x, thing.y - rock.y);
-  if (distance < ROCK_REACH) return 1000;
-  return distance < ROCK_REACH + margin ? ROCK_REACH + margin - distance : 0;
+  if (distance < reach) return 1000;
+  return distance < reach + margin ? reach + margin - distance : 0;
 };
 
 function dangerOfGate(thing: Thing, gate: Gate, frame: number) {
@@ -140,8 +142,9 @@ function costOfFlyingTo(x: number, situation: Situation, protectsRope: boolean) 
     for (const rock of situation.rocks) {
       const fallen = { x: rock.x + frame * rock.speedX, y: rock.y + frame * rock.speedY };
       if (fallen.y < ship.y - 24 || fallen.y > ship.y + 110) continue;
-      cost += danger(ship, fallen, 4);
-      if (protectsRope) for (const parcel of rope) cost += danger(parcel, fallen, 4);
+      const reach = rock.isSplinter ? SPLINTER_REACH : ROCK_REACH;
+      cost += danger(ship, fallen, 4, reach);
+      if (protectsRope) for (const parcel of rope) cost += danger(parcel, fallen, 4, reach);
     }
   }
   return cost;
