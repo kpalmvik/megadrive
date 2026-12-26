@@ -10,6 +10,7 @@
     "music": "node music.ts",
     "test": "vitest run",
     "measure": "node measure.ts",
+    "compare": "node compare.ts",
     "screenshots": "node screenshots.ts"
   },
   "devDependencies": {

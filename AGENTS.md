@@ -20,6 +20,7 @@ npm run build   # writes mondrava.bin and mondrava.html
 npm run music title   # compiles res/title.mml to res/title.vgm, run it before build
 npm test        # plays the real ROM in an emulator, no browser needed
 npm run measure 3     # flies all seven flights with simulated pilots and prints how hard they are
+npm run compare 2     # plays the last commit and the working copy side by side, for refactoring
 npm run screenshots   # updates title.png and screenshot.png
 ```
 
@@ -47,7 +48,7 @@ The tests in `mondrava/test/` build the ROM from `main.c`, press buttons and rea
 
 ## Checking a change
 
-- **Refactoring, renaming or comments:** builds are reproducible, so compare `shasum mondrava.bin` before and after. The same hash means the same game. A different hash after extracting functions isn't necessarily wrong, but needs [a replay](docs/structuring-code.md#proving-that-nothing-changed). The exception is recompiled music: `mmlc` embeds its own build time, so another build of it changes a few bytes of the ROM.
+- **Refactoring, renaming or comments:** builds are reproducible, so compare `shasum mondrava.bin` before and after. The same hash means the same game. A different hash after extracting functions isn't necessarily wrong, but needs [a replay](docs/structuring-code.md#proving-that-nothing-changed) with `npm run compare`. The exception is recompiled music: `mmlc` embeds its own build time, so another build of it changes a few bytes of the ROM.
 - **Behaviour:** run `mondrava.html` in headless Chrome, press real keys and look at screenshots. The game starts on the title screen, so press Enter first. `probeFrame` stays 0 until play begins.
 - **Rules:** add or change a test in `test/`. `buildRom` takes a function that edits the source first, for example to remove the rocks.
 - **Speed:** measure it in Node, as described in [the design guide](docs/designing-a-game.md#measuring-in-node). Look at the worst frame. `SYS_getCPULoad()` misses work done during the vertical blank.

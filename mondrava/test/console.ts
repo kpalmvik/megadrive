@@ -57,6 +57,10 @@ export class Console {
     this.host.unserializeState(state);
   }
 
+  pixels(): Uint8Array {
+    return this.host.screenshotRgba().rgba;
+  }
+
   screenshot(file: string) {
     writeFileSync(file, Buffer.from(this.host.screenshot().pngBase64, "base64"));
   }
