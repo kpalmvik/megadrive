@@ -1409,9 +1409,12 @@ static void placeRocks(const Rocks* rocks)
     }
 }
 
+// Something has cut the rope: what it was, how it's shown and how much of the rope is left.
 typedef struct
 {
-    Rock* rock;
+    bool isHit;
+    s16 middleX;
+    u16 sprite, spriteCount;
     bool isShipHit;
     u16 parcelsLeft;
 } Hit;
@@ -1431,22 +1434,36 @@ static bool isHitting(const Rock* rock, s16 x, s16 y)
 // If several rocks hit at once, the one closest to the ship decides. A rock only hits
 // once, or it would cut off one parcel after another as the rope swings into it. Parcels
 // that slide aren't in their place yet, so they can't be hit there.
-static Hit findHit(Rocks* rocks, const Rope* rope, s16 playerX, s16 playerY)
+static Hit hitWithRocks(Rocks* rocks, const Rope* rope, s16 playerX, s16 playerY)
 {
-    Hit hit = { .rock = NULL, .isShipHit = FALSE, .parcelsLeft = rope->count };
+    Rock* hittingRock = NULL;
+    Hit hit = { .isHit = FALSE, .parcelsLeft = rope->count };
     Vect2D_s16 places[TOWED_MAX];
     for (u16 i = 0; i < rope->count; i++) places[i] = nearestPixel(&rope->parcels[i]);
-    for (u16 i = 0; i < ROCK_COUNT; i++)
+    for (u16 i = 0; i < ROCK_COUNT && !hit.isShipHit; i++)
     {
         Rock* rock = &rocks->rocks[i];
         if (rock->hasHit || rock->y + ROCK_SIZE < playerY) continue;
-        if (isHitting(rock, playerX, playerY)) return (Hit) { .rock = rock, .isShipHit = TRUE, .parcelsLeft = 0 };
+        if (isHitting(rock, playerX, playerY))
+        {
+            hittingRock = rock;
+            hit.isShipHit = TRUE;
+            hit.parcelsLeft = 0;
+        }
         for (u16 parcel = 0; parcel < hit.parcelsLeft; parcel++)
         {
             if (rope->parcels[parcel].slideFramesLeft > 0) continue;
-            if (isHitting(rock, places[parcel].x, places[parcel].y)) hit = (Hit) { .rock = rock, .isShipHit = FALSE, .parcelsLeft = parcel };
+            if (!isHitting(rock, places[parcel].x, places[parcel].y)) continue;
+            hittingRock = rock;
+            hit.parcelsLeft = parcel;
         }
     }
+    if (!hittingRock) return hit;
+    hittingRock->hasHit = TRUE;
+    hit.isHit = TRUE;
+    hit.middleX = hittingRock->x + ROCK_SIZE / 2;
+    hit.sprite = ROCK_SPRITES + (hittingRock - rocks->rocks);
+    hit.spriteCount = 1;
     return hit;
 }
 
@@ -1479,8 +1496,8 @@ static void loseCargo(Rope* rope, LostCargo* lost, u16 parcelsLeft, fix32 knockS
 
 static void cutRope(Rope* rope, LostCargo* lost, const Hit* hit)
 {
-    bool isRockToTheLeft = FIX32(hit->rock->x + (ROCK_SIZE - BLOCK_SIZE) / 2) < rope->parcels[hit->parcelsLeft].x;
-    loseCargo(rope, lost, hit->parcelsLeft, isRockToTheLeft ? KNOCK_SPEED : -KNOCK_SPEED);
+    bool isHitFromTheLeft = FIX32(hit->middleX - BLOCK_SIZE / 2) < rope->parcels[hit->parcelsLeft].x;
+    loseCargo(rope, lost, hit->parcelsLeft, isHitFromTheLeft ? KNOCK_SPEED : -KNOCK_SPEED);
 }
 
 // There's only room for eight, so a ninth parcel knocks off the last one.
@@ -1523,13 +1540,13 @@ static void placeLostCargo(const LostCargo* lost)
     }
 }
 
-// The game stops for a moment with the rock and everything it takes in white, so that you
+// The game stops for a moment with whatever hit and everything it takes in white, so that you
 // can see what happened. The Z80 plays on by itself.
 #define HIT_FREEZE_FRAMES 10
-static void showHit(const Hit* hit, const Rocks* rocks, const Rope* rope)
+static void showHit(const Hit* hit, const Rope* rope)
 {
     u16 lostCount = rope->count - hit->parcelsLeft;
-    whitenSprites(ROCK_SPRITES + (hit->rock - rocks->rocks), 1);
+    whitenSprites(hit->sprite, hit->spriteCount);
     whitenSprites(towedSprite(rope->count - 1), lostCount);
     whitenSprites(ROPE_KNOT_SPRITES + hit->parcelsLeft, lostCount);
     if (hit->isShipHit) whitenSprites(PLAYER_SPRITE, 1);
@@ -2569,15 +2586,13 @@ static void setUpFlight(Flight* flight, u16 number, u32 titleFrame)
     loadWhitePalette();
 }
 
-static void hitRocks(Flight* flight)
+static void takeHit(Flight* flight, const Hit* hit)
 {
-    Hit hit = findHit(&flight->rocks, &flight->rope, flight->shipX, flight->shipY);
-    if (!hit.rock) return;
-    showHit(&hit, &flight->rocks, &flight->rope);
-    hit.rock->hasHit = TRUE;
+    if (!hit->isHit) return;
+    showHit(hit, &flight->rope);
     probeHitCount++;
-    probeLostCount += flight->rope.count - hit.parcelsLeft;
-    cutRope(&flight->rope, &flight->lost, &hit);
+    probeLostCount += flight->rope.count - hit->parcelsLeft;
+    cutRope(&flight->rope, &flight->lost, hit);
     flight->missingKind = findMissing(&flight->order, &flight->rope);
 }
 
@@ -2675,7 +2690,8 @@ static void flyThroughRocks(Flight* flight)
         return;
     }
     placeRocks(&flight->rocks);
-    hitRocks(flight);
+    Hit hit = hitWithRocks(&flight->rocks, &flight->rope, flight->shipX, flight->shipY);
+    takeHit(flight, &hit);
 }
 
 static void handOver(Flight* flight)
