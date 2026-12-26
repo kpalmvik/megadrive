@@ -30,6 +30,9 @@ export const withoutPowerUps = (source: string) => change(source, /\.hasPowerUps
 
 export const withLatePowerUps = (source: string) => change(source, /#define FIRST_POWER_UP_FRAMES \d+/, "#define FIRST_POWER_UP_FRAMES 700");
 
+export const catchingNothing = (source: string) =>
+  change(source, /if \(isWithinReach\(ship, x, y, SHIP_REACH \+ extraReach\)\) return SHIP;/, "return NOBODY;");
+
 export const withoutHatches = (source: string) => change(source, /\.dropOffCount = DROP_OFFS_MAX/, ".dropOffCount = 0");
 
 export const withShortField = (source: string) =>

@@ -162,7 +162,6 @@ enum { SHIELD, CHAIN, POWER_UP_KIND_COUNT };
 #define CATCH_CHANNEL SOUND_PCM_CH2
 #define CUT_CHANNEL SOUND_PCM_CH3
 #define DELIVERY_CHANNEL SOUND_PCM_CH2
-#define OTHER_DELIVERY_CHANNEL SOUND_PCM_CH3
 #define POWER_UP_CHANNEL SOUND_PCM_CH2
 #define BOUNCE_CHANNEL SOUND_PCM_CH3
 
@@ -1052,21 +1051,18 @@ static void playCatchSound(void)
     XGM2_playPCM((const u8*) sfx_catch, sizeof(sfx_catch), CATCH_CHANNEL);
 }
 
-// A cut must be heard, so it has a higher priority than SGDK's usual 6. Until it has played to
-// its end, the driver turns down everything else on the same channel.
-#define CUT_PRIORITY 7
 static void playCutSound(void)
 {
-    XGM2_playPCMEx((const u8*) sfx_cut, sizeof(sfx_cut), CUT_CHANNEL, CUT_PRIORITY, FALSE, FALSE);
+    XGM2_playPCM((const u8*) sfx_cut, sizeof(sfx_cut), CUT_CHANNEL);
 }
 
-// Parcels arrive faster than the sound is over, so every other one plays on the other channel.
-// On a single channel, each sound would chop off the one before.
-static void playDeliverySound(u16 number, bool isOrdered)
+// Parcels fall in quick succession, so these sounds are short enough to be over before the next
+// one. Letting them overlap on two channels gives the Z80 three samples to mix with the drums,
+// and then it doesn't have time for the music, which slows down.
+static void playDeliverySound(bool isOrdered)
 {
-    SoundPCMChannel channel = number % 2 == 0 ? DELIVERY_CHANNEL : OTHER_DELIVERY_CHANNEL;
-    if (isOrdered) XGM2_playPCM((const u8*) sfx_deliver, sizeof(sfx_deliver), channel);
-    else XGM2_playPCM((const u8*) sfx_dump, sizeof(sfx_dump), channel);
+    if (isOrdered) XGM2_playPCM((const u8*) sfx_deliver, sizeof(sfx_deliver), DELIVERY_CHANNEL);
+    else XGM2_playPCM((const u8*) sfx_dump, sizeof(sfx_dump), DELIVERY_CHANNEL);
 }
 
 static void playPowerUpSound(void)
@@ -2982,7 +2978,7 @@ static void dropParcels(Handover* handover, const Order* order, Rope* rope)
         s16 orderSlot = tickOff(handover, order, parcel->kind);
         handover->dropped[handover->droppedCount++] = (DroppedParcel) { .x = place.x, .y = place.y, .kind = parcel->kind };
         handover->arrived[handover->arrivedCount++] = (Arrival) { .kind = parcel->kind, .orderSlot = orderSlot };
-        playDeliverySound(i, orderSlot != NOT_ORDERED || !hasOrder(order));
+        playDeliverySound(orderSlot != NOT_ORDERED || !hasOrder(order));
         parcel->kind = NO_PARCEL;
     }
 }
@@ -3179,6 +3175,7 @@ static void showArrivals(Stars* stars, const Delivery* delivery)
     bool wasOrdered = delivery->orderedCount > 0;
     u16 firstRow = wasOrdered ? BONUS_ROW : ONLY_ARRIVED_ROW;
     u16 bonusCount = 0;
+    if (delivery->arrivedCount == 0) return;
     waitForMusic(stars, nextMusicTime(THEME_FRAMES_PER_BEAT));
     u16 pace = framesPerArrival(delivery->arrivedCount);
     for (u16 i = 0; i < delivery->arrivedCount; i++)
@@ -3192,7 +3189,7 @@ static void showArrivals(Stars* stars, const Delivery* delivery)
             drawArrival(kind, bonusCount % NOTE_SLOTS, firstRow + bonusCount / NOTE_SLOTS * BIG_PARCEL_SIDE_TILES);
             bonusCount++;
         }
-        playDeliverySound(i, isOrdered || !wasOrdered);
+        playDeliverySound(isOrdered || !wasOrdered);
         waitForMusic(stars, nextMusicTime(pace));
     }
 }
@@ -3338,7 +3335,7 @@ static void rainParcels(Stars* stars, const Pile* pile)
             {
                 landed++;
                 drawBigParcel(PILE_PALETTE, pile->kinds[i], place.x / BLOCK_SIZE, place.y / BLOCK_SIZE);
-                playDeliverySound(landed, TRUE);
+                playDeliverySound(TRUE);
                 setSparkle(TOWED_MAX * landed / PILE_MAX);
             }
             else VDP_setSprite(RAIN_SPRITES + i % RAIN_MAX, place.x, min(y, place.y), SPRITE_SIZE(BIG_PARCEL_SIDE_TILES, BIG_PARCEL_SIDE_TILES), TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, BIG_PARCEL_TILES + pile->kinds[i] * TILES_PER_BIG_PARCEL));

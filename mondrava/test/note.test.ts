@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, test } from "vitest";
 import { buildRom } from "../build.ts";
 import { Console } from "./console.ts";
-import { hatchIsNear, playUntil, steer, THEME_ENDS, whereToCollect, whereToGo, withoutRocks } from "./play.ts";
+import { catchingNothing, hatchIsNear, playUntil, steer, THEME_ENDS, whereToCollect, whereToGo, withoutRocks } from "./play.ts";
 
 const LONG_ENOUGH_TO_LAUGH = 150;
 const FIRST_FLIGHT = 0;
@@ -39,5 +39,30 @@ describe("the delivery note", () => {
     expect(delivered).toBeLessThanOrEqual(most);
     expect(clock).toBeLessThan(THEME_ENDS);
     expect(clock - stampedAt).toBeGreaterThan(LONG_ENOUGH_TO_LAUGH);
+  });
+
+  test("is gone in time even if you never caught anything", async () => {
+    const empty = await Console.switchOn(await buildRom((source) => catchingNothing(withoutRocks(source))));
+    empty.leaveTitleScreen();
+    let clock = 0;
+    playUntil(empty, () => empty.u16("probeFlightNumber") !== FIRST_FLIGHT, () => {
+      empty.play(1);
+      if (empty.u16("probeFlightNumber") === FIRST_FLIGHT) clock = empty.u16("probeMusicTime");
+    });
+    expect(empty.u16("probeStampCount")).toBe(1);
+    expect(clock).toBeLessThan(THEME_ENDS);
+  });
+
+  test("doesn't slow the music down while the parcels are counted", () => {
+    game.loadState(start);
+    const play = () => game.play(1, steer(game.s16("probePlayerX"), atEveryHatch()));
+    playUntil(game, () => game.u16("probeIsHandover") === 1, play);
+    const startedAt = game.u16("probeMusicTime");
+    let frames = 0;
+    playUntil(game, () => game.u16("probeStampCount") === 1, () => {
+      play();
+      frames++;
+    });
+    expect(frames - (game.u16("probeMusicTime") - startedAt)).toBeLessThanOrEqual(2);
   });
 });

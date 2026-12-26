@@ -99,7 +99,7 @@ The same ROM, frames and buttons give the same files, byte for byte. If neither 
 - `THEME_INTRO_FRAMES` in `main.c` decides when the launch tunnel blows away and the first parcel in space falls. `drumHits` lists every drum hit before that. Both must match the part before the loop in `theme.mml`, and nothing checks that they do.
 - Right after `XGM2_play()`, `XGM2_getElapsed()` still returns the previous tune's time. `startTheme` waits until it has started over. Test with both short and long waits on the title screen, because the old time can be anything.
 - WAV files must be 16-bit mono at 13300 Hz.
-- The drums play on PCM channel 1, so sound effects use channel 2 or 3. Catching uses 2 and crashing uses 3, so neither cuts off the other. Deliveries come faster than their sound is over, so they take turns on both, and a crash has a higher priority.
+- The drums play on PCM channel 1, so sound effects use channel 2 or 3. Catching uses 2 and crashing uses 3, so neither cuts off the other. Don't play effects on both at once over and over. With the drums, that's three samples to mix, and the music slows down because the Z80 runs out of time. That's why the delivery sounds are short and share one channel.
 - In MML, `mmlc` drops a loop point at time zero, and the music then stops after one pass. That's why every track plays the intro before `L`.
 - Drum letters in MML are resolved per track. A macro with drums needs its own `D20` or `D40`, even if the track calling it has one.
 - On the FM channels, MML `o5 a` is A4, 440 Hz: octaves are one lower than the number suggests.
