@@ -10,6 +10,8 @@ __pycache__/
 # ROMs and pages built from <project>/. Binaries deeper down, like res/*.bin, are source assets.
 /*/*.bin
 /mondrava/mondrava.html
+/sprillora/sprillora.html
+/sprillora/recordings/
 *.gen
 *.smd
 
