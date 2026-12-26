@@ -1487,7 +1487,7 @@ static Hit hitWithRocks(Rocks* rocks, const Rope* rope, s16 playerX, s16 playerY
     for (u16 i = 0; i < ROCK_COUNT && !hit.isShipHit; i++)
     {
         Rock* rock = &rocks->rocks[i];
-        if (rock->hasHit || rock->y + ROCK_SIZE < playerY) continue;
+        if (rock->hasHit || rock->y + ROCK_SIZE < playerY || rock->y >= SCREEN_HEIGHT) continue;
         if (isHitting(rock, playerX, playerY))
         {
             hittingRock = rock;
@@ -1541,35 +1541,46 @@ typedef struct
 #define GATE_REACTION_FRAMES 20
 #define GATE_REACH ((GATE_FRAMES_TO_SHIP - GATE_REACTION_FRAMES) * PLAYER_SPEED)
 
+// Each row of the wall is prepared before the flight, so that moving the opening only means
+// copying it and clearing a few tiles.
+static u16 stripedWall[SCREEN_COLUMNS];
+static u16 signWall[SCREEN_COLUMNS];
+
 static u16 signTile(char letter)
 {
     return TILE_ATTR_FULL(FLOOR_PALETTE, FALSE, FALSE, FALSE, letter == ' ' ? PAPER_TILES + PAPER_PLAIN : PAPER_LETTER_TILES + letter - 'A');
+}
+
+static void prepareWall(void)
+{
+    static const char text[] = " CUSTOMS ";
+    for (u16 column = 0; column < SCREEN_COLUMNS; column++)
+    {
+        stripedWall[column] = TILE_ATTR_FULL(FLOOR_PALETTE, FALSE, FALSE, FALSE, FLOOR_TILES + FLOOR_BARRIER);
+        signWall[column] = signTile(text[column % strlen(text)]);
+    }
+}
+
+static void drawWallRow(const Gate* gate, const u16* wall, u16 row)
+{
+    u16 tiles[SCREEN_COLUMNS];
+    memcpy(tiles, wall, sizeof(tiles));
+    s16 first = max(gate->openingX / BLOCK_SIZE, 0);
+    s16 last = min((gate->openingX + gate->openingWidth - 1) / BLOCK_SIZE, SCREEN_COLUMNS - 1);
+    for (s16 column = first; column <= last; column++) tiles[column] = 0;
+    VDP_setTileMapDataRow(BG_A, tiles, BACKGROUND_ROWS - GATE_ROWS + row, 0, SCREEN_COLUMNS, DMA_QUEUE_COPY);
 }
 
 // The wall sits in the last rows of the background and scrolls down from there. Only whole
 // tiles can open and close, so the posts, which are sprites, hide the edges.
 static void drawGate(Gate* gate)
 {
-    static const char text[] = " CUSTOMS ";
     s16 openingColumn = gate->openingX / BLOCK_SIZE;
     if (openingColumn == gate->drawnColumn) return;
     gate->drawnColumn = openingColumn;
-    u16 stripes[SCREEN_COLUMNS];
-    u16 sign[SCREEN_COLUMNS];
-    const char* letter = text;
-    for (u16 column = 0; column < SCREEN_COLUMNS; column++)
-    {
-        s16 x = column * BLOCK_SIZE;
-        bool isOpen = x + BLOCK_SIZE > gate->openingX && x < gate->openingX + gate->openingWidth;
-        stripes[column] = isOpen ? 0 : TILE_ATTR_FULL(FLOOR_PALETTE, FALSE, FALSE, FALSE, FLOOR_TILES + FLOOR_BARRIER);
-        sign[column] = isOpen ? 0 : signTile(*letter);
-        letter++;
-        if (*letter == '\0') letter = text;
-    }
-    u16 topRow = BACKGROUND_ROWS - GATE_ROWS;
-    VDP_setTileMapDataRow(BG_A, stripes, topRow, 0, SCREEN_COLUMNS, DMA_QUEUE_COPY);
-    VDP_setTileMapDataRow(BG_A, sign, topRow + 1, 0, SCREEN_COLUMNS, DMA_QUEUE_COPY);
-    VDP_setTileMapDataRow(BG_A, stripes, topRow + 2, 0, SCREEN_COLUMNS, DMA_QUEUE_COPY);
+    drawWallRow(gate, stripedWall, 0);
+    drawWallRow(gate, signWall, 1);
+    drawWallRow(gate, stripedWall, 2);
 }
 
 // When the wall reaches a ship with a full rope, the opening is as close to the middle as the
@@ -2068,9 +2079,11 @@ static s16 floorToScreen(const Tunnel* tunnel, u16 y)
 
 static s16 letterY(const Tunnel* tunnel, u16 letter)
 {
+    s16 y = floorToScreen(tunnel, FLOOR_LETTERS_Y);
+    if (tunnel->titleFrame < TITLE_LANDED_FRAME) y -= heightAboveLanding(letter, tunnel->titleFrame);
+    if (tunnel->settleFramesLeft == 0) return y;
     s16 settling = waveOffset(letter, tunnel->titleFrame) + TITLE_Y - FLOOR_LETTERS_Y;
-    s16 left = tunnel->settleFramesLeft == 0 ? 0 : settling * (s16) tunnel->settleFramesLeft / BAY_SETTLE_FRAMES;
-    return floorToScreen(tunnel, FLOOR_LETTERS_Y) - heightAboveLanding(letter, tunnel->titleFrame) + left;
+    return y + settling * (s16) tunnel->settleFramesLeft / BAY_SETTLE_FRAMES;
 }
 
 static void tearLetter(Tunnel* tunnel, u16 letter)
@@ -2155,8 +2168,9 @@ static void catchParcels(Tunnel* tunnel, Rope* rope, LostCargo* lost, Vect2D_s16
     for (u16 i = 0; i < TUNNEL_PARCELS; i++)
     {
         Flying* parcel = &tunnel->parcels[i];
+        if (!isOnScreen(parcel)) continue;
         Catcher catcher = findCatcher(rope, ship, parcel->x / FLYING_UNITS, parcel->y / FLYING_UNITS);
-        if (!isOnScreen(parcel) || catcher == NOBODY) continue;
+        if (catcher == NOBODY) continue;
         hideFlying(parcel);
         tunnel->hasCaught = TRUE;
         collect(rope, lost, tunnel->parcelKinds[i], catcher);
@@ -3177,6 +3191,7 @@ int main(bool justSwitchedOn)
     Stars stars = { .drift = { 0 }, .length = 1 };
 
     loadTiles();
+    prepareWall();
     setUpStars();
     linkSprites();
 

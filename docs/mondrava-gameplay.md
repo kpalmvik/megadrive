@@ -124,7 +124,7 @@ The owner decides whether a step passes. It also helps to hand the controller to
 - **The journey.** Seven flights, in `flightPlans` in `main.c`. The orders grow from three to seven parcels, the rocks get denser and the hatch narrower.
 - **Customs,** from the third flight. The opening is 64 pixels wide, and its speed decides how hard it is. Up to half a pixel per frame the rope usually just follows the ship through. At ¾, reaching the opening at the last moment costs 1-3 parcels, and at 1, the fastest we use, about 3. Wherever the ship is, it has a third of a second to react and still reach the opening.
 
-`npm run measure` shows how hard each flight is. In one round, the pilot who only protects the ship was hit 5 times in the first flight and 9-14 times in the others, and the one who protects the rope at most once. That pilot never tires or panics, so it shows that there is a way through, not that the last flight is easy.
+`npm run measure` shows how hard each flight is. In three rounds, the pilot who only protects the ship was hit 5-11 times in the first two flights and 9-14 times in the rest. The curve is flatter than the plan wants, even though the number of rocks on screen rises evenly from 5 to 8. The pilot who protects the rope was hit at most once per flight. It never tires or panics, so it shows that there is a way through, not that the last flight is easy.
 
 - **The ending.** The pile builds up in time with the theme, which plays on after the last flight and gets fuller with every parcel. In two whole journeys, the pilot who protects the rope ended with 56 parcels, which is all there's room for, and the one who doesn't with 16. Pressing Start leads back to the title screen.
 
@@ -146,7 +146,7 @@ It also showed:
 
 And for the hardware:
 
-- **It fits.** With a full rope and twelve 32x32 rocks, the worst frame took 48% of the time available. In the game, with ten 16x16 rocks, it's 44%.
+- **It fits.** With a full rope and twelve 32x32 rocks, the worst frame took 48% of the time available. The finished game uses more: about 85% in the fullest frames among the rocks and 94% in the busiest launches, but no frames are dropped. There isn't room for much more at once.
 - **The VDP shows 20 sprites per line.** The ship and a full rope use up to 9 of them, which leaves 11 for rocks and loose parcels.
 
 Ideas we dropped, and why:
