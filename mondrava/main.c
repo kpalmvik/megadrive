@@ -86,6 +86,13 @@
 #define ELSEWHERE_STAMP_BLOCKS (ELSEWHERE_STAMP_COLUMNS * ELSEWHERE_STAMP_ROWS)
 
 // Old TVs hide the edges of the picture.
+#define POWER_UP_SIZE 16
+#define POWER_UP_SIDE_TILES (POWER_UP_SIZE / BLOCK_SIZE)
+#define TILES_PER_POWER_UP (POWER_UP_SIDE_TILES * POWER_UP_SIDE_TILES)
+#define BUBBLE_SIZE 24
+#define BUBBLE_SIDE_TILES (BUBBLE_SIZE / BLOCK_SIZE)
+#define TILES_PER_BUBBLE (BUBBLE_SIDE_TILES * BUBBLE_SIDE_TILES)
+
 #define CORNER_X 12
 #define CORNER_Y 12
 
@@ -139,6 +146,8 @@ enum { RED_PARCEL, BLUE_PARCEL, YELLOW_PARCEL, GREEN_PARCEL, PARCEL_KIND_COUNT }
 #define STRAYS_MAX 3
 enum { ORDERED_PARCEL, STRAY_PARCEL, FALLING_COUNT = STRAY_PARCEL + STRAYS_MAX };
 
+enum { SHIELD, CHAIN, POWER_UP_KIND_COUNT };
+
 #define ORDER_MAX 8
 
 // Everything delivered on the whole journey ends up in one pile.
@@ -154,6 +163,8 @@ enum { ORDERED_PARCEL, STRAY_PARCEL, FALLING_COUNT = STRAY_PARCEL + STRAYS_MAX }
 #define CUT_CHANNEL SOUND_PCM_CH3
 #define DELIVERY_CHANNEL SOUND_PCM_CH2
 #define OTHER_DELIVERY_CHANNEL SOUND_PCM_CH3
+#define POWER_UP_CHANNEL SOUND_PCM_CH2
+#define BOUNCE_CHANNEL SOUND_PCM_CH3
 
 enum
 {
@@ -169,6 +180,10 @@ enum
     PLATE_SPRITES = TUNNEL_PARCEL_SPRITES + TUNNEL_PARCELS,
     LOOSE_LETTER_SPRITES = PLATE_SPRITES + FLYING_PLATES,
     SPRITE_COUNT = LOOSE_LETTER_SPRITES + TITLE_LENGTH,
+
+    // Only flights without an order have power-ups, and they have nothing in the corner.
+    POWER_UP_SPRITE = CORNER_PICTURE_SPRITE,
+    BUBBLE_SPRITE = CORNER_FRAME_SPRITE,
 
     // The rocks come when the tunnel is gone, and the platform when the rocks are gone, so
     // they can use the same sprites. But parcels also drop into hatches among the rocks.
@@ -205,7 +220,10 @@ enum
     CORNER_FRAME_TILES = PLATFORM_PICTURE_TILES + TILES_PER_BIG_PARCEL,
     TICK_TILE = CORNER_FRAME_TILES + TILES_PER_CORNER_FRAME,
     SMALL_PARCEL_TILES = TICK_TILE + 1,
-    LETTER_TILES = SMALL_PARCEL_TILES + PARCEL_KIND_COUNT * SMALL_PARCEL_SIZES,
+    POWER_UP_TILES = SMALL_PARCEL_TILES + PARCEL_KIND_COUNT * SMALL_PARCEL_SIZES,
+    BUBBLE_TILES = POWER_UP_TILES + POWER_UP_KIND_COUNT * TILES_PER_POWER_UP,
+    CHAIN_LINK_TILE = BUBBLE_TILES + TILES_PER_BUBBLE,
+    LETTER_TILES = CHAIN_LINK_TILE + 1,
     FLOOR_TILES = LETTER_TILES + LETTER_COUNT * TILES_PER_LETTER,
     PLATE_TILES = FLOOR_TILES + FLOOR_TILE_COUNT,
     GATE_POST_TILES = PLATE_TILES + PLATE_TURNS * TILES_PER_PLATE,
@@ -283,6 +301,12 @@ volatile u16 probeSavedCount;
 volatile u16 probeLooseCount;
 volatile u16 probeGateCount;
 volatile u16 probeMusicTime;
+volatile u16 probePowerUpKind;
+volatile s16 probePowerUpX;
+volatile s16 probePowerUpY;
+volatile u16 probeHasShield;
+volatile u16 probeChainStrength;
+volatile u16 probeBounceCount;
 volatile u32 probeFrame;
 // Where the order, the rope and the rocks are, for a simulated pilot.
 const void* volatile probeOrder;
@@ -380,6 +404,84 @@ static const u32 ropeKnotTile[8] = {
     0x00000000,
     0x00000000,
     0x00000000
+};
+
+static const u32 chainLinkTile[8] = {
+    0x00000000,
+    0x00444400,
+    0x04E00EC0,
+    0x040000C0,
+    0x040000C0,
+    0x0EE00EC0,
+    0x00CCCC00,
+    0x00000000
+};
+
+// What falls past is a small version of what it gives you.
+static const u32 powerUpPictures[POWER_UP_KIND_COUNT][POWER_UP_SIZE][POWER_UP_SIDE_TILES] = {
+    [SHIELD] = {
+        { 0x00000004, 0x20000000 },
+        { 0x00004444, 0x22220000 },
+        { 0x00044000, 0x00022000 },
+        { 0x00400000, 0x00000200 },
+        { 0x04404420, 0x20000220 },
+        { 0x04004202, 0x02000020 },
+        { 0x04002020, 0x20200020 },
+        { 0x44000202, 0x02020022 },
+        { 0x22002020, 0x20200022 },
+        { 0x02000202, 0x02020020 },
+        { 0x02000020, 0x20200020 },
+        { 0x02200002, 0x02000220 },
+        { 0x00200000, 0x00000200 },
+        { 0x00022000, 0x00022000 },
+        { 0x00002222, 0x22220000 },
+        { 0x00000002, 0x20000000 }
+    },
+    [CHAIN] = {
+        { 0x00000004, 0x20000000 },
+        { 0x00004444, 0x22220000 },
+        { 0x00044000, 0x00022000 },
+        { 0x00400000, 0x00000200 },
+        { 0x04400444, 0x00000220 },
+        { 0x04004E0E, 0xE0000020 },
+        { 0x04004000, 0xE0000020 },
+        { 0x44004E0E, 0x44000022 },
+        { 0x22000EE4, 0xE0EE0022 },
+        { 0x02000004, 0x000E0020 },
+        { 0x02000004, 0xE0EE0020 },
+        { 0x02200000, 0xEEE00220 },
+        { 0x00200000, 0x00000200 },
+        { 0x00022000, 0x00022000 },
+        { 0x00002222, 0x22220000 },
+        { 0x00000002, 0x20000000 }
+    }
+};
+
+static const u32 bubblePicture[BUBBLE_SIZE][BUBBLE_SIDE_TILES] = {
+    { 0x00000000, 0x00042000, 0x00000000 },
+    { 0x00000004, 0x44442222, 0x20000000 },
+    { 0x00000444, 0x00000000, 0x22200000 },
+    { 0x00004400, 0x00000000, 0x00220000 },
+    { 0x00044004, 0x00000000, 0x00022000 },
+    { 0x00440040, 0x00000000, 0x00002200 },
+    { 0x00400400, 0x00000000, 0x00000200 },
+    { 0x04400400, 0x00000000, 0x00000220 },
+    { 0x04000000, 0x00000000, 0x00000020 },
+    { 0x04000000, 0x00000000, 0x00000020 },
+    { 0x04000000, 0x00000000, 0x00000020 },
+    { 0x44000000, 0x00000000, 0x00000022 },
+    { 0x22000000, 0x00000000, 0x00000022 },
+    { 0x02000000, 0x00000000, 0x00000020 },
+    { 0x02000000, 0x00000000, 0x00000020 },
+    { 0x02000000, 0x00000000, 0x00000020 },
+    { 0x02200000, 0x00000000, 0x00000220 },
+    { 0x00200000, 0x00000000, 0x00000200 },
+    { 0x00220000, 0x00000000, 0x00002200 },
+    { 0x00022000, 0x00000000, 0x00022000 },
+    { 0x00002200, 0x00000000, 0x00220000 },
+    { 0x00000222, 0x00000000, 0x22200000 },
+    { 0x00000002, 0x22222222, 0x20000000 },
+    { 0x00000000, 0x00022000, 0x00000000 }
 };
 
 static const u32 tickTile[8] = {
@@ -798,6 +900,24 @@ static void loadSmallParcelTiles(void)
     }
 }
 
+static void loadPowerUpTiles(void)
+{
+    for (u16 kind = 0; kind < POWER_UP_KIND_COUNT; kind++)
+    {
+        u32 tiles[POWER_UP_SIDE_TILES][POWER_UP_SIDE_TILES][8];
+        for (u16 y = 0; y < POWER_UP_SIZE; y++)
+            for (u16 column = 0; column < POWER_UP_SIDE_TILES; column++)
+                tiles[column][y / 8][y % 8] = powerUpPictures[kind][y][column];
+        VDP_loadTileData(tiles[0][0], POWER_UP_TILES + kind * TILES_PER_POWER_UP, TILES_PER_POWER_UP, DMA);
+    }
+    u32 bubble[BUBBLE_SIDE_TILES][BUBBLE_SIDE_TILES][8];
+    for (u16 y = 0; y < BUBBLE_SIZE; y++)
+        for (u16 column = 0; column < BUBBLE_SIDE_TILES; column++)
+            bubble[column][y / 8][y % 8] = bubblePicture[y][column];
+    VDP_loadTileData(bubble[0][0], BUBBLE_TILES, TILES_PER_BUBBLE, DMA);
+    VDP_loadTileData(chainLinkTile, CHAIN_LINK_TILE, 1, DMA);
+}
+
 static void loadCornerTiles(void)
 {
     u32 picture[BIG_PARCEL_SIDE_TILES][BIG_PARCEL_SIDE_TILES][8];
@@ -879,6 +999,7 @@ static void loadTiles(void)
     loadSmallParcelTiles();
     VDP_loadTileData(tickTile, TICK_TILE, 1, DMA);
     loadCornerTiles();
+    loadPowerUpTiles();
     loadLetterTiles();
     VDP_loadTileData(floorTiles[0], FLOOR_TILES, FLOOR_TILE_COUNT, DMA);
     loadPlateTiles();
@@ -946,6 +1067,16 @@ static void playDeliverySound(u16 number, bool isOrdered)
     SoundPCMChannel channel = number % 2 == 0 ? DELIVERY_CHANNEL : OTHER_DELIVERY_CHANNEL;
     if (isOrdered) XGM2_playPCM((const u8*) sfx_deliver, sizeof(sfx_deliver), channel);
     else XGM2_playPCM((const u8*) sfx_dump, sizeof(sfx_dump), channel);
+}
+
+static void playPowerUpSound(void)
+{
+    XGM2_playPCM((const u8*) sfx_power, sizeof(sfx_power), POWER_UP_CHANNEL);
+}
+
+static void playBounceSound(void)
+{
+    XGM2_playPCM((const u8*) sfx_bounce, sizeof(sfx_bounce), BOUNCE_CHANNEL);
 }
 
 static void playStampSound(void)
@@ -1352,6 +1483,101 @@ static void hideCorner(void)
     hideSprites(CORNER_FRAME_SPRITE, 1);
 }
 
+// ---- Power-ups ----
+
+// Both last until they've been used. The shield saves the ship from one rock, and the chain saves
+// the rope from a few. The rocks bounce off.
+typedef struct
+{
+    Parcel falling;
+    u16 nextKind;
+    u16 framesUntilNext;
+    bool hasShield;
+    u16 chainStrength;
+} PowerUps;
+
+// It comes far enough away to be a detour, but never so far that the ship can't get there.
+#define FIRST_POWER_UP_FRAMES 120
+#define POWER_UP_INTERVAL_FRAMES 900
+#define POWER_UP_FALL_SPEED 1
+#define POWER_UP_NEAREST 96
+#define POWER_UP_FARTHEST 160
+_Static_assert(POWER_UP_FARTHEST / PLAYER_SPEED < (PLAYER_START_Y - TOWED_MAX * ROPE_LINK_LENGTH) / POWER_UP_FALL_SPEED, "The ship must have time to get there");
+
+#define NEW_CHAIN_STRENGTH 3
+#define WORN_CHAIN_BLINK_FRAMES 8
+#define FRAMES_PER_GLEAM_STEP 3
+
+static void setUpPowerUps(PowerUps* powerUps)
+{
+    *powerUps = (PowerUps) {
+        .falling.y = SCREEN_HEIGHT,
+        .nextKind = randomBelow(POWER_UP_KIND_COUNT),
+        .framesUntilNext = FIRST_POWER_UP_FRAMES
+    };
+}
+
+static bool isUseful(const PowerUps* powerUps, u16 kind)
+{
+    return kind == SHIELD ? !powerUps->hasShield : powerUps->chainStrength < NEW_CHAIN_STRENGTH;
+}
+
+// They take turns, unless you already have the one that's next.
+static void sendPowerUp(PowerUps* powerUps, s16 shipX)
+{
+    powerUps->framesUntilNext = POWER_UP_INTERVAL_FRAMES;
+    u16 other = powerUps->nextKind == SHIELD ? CHAIN : SHIELD;
+    u16 kind = isUseful(powerUps, powerUps->nextKind) ? powerUps->nextKind : other;
+    if (!isUseful(powerUps, kind)) return;
+
+    s16 distance = POWER_UP_NEAREST + randomBelow(POWER_UP_FARTHEST - POWER_UP_NEAREST);
+    s16 x = shipX < SCREEN_WIDTH / 2 ? shipX + distance : shipX - distance;
+    powerUps->falling = (Parcel) { .x = clamp(x, 0, SCREEN_WIDTH - POWER_UP_SIZE), .y = -POWER_UP_SIZE, .kind = kind };
+    powerUps->nextKind = kind == SHIELD ? CHAIN : SHIELD;
+}
+
+static void catchPowerUp(PowerUps* powerUps, const Rope* rope, Vect2D_s16 ship)
+{
+    Parcel* falling = &powerUps->falling;
+    s16 toMiddle = (POWER_UP_SIZE - BLOCK_SIZE) / 2;
+    if (findCatcher(rope, ship, falling->x + toMiddle, falling->y + toMiddle, toMiddle) == NOBODY) return;
+    if (falling->kind == SHIELD) powerUps->hasShield = TRUE;
+    else powerUps->chainStrength = NEW_CHAIN_STRENGTH;
+    falling->y = SCREEN_HEIGHT;
+    playPowerUpSound();
+}
+
+static void movePowerUps(PowerUps* powerUps, const Rope* rope, Vect2D_s16 ship)
+{
+    if (powerUps->falling.y >= SCREEN_HEIGHT) return;
+    powerUps->falling.y += POWER_UP_FALL_SPEED;
+    catchPowerUp(powerUps, rope, ship);
+}
+
+// A gleam runs down the chain, one parcel at a time. The chain blinks when it only holds for one
+// more rock.
+static void placeChain(u16 strength, u16 towedCount, u32 frame)
+{
+    if (strength == 1 && frame / WORN_CHAIN_BLINK_FRAMES % 2 == 0) return;
+    for (u16 i = 0; i < towedCount; i++) vdpSpriteCache[ROPE_KNOT_SPRITES + i].attribut = TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, CHAIN_LINK_TILE);
+    u16 gleam = frame / FRAMES_PER_GLEAM_STEP % TOWED_MAX;
+    if (gleam < towedCount) whitenSprites(towedSprite(gleam), 1);
+}
+
+static void placePowerUps(const PowerUps* powerUps, u16 towedCount, Vect2D_s16 ship, u32 frame)
+{
+    const Parcel* falling = &powerUps->falling;
+    u16 tile = POWER_UP_TILES + falling->kind * TILES_PER_POWER_UP;
+    VDP_setSprite(POWER_UP_SPRITE, falling->x, falling->y, SPRITE_SIZE(POWER_UP_SIDE_TILES, POWER_UP_SIDE_TILES), TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, tile));
+    if (isFlashFrame(frame)) whitenSprites(POWER_UP_SPRITE, 1);
+
+    s16 margin = (BUBBLE_SIZE - BLOCK_SIZE) / 2;
+    s16 bubbleY = powerUps->hasShield ? ship.y - margin : SCREEN_HEIGHT;
+    VDP_setSprite(BUBBLE_SPRITE, ship.x - margin, bubbleY, SPRITE_SIZE(BUBBLE_SIDE_TILES, BUBBLE_SIDE_TILES), TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, BUBBLE_TILES));
+
+    if (powerUps->chainStrength > 0) placeChain(powerUps->chainStrength, towedCount, frame);
+}
+
 // ---- Rocks ----
 
 // A fix16 counts in 1/64 pixels, so a rock can move by less than a whole pixel per frame. It
@@ -1608,10 +1834,40 @@ static bool isHitting(const Rock* rock, s16 x, s16 y)
     return distanceX * distanceX + distanceY * distanceY < ROCK_REACH * ROCK_REACH;
 }
 
+#define BOUNCE_SPEED FIX16(2)
+static void bounce(Rock* rock, s16 awayFromX)
+{
+    rock->speedX = rock->x + ROCK_SIZE / 2 < awayFromX + BLOCK_SIZE / 2 ? -BOUNCE_SPEED : BOUNCE_SPEED;
+    rock->hasHit = TRUE;
+    probeBounceCount++;
+    playBounceSound();
+}
+
+static bool bounceOffChain(Rock* rock, PowerUps* powerUps, const Rope* rope, const Vect2D_s16* places)
+{
+    if (powerUps->chainStrength == 0) return FALSE;
+    for (u16 i = 0; i < rope->count; i++)
+    {
+        if (rope->parcels[i].slideFramesLeft > 0 || !isHitting(rock, places[i].x, places[i].y)) continue;
+        powerUps->chainStrength--;
+        bounce(rock, places[i].x);
+        return TRUE;
+    }
+    return FALSE;
+}
+
+static bool bounceOffShield(Rock* rock, PowerUps* powerUps, s16 playerX, s16 playerY)
+{
+    if (!powerUps->hasShield || !isHitting(rock, playerX, playerY)) return FALSE;
+    powerUps->hasShield = FALSE;
+    bounce(rock, playerX);
+    return TRUE;
+}
+
 // If several rocks hit at once, the one closest to the ship decides. A rock only hits
 // once, or it would cut off one parcel after another as the rope swings into it. Parcels
 // that slide aren't in their place yet, so they can't be hit there.
-static Hit hitWithRocks(Rocks* rocks, const Rope* rope, s16 playerX, s16 playerY)
+static Hit hitWithRocks(Rocks* rocks, PowerUps* powerUps, const Rope* rope, s16 playerX, s16 playerY)
 {
     Rock* hittingRock = NULL;
     Hit hit = { .isHit = FALSE, .parcelsLeft = rope->count };
@@ -1621,6 +1877,8 @@ static Hit hitWithRocks(Rocks* rocks, const Rope* rope, s16 playerX, s16 playerY
     {
         Rock* rock = &rocks->rocks[i];
         if (rock->hasHit || rock->y + ROCK_SIZE < playerY || rock->y >= SCREEN_HEIGHT) continue;
+        if (bounceOffChain(rock, powerUps, rope, places)) continue;
+        if (bounceOffShield(rock, powerUps, playerX, playerY)) continue;
         if (isHitting(rock, playerX, playerY))
         {
             hittingRock = rock;
@@ -3139,11 +3397,12 @@ typedef struct
     u16 gateSpeed;
     u8 dropOffCount;
     bool canSaveCargo;
+    bool hasPowerUps;
     u8 hatchColumns;
 } FlightPlan;
 
 static const FlightPlan flightPlans[] = {
-    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 28, .extraRocks = 0, .gateCount = 0, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hatchColumns = 8 },
+    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 28, .extraRocks = 0, .gateCount = 0, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowerUps = TRUE, .hatchColumns = 8 },
     { .orderCount = 4, .rockGap = 72, .extraRocks = 0, .gateCount = 0, .hatchColumns = 8 },
     { .orderCount = 4, .rockGap = 56, .extraRocks = 0, .gateCount = 1, .gateSpeed = SUBPIXELS / 2, .hatchColumns = 8 },
     { .orderCount = 5, .rockGap = 40, .extraRocks = 1, .gateCount = 1, .gateSpeed = SUBPIXELS * 3 / 4, .hatchColumns = 8 },
@@ -3166,6 +3425,7 @@ typedef struct
     u16 strayFramesLeft;
     Tunnel tunnel;
     bool isTunnelShowing;
+    PowerUps powerUps;
     Rocks rocks;
     Gate gate;
     u16 gatesLeft;
@@ -3232,6 +3492,7 @@ static void setUpFlight(Flight* flight, u16 number, u32 titleFrame)
     for (u16 i = 0; i < FALLING_COUNT; i++) flight->falling[i] = (Parcel) { .y = SCREEN_HEIGHT };
     if (hasOrder(&flight->order)) flight->falling[ORDERED_PARCEL] = (Parcel) { .x = 240, .y = JUST_ABOVE_SCREEN, .kind = flight->missingKind };
     flight->strayFramesLeft = STRAY_INTERVAL_FRAMES;
+    if (flight->plan->hasPowerUps) setUpPowerUps(&flight->powerUps);
     flight->isTunnelShowing = TRUE;
     setUpTunnel(&flight->tunnel, titleFrame, number == 0, !hasOrder(&flight->order));
 
@@ -3317,6 +3578,20 @@ static void sendParcels(Flight* flight)
     sendParcel(flight, stray, randomBelow(PARCEL_KIND_COUNT));
 }
 
+static void updatePowerUps(Flight* flight)
+{
+    PowerUps* powerUps = &flight->powerUps;
+    Vect2D_s16 ship = { flight->shipX, flight->shipY };
+    if (!flight->plan->hasPowerUps) return;
+    if (flight->tunnel.isInSpace && flight->musicTime < LAST_ARRIVAL_TIME)
+    {
+        if (powerUps->framesUntilNext > 0) powerUps->framesUntilNext--;
+        else sendPowerUp(powerUps, flight->shipX);
+    }
+    movePowerUps(powerUps, &flight->rope, ship);
+    placePowerUps(powerUps, flight->rope.count, ship, flight->frame);
+}
+
 static void updateProbes(const Flight* flight)
 {
     const Rope* rope = &flight->rope;
@@ -3345,6 +3620,11 @@ static void updateProbes(const Flight* flight)
     probeFalling = flight->falling;
     probeLooseCount = flight->lost.count;
     probeGate = &flight->gate;
+    probePowerUpKind = flight->powerUps.falling.kind;
+    probePowerUpX = flight->powerUps.falling.x;
+    probePowerUpY = flight->powerUps.falling.y;
+    probeHasShield = flight->powerUps.hasShield;
+    probeChainStrength = flight->powerUps.chainStrength;
     probeFrame++;
 }
 
@@ -3431,7 +3711,7 @@ static void flyThroughRocks(Flight* flight)
     }
     placeRocks(&flight->rocks);
     visitDropOff(flight);
-    Hit hit = hitWithRocks(&flight->rocks, &flight->rope, flight->shipX, flight->shipY);
+    Hit hit = hitWithRocks(&flight->rocks, &flight->powerUps, &flight->rope, flight->shipX, flight->shipY);
     takeHit(flight, &hit);
     placeGate(&flight->gate);
     hit = hitWithGate(&flight->gate, &flight->rope, flight->shipX, flight->shipY);
@@ -3487,6 +3767,7 @@ static void updateFlight(Flight* flight, Stars* stars)
     flight->missingKind = findMissing(&flight->order, &flight->rope);
     flight->frame++;
     placeShipAndCargo(flight);
+    updatePowerUps(flight);
 
     moveLostCargo(&flight->lost);
     if (!flight->isHandover) saveLostCargo(&flight->lost, &flight->rope, (Vect2D_s16) { flight->shipX, flight->shipY });

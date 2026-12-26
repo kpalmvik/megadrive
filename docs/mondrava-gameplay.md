@@ -98,8 +98,22 @@ If saving is too easy, lower `POP_SPEED`. If too much comes back by itself, rais
 
 *New.* Now and then something special falls past, and you have to risk going for it. It doesn't need a button or an explanation: you see what it does the next time a rock comes.
 
-- **A shield** around the ship.
-- **A stronger rope** for a little while.
+**Built on the first flight, not playtested yet.** How they work:
+
+- **A shield** is a bubble around the ship. One rock bounces off it, instead of costing you the whole rope.
+- **A chain** replaces the rope. Three rocks bounce off it, and it blinks when it only holds for one more. It doesn't protect the ship.
+- **Both last until they've been used.** The chain first lasted ten seconds, but in two flights out of three, a simulated pilot swept a full rope from side to side all that time without meeting a single rock. You'd have taken a risk for something you never noticed.
+- **They're a detour.** One falls about every 15 seconds, half as fast as the parcels and 96-160 pixels to the side of the ship. A ship with a full rope always has time to get there. One you already have doesn't fall.
+- They come in the same kind of bubble, so that you learn once what's worth chasing.
+
+| First flight, simulated pilots, average of six | Hits | Lost parcels | Delivered |
+|---|---|---|---|
+| Only protects the ship | 9.7 | 30 | 5 |
+| The same, but goes for the power-ups | 4.7 | 19 | 12 |
+| Protects the rope | 0.7 | 14 | 18 |
+| The same, but goes for the power-ups | 0.8 | 10 | 19 |
+
+So they help the one who gets hit the most. If they make the flight too safe, lower `NEW_CHAIN_STRENGTH` or raise `POWER_UP_INTERVAL_FRAMES`.
 
 ### Details
 
@@ -190,7 +204,7 @@ Next, on a single flight, with the journey, customs, music and ending left alone
 6. **Shifting asteroids.** Passed on 26 December 2026. First, because it's the smallest change and goes straight at the driving through the countryside. *Sitting still is a bad idea, and you still know why you were hit.*
 7. **Drop-offs along the way,** and saving cargo that came loose. The hatches passed on 26 December 2026, except for their orders, which are gone. The owner sometimes went after loose cargo, but found it hard to save, so it's now easier. That hasn't been playtested. *You hesitate at a hatch.*
 8. **Three alike become a crate.** Didn't pass on 26 December 2026, and is gone: collecting many is fun, matching colours isn't.
-9. **Power-ups to pick up.** Next. *You take a risk to get one.*
+9. **Power-ups to pick up.** Built, but not playtested. *You take a risk to get one.*
 
 After that, in the order that seems most needed:
 
@@ -215,7 +229,7 @@ The owner decides whether a step passes. It also helps to hand the controller to
 
 ## What exists today
 
-This is what the first playtest was about. Of the new ideas, [shifting asteroids](#shifting-asteroids) and [drop-offs along the way](#drop-offs-along-the-way) have been added since, and only on the first flight. That flight has no order either: up to three parcels fall at a time, and the hangar throws fewer than before, so that the rope isn't full before you reach space.
+This is what the first playtest was about. Of the new ideas, [shifting asteroids](#shifting-asteroids), [drop-offs along the way](#drop-offs-along-the-way) and [power-ups](#power-ups) have been added since, and only on the first flight. That flight has no order either: up to three parcels fall at a time, and the hangar throws fewer than before, so that the rope isn't full before you reach space.
 
 - **The launch,** in time with the drums and different each time. Whatever you touch in the tunnel sticks to the rope.
 - **The rope,** with up to eight parcels, heavy and slow to swing. The ship and the end of the rope catch. What the ship catches slides down the rope and bumps the others. A ninth parcel knocks off the last one.

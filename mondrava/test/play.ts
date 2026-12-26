@@ -19,6 +19,17 @@ export const withoutRocks = (source: string) => change(source, /isGateDue \? NO_
 
 export const withFewParcels = (source: string) => change(source, /\.orderCount = 0/, ".orderCount = 3");
 
+export const withOnlyPowerUp = (kind: "SHIELD" | "CHAIN") => (source: string) =>
+  change(
+    change(source, /\.nextKind = randomBelow\(POWER_UP_KIND_COUNT\)/, `.nextKind = ${kind}`),
+    /if \(!isUseful\(powerUps, kind\)\) return;/,
+    `if (kind != ${kind} || !isUseful(powerUps, kind)) return;`,
+  );
+
+export const withoutPowerUps = (source: string) => change(source, /\.hasPowerUps = TRUE/, ".hasPowerUps = FALSE");
+
+export const withLatePowerUps = (source: string) => change(source, /#define FIRST_POWER_UP_FRAMES \d+/, "#define FIRST_POWER_UP_FRAMES 700");
+
 export const withoutHatches = (source: string) => change(source, /\.dropOffCount = DROP_OFFS_MAX/, ".dropOffCount = 0");
 
 export const withShortField = (source: string) =>
@@ -114,3 +125,7 @@ export function whereToCollect(game: Console) {
     .sort((a, b) => b.y - a.y);
   return closest?.x ?? shipX;
 }
+
+const POWER_UP_MARGIN = 4;
+export const powerUpIsFalling = (game: Console) => game.s16("probePowerUpY") > -16 && game.s16("probePowerUpY") < 224;
+export const whereToPowerUp = (game: Console) => game.s16("probePowerUpX") + POWER_UP_MARGIN;

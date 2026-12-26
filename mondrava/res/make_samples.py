@@ -61,6 +61,18 @@ def stamp(t):
     slap = rng.uniform(-1, 1) * (math.exp(-90 * t) + 0.25 * math.exp(-14 * t))
     return 1.2 * drop(t, 46, 190, 26) * math.exp(-8 * t) + 0.8 * slap
 
+def power(t):
+    notes = [587.3, 784.0, 987.8, 1174.7, 1568.0]
+    step = min(int(t / 0.055), len(notes) - 1)
+    since = t - step * 0.055
+    tone = math.sin(2 * math.pi * notes[step] * t) + 0.35 * math.sin(4 * math.pi * notes[step] * t)
+    return tone * (math.exp(-9 * since) if step == len(notes) - 1 else 1)
+
+def bounce(t):
+    partials = [(1, 1.0, 9), (2.76, 0.7, 13), (5.4, 0.4, 20)]
+    clang = sum(level * math.sin(2 * math.pi * 520 * ratio * t) * math.exp(-decay * t) for ratio, level, decay in partials)
+    return clang + 0.5 * rng.uniform(-1, 1) * math.exp(-120 * t)
+
 save("kick.wav", 0.20, kick, 1.0)
 save("snare.wav", 0.18, snare, 0.95)
 save("catch.wav", 0.42, catch, 0.55)
@@ -72,3 +84,5 @@ save("cut.wav", 0.50, cut, 0.8)
 save("dump.wav", 0.26, thunk, 0.8)
 save("deliver.wav", 0.40, deliver, 0.8)
 save("stamp.wav", 0.50, stamp, 1.0)
+save("power.wav", 0.50, power, 0.55)
+save("bounce.wav", 0.35, bounce, 0.8)

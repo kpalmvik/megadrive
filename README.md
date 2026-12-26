@@ -8,7 +8,7 @@ There is one game, the beginning and end of another, and one tech demo.
 
 ![The title MONDRAVA in large pink, orange and yellow letters on a starry night sky, with PRESS START below](mondrava/title.png)
 
-![A small patched-up freighter flying between grey rocks in space, towing eight coloured parcels on a rope that swings out behind it. Two more parcels fall past, and a dock with a striped hatch comes in at the right edge of the screen](mondrava/screenshot.png)
+![A small patched-up freighter inside a round shield, flying between grey rocks in space. It tows seven coloured parcels on a chain that swings out behind it, and one of them gleams white. Two more parcels fall past, and a dock with a striped hatch comes in at the right edge of the screen](mondrava/screenshot.png)
 
 [Mondrava's gameplay](docs/mondrava-gameplay.md) describes the game it's meant to become, which is quite different from what you can play today.
 
@@ -58,6 +58,8 @@ From the third flight on, you also have to get through customs: a wall across th
 A rock cuts the rope where it hits. The game stops for a moment and shows the rock and everything it takes in white. Then the lost parcels tumble away, still tied together, and the ship sinks back down. If a rock hits the ship, the whole rope is lost, but you fly on. On the first flight, what you lose pops up and aside before it falls, so you have a couple of seconds to go after it and catch it again.
 
 On the first flight, two small docks slide past along the way, always at the edge farthest from you, and some of the rocks are on their way there too. Each dock takes whatever touches its hatch. You can also skip it and keep your rope. This is part of the same experiment as the shifting rocks.
+
+Now and then a round bubble falls past, also only on the first flight, always a bit out of your way. One kind is a shield around the ship, which one rock bounces off. The other turns the rope into a chain that holds for three rocks, and blinks when it only holds for one more. Both last until they've been used.
 
 At the music's climax, after a little more than a minute, the company's platform slides past below you. Steer so that your parcels pass over its hatch. Each one that touches it falls in, and the ones the company ordered are ticked off. Then the ship flies off, and you get to see how the company thinks it went.
 
