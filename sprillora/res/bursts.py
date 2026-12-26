@@ -23,6 +23,7 @@ class Shape:
     levels: list  # for each frame, how brightly each of the 16 colours glows, 0-31, or 32-63 in the core
     light: list  # for each frame, how strongly the burst lights the town, 0-15
     centre_row: int  # the row of tiles where it bursts
+    explodes: bool = True  # with a dazzling flash, embers and smoke
 
 
 @dataclass
@@ -140,6 +141,15 @@ def peony():
     return Shape("PEONY", mirrored(half), levels_table(124, start, life, 50, 108, rng), light_table(124, 1.0), centre_y // 8)
 
 
+def salute():
+    """The peony's tiles, burning twice as fast, so that the finale can fire more often."""
+    rng = random.Random(12)
+    slow = peony()
+    start = [0, 0, 1, 1, 2, 3, 4, 5, 7, 9, 12, 15, 19, 24]
+    life = [9 + round(0.23 * i * i) for i in range(STEPS)]
+    return Shape("SALUTE", slow.picture, levels_table(74, start, life, 28, 68, rng), light_table(74, 1.0, fade=34), slow.centre_row)
+
+
 def pompom():
     """A small one, for bursts far away and for filling gaps."""
     rng = random.Random(9)
@@ -165,7 +175,7 @@ def willow():
         speed = rng.uniform(3.1, 3.75) * (1 if i < 11 else 0.62)
         sparks.append(Spark(math.cos(angle) * speed, math.sin(angle) * speed, 0.062, 0.05 + rng.uniform(-0.005, 0.005)))
     moments = moments_for(sparks[7], last)
-    trace(half, sparks, centre_y, moments, lambda step: 2 if step < 4 else 1, rng, lambda step: 1 if step < 10 else 0.75)
+    trace(half, sparks, centre_y, moments, rng=rng, density=lambda step: 0.85 if step < 10 else 0.75)
     for spark in sparks:
         for _ in range(7):
             x, y = spark.at(rng.uniform(40, last))
@@ -341,5 +351,46 @@ def fountain():
     return Shape("FOUNTAIN", mirrored(half), levels_table(130, start, life, 24, 120, rng), light_table(130, 0.75, fade=40), base // 8)
 
 
+def smoke():
+    """What is left after the finale: thin sheets of smoke, stretched by the wind. Here the numbers
+    are how thick it is."""
+    rng = random.Random(5)
+    width, height = 128, 48
+
+    def layer(step_x, step_y):
+        points = {}
+
+        def at(x, y):
+            gx, gy, fx, fy = x // step_x, y // step_y, x % step_x / step_x, y % step_y / step_y
+            fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
+            corner = lambda cx, cy: points.setdefault((cx, cy), rng.random())
+            top = corner(gx, gy) * (1 - fx) + corner(gx + 1, gy) * fx
+            bottom = corner(gx, gy + 1) * (1 - fx) + corner(gx + 1, gy + 1) * fx
+            return top * (1 - fy) + bottom * fy
+
+        return at
+
+    broad, middle, fine = layer(44, 13), layer(19, 6), layer(8, 3)
+    picture = blank(width, height)
+    for y in range(height):
+        for x in range(width):
+            edge = min(1, x / 30, (width - 1 - x) / 30, y / 12, (height - 1 - y) / 12)
+            thickness = (0.55 * broad(x, y + x // 9) + 0.3 * middle(x, y + x // 9) + 0.15 * fine(x, y)) * edge - 0.3
+            if rng.random() < 1.9 * thickness:
+                picture[y][x] = max(1, min(STEPS, round(thickness * 34 + rng.uniform(-2, 2))))
+    table = []
+    for frame in range(400):
+        row = [0]
+        for i in range(1, 16):
+            appears, leaves = 5 + (STEPS - i) * 4, 160 + i * 15
+            strength = min(1, max(0, (frame - appears) / 50)) * min(1, max(0, (leaves - frame) / 90))
+            row.append(round((9 + 0.6 * i) * strength))
+        table.append(row)
+    return Shape("SMOKE_CLOUD", picture, table, [0] * 400, 3, explodes=False)
+
+
 def all_shapes():
-    return [peony(), pompom(), willow(), ring(), palm(), crossette(), heart(), glitter(), fountain()]
+    shapes = [peony(), salute(), pompom(), willow(), ring(), palm(), crossette(), heart(), glitter(), fountain(), smoke()]
+    for shape in shapes:
+        shape.levels[-1] = [0] * 16
+    return shapes

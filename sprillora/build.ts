@@ -61,7 +61,7 @@ export async function buildRom(change = (source: string) => source) {
     },
   });
   if (!result.ok || !result.binary) {
-    const errors = result.log.split("\n\nAnalyzing compilation unit")[0];
+    const errors = result.log.split("Analyzing compilation unit")[0];
     throw new Error(`Compiling failed (${result.stage}):\n${errors}`);
   }
   const warnings = result.log.split("\n").filter((line: string) => /(main\.c|show\.h|art\.h):\d+.*warning/.test(line));

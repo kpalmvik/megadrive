@@ -295,13 +295,13 @@ def rocket_reflection():
 BRIGHTEN = 14
 
 
-def halo(radius):
+def halo(size, radius):
     """A quarter of the glare around a new burst. The other three are mirrored."""
     rng = random.Random(3)
-    canvas = Canvas(32, 32)
-    for y in range(32):
-        for x in range(32):
-            distance = math.hypot(31.5 - x, 31.5 - y)
+    canvas = Canvas(size, size)
+    for y in range(size):
+        for x in range(size):
+            distance = math.hypot(size - 0.5 - x, size - 0.5 - y)
             if rng.random() < max(0, 1.1 - distance / radius) ** 1.3:
                 canvas.dot(x, y, BRIGHTEN)
     return canvas.rows
@@ -317,3 +317,33 @@ def reflection(harbour, lines):
             if rng.random() < ((y - solid) / (lines - solid)) ** 0.8 * 1.15:
                 rows[y][x : x + 16] = [0] * 16
     return rows
+
+
+def sparkler(seed):
+    """The end of the sparkler that writes the title."""
+    rng = random.Random(seed)
+    canvas = Canvas(16, 16)
+    for _ in range(11):
+        angle, length = rng.uniform(0, 2 * math.pi), rng.uniform(3, 7.5)
+        canvas.line(7.5, 7.5, 7.5 + math.cos(angle) * length, 7.5 + math.sin(angle) * length, EMBER)
+    canvas.ellipse(8, 8, 2.6, 2.6, WHITE_HOT)
+    return canvas.rows
+
+
+def spark(rows):
+    canvas = Canvas(8, 8)
+    canvas.text(3, 3, rows, {"w": WHITE_HOT, "e": EMBER})
+    return canvas.rows
+
+
+def puff(density):
+    """Half a puff of smoke. The other half is mirrored."""
+    rng = random.Random(19)
+    canvas = Canvas(24, 32)
+    clouds = ((23, 15, 12), (15, 18, 9), (18, 10, 8), (7, 19, 6))
+    for y in range(32):
+        for x in range(24):
+            thickness = max(max(0, 1 - math.hypot(x - cx, y - cy) / r) for cx, cy, r in clouds)
+            if rng.random() < density * thickness**0.7:
+                canvas.dot(x, y, SMOKE)
+    return canvas.rows

@@ -106,6 +106,19 @@ def crackle(rng):
     return with_echoes(out, [(0.21, 0.22, 1500)])
 
 
+def sparkler(rng):
+    seconds = 3.6
+    hiss = resonator(noise(rng, int(seconds * RATE)), 4200, 2500)
+    out = [3 * h * min(1, i / 1500) * (1 - i / len(hiss)) ** 0.6 for i, h in enumerate(hiss)]
+    t = 0.05
+    while t < seconds - 0.3:
+        size, start = rng.uniform(0.2, 0.9), int(t * RATE)
+        for i in range(90):
+            out[start + i] += size * math.exp(-900 * i / RATE) * rng.uniform(-1, 1)
+        t += rng.expovariate(38)
+    return out
+
+
 def voices(rng, seconds, count, pitch, formants, breath, swell):
     """Many people making the same sound, each at their own pitch and moment."""
     ts = times(seconds)
@@ -149,3 +162,4 @@ save("whistle.wav", whistle(random.Random(3)), 0.4)
 save("crackle.wav", crackle(random.Random(4)), 0.6)
 save("ooh.wav", ooh(random.Random(5)), 0.42)
 save("cheer.wav", cheer(random.Random(6)), 0.6)
+save("sparkler.wav", sparkler(random.Random(7)), 0.4)
