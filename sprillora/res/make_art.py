@@ -59,9 +59,10 @@ array("u16", "CHEERING_CROWD_MAP", cheering)
 report("Crowd", before)
 
 names(colours.SCHEMES)
-tables_of_colours("glowColours", {name: colours.ramp(stops) for name, stops in colours.SCHEMES.items()}, 32)
+cooling = {name: colours.ramp(stops) for name, stops in colours.COOLING.items()}
+tables_of_colours("glowColours", {name: cooling[outside] + cooling[core] for name, (outside, core, _) in colours.SCHEMES.items()}, 64)
 for part in colours.LIT_PARTS:
-    tables_of_colours(f"{part.lower()}Light".replace("_glow", "Glow"), {name: colours.light_ramp(part, tint) for name, tint in colours.TINTS.items()}, 16)
+    tables_of_colours(f"{part.lower()}Light".replace("_glow", "Glow"), {name: colours.light_ramp(part, tint) for name, (_, _, tint) in colours.SCHEMES.items()}, 16)
 array("u16", "TOWN_COLOURS", [colours.colour(c) for c in colours.TOWN])
 
 shapes = bursts.all_shapes()

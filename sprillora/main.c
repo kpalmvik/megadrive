@@ -195,10 +195,15 @@ static void launchRocket(s16 toX, s16 toY) {
         }
 }
 
+// The fountains start from the raft, so they need no rocket.
+static bool risesByRocket(const Firework *firework) {
+    return firework->row < HORIZON_ROW - 2;
+}
+
 static void followTheShow(void) {
     if (nextLaunch < FIREWORKS && clock + FLIGHT_FRAMES >= show[nextLaunch].frame) {
         const Firework *firework = &show[nextLaunch++];
-        launchRocket(firework->column * 8, firework->row * 8 + 4);
+        if (risesByRocket(firework)) launchRocket(firework->column * 8, firework->row * 8 + 4);
     }
     if (nextPrepare < FIREWORKS && clock + FRAMES_TO_PREPARE >= show[nextPrepare].frame) prepareBurst(&show[nextPrepare++]);
     while (nextBurst < FIREWORKS && clock >= show[nextBurst].frame) {

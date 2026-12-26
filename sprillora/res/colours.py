@@ -7,12 +7,28 @@ Colours here are (red, green, blue), 0-7.
 SKY = (0, 0, 2)
 
 # How a glowing pixel cools. Level 31 is white hot, and 1 is almost out.
-SCHEMES = {
-    "RED": [(1, (1, 0, 2)), (8, (3, 0, 1)), (18, (7, 0, 0)), (26, (7, 3, 1)), (31, (7, 7, 7))],
+COOLING = {
+    "red": [(1, (1, 0, 2)), (8, (3, 0, 1)), (18, (7, 0, 0)), (26, (7, 3, 1)), (31, (7, 7, 7))],
+    "gold": [(1, (1, 0, 2)), (8, (3, 1, 0)), (18, (6, 3, 0)), (26, (7, 5, 1)), (31, (7, 7, 6))],
+    "green": [(1, (0, 1, 2)), (8, (0, 3, 1)), (18, (1, 6, 1)), (26, (4, 7, 2)), (31, (7, 7, 7))],
+    "blue": [(1, (0, 0, 3)), (8, (0, 1, 5)), (18, (1, 3, 7)), (26, (3, 6, 7)), (31, (7, 7, 7))],
+    "violet": [(1, (1, 0, 3)), (8, (3, 0, 4)), (18, (6, 1, 7)), (26, (7, 4, 7)), (31, (7, 7, 7))],
+    "silver": [(1, (1, 1, 2)), (8, (2, 2, 3)), (18, (5, 5, 6)), (24, (7, 7, 7)), (31, (7, 7, 7))],
+    "red to blue": [(1, (0, 0, 3)), (9, (0, 1, 6)), (14, (3, 0, 5)), (19, (7, 0, 1)), (26, (7, 3, 1)), (31, (7, 7, 7))],
+    "gold to green": [(1, (0, 1, 2)), (9, (0, 4, 1)), (14, (3, 6, 0)), (20, (7, 5, 0)), (26, (7, 6, 2)), (31, (7, 7, 7))],
 }
 
-# The colour each firework throws on the town.
-TINTS = {"RED": (7, 2, 1)}
+# Each scheme: how it cools, how its core cools and the colour it throws on the town.
+SCHEMES = {
+    "RED": ("red", "gold", (7, 2, 1)),
+    "GOLD": ("gold", "silver", (7, 4, 1)),
+    "GREEN": ("green", "violet", (2, 7, 2)),
+    "BLUE": ("blue", "gold", (2, 4, 7)),
+    "VIOLET": ("violet", "green", (6, 2, 7)),
+    "SILVER": ("silver", "red", (6, 6, 7)),
+    "RED_TO_BLUE": ("red to blue", "silver", (6, 2, 4)),
+    "GOLD_TO_GREEN": ("gold to green", "red", (5, 6, 1)),
+}
 
 # The parts of the town that catch the light: their colour in the dark, how much of the light they
 # take up, and how bright a burst has to be before it shows.
