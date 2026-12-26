@@ -3,6 +3,7 @@ import { ROCK_BYTES, ROCK_COUNT } from "./pilot.ts";
 
 const THEME_FRAMES_PER_BAR = 96;
 export const CLIMAX_STARTS = (4 + 5 * 8) * THEME_FRAMES_PER_BAR;
+export const THEME_ENDS = CLIMAX_STARTS + 8 * THEME_FRAMES_PER_BAR;
 
 export const steer = (from: number, to: number): Buttons => ({ left: to < from - 1, right: to > from + 1 });
 export const towed = (game: Console) => game.u16("probeTowedCount");
@@ -44,7 +45,7 @@ export function chaseParcel(game: Console) {
 }
 
 export function playUntil(game: Console, isDone: () => boolean, playFrame = () => chaseParcel(game)) {
-  for (let frame = 0; frame < 5000; frame++) {
+  for (let frame = 0; frame < 6000; frame++) {
     if (isDone()) return;
     playFrame();
   }

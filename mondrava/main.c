@@ -153,6 +153,7 @@ enum { ORDERED_PARCEL, STRAY_PARCEL, FALLING_COUNT = STRAY_PARCEL + STRAYS_MAX }
 #define CATCH_CHANNEL SOUND_PCM_CH2
 #define CUT_CHANNEL SOUND_PCM_CH3
 #define DELIVERY_CHANNEL SOUND_PCM_CH2
+#define OTHER_DELIVERY_CHANNEL SOUND_PCM_CH3
 
 enum
 {
@@ -930,15 +931,21 @@ static void playCatchSound(void)
     XGM2_playPCM((const u8*) sfx_catch, sizeof(sfx_catch), CATCH_CHANNEL);
 }
 
+// A cut must be heard, so it has a higher priority than SGDK's usual 6. Until it has played to
+// its end, the driver turns down everything else on the same channel.
+#define CUT_PRIORITY 7
 static void playCutSound(void)
 {
-    XGM2_playPCM((const u8*) sfx_cut, sizeof(sfx_cut), CUT_CHANNEL);
+    XGM2_playPCMEx((const u8*) sfx_cut, sizeof(sfx_cut), CUT_CHANNEL, CUT_PRIORITY, FALSE, FALSE);
 }
 
-static void playDeliverySound(bool isOrdered)
+// Parcels arrive faster than the sound is over, so every other one plays on the other channel.
+// On a single channel, each sound would chop off the one before.
+static void playDeliverySound(u16 number, bool isOrdered)
 {
-    if (isOrdered) XGM2_playPCM((const u8*) sfx_deliver, sizeof(sfx_deliver), DELIVERY_CHANNEL);
-    else XGM2_playPCM((const u8*) sfx_dump, sizeof(sfx_dump), DELIVERY_CHANNEL);
+    SoundPCMChannel channel = number % 2 == 0 ? DELIVERY_CHANNEL : OTHER_DELIVERY_CHANNEL;
+    if (isOrdered) XGM2_playPCM((const u8*) sfx_deliver, sizeof(sfx_deliver), channel);
+    else XGM2_playPCM((const u8*) sfx_dump, sizeof(sfx_dump), channel);
 }
 
 static void playStampSound(void)
@@ -2717,7 +2724,7 @@ static void dropParcels(Handover* handover, const Order* order, Rope* rope)
         s16 orderSlot = tickOff(handover, order, parcel->kind);
         handover->dropped[handover->droppedCount++] = (DroppedParcel) { .x = place.x, .y = place.y, .kind = parcel->kind };
         handover->arrived[handover->arrivedCount++] = (Arrival) { .kind = parcel->kind, .orderSlot = orderSlot };
-        playDeliverySound(orderSlot != NOT_ORDERED || !hasOrder(order));
+        playDeliverySound(i, orderSlot != NOT_ORDERED || !hasOrder(order));
         parcel->kind = NO_PARCEL;
     }
 }
@@ -2853,6 +2860,7 @@ static void drawNoteRow(const Delivery* delivery, u16 row)
 
 static void showNextFrame(Stars* stars)
 {
+    probeMusicTime = XGM2_getElapsed();
     moveStars(stars, 0);
     sendSprites();
     SYS_doVBlankProcess();
@@ -2888,6 +2896,24 @@ static void drawArrival(u16 kind, u16 slot, u16 row)
     drawBigParcel(PAL0, kind, NOTE_LEFT_COLUMN + NOTE_PARCELS_COLUMN + slot * BIG_PARCEL_SIDE_TILES, noteBackgroundRow(row));
 }
 
+// The stamp is there long enough to laugh at before the tune is over. Otherwise the tune would
+// start again, only to be cut off by the next flight.
+#define THEME_END THEME_PART_START(THEME_PART_COUNT)
+#define FADE_FRAMES 16
+#define SHORTEST_LOOK_FRAMES 160
+#define LAST_STAMP_BAR ((THEME_END - FADE_FRAMES - SHORTEST_LOOK_FRAMES - THEME_INTRO_FRAMES) / THEME_FRAMES_PER_BAR)
+#define LAST_STAMP_TIME (THEME_INTRO_FRAMES + LAST_STAMP_BAR * THEME_FRAMES_PER_BAR)
+#define STAMP_FALL_FRAMES 8
+
+// The more you bring, the faster it's counted, but always in time with the music.
+static u16 framesPerArrival(u16 arrivals)
+{
+    static const u8 paces[] = { THEME_FRAMES_PER_BEAT / 2, THEME_FRAMES_PER_BEAT / 4, THEME_FRAMES_PER_BEAT / 6 };
+    s16 framesLeft = LAST_STAMP_TIME - STAMP_FALL_FRAMES - (s16) XGM2_getElapsed();
+    for (u16 i = 0; i < sizeof(paces); i++) if (arrivals * paces[i] <= framesLeft) return paces[i];
+    return THEME_FRAMES_PER_BEAT / 8;
+}
+
 // One at a time, in time with the music. What nobody ordered is a bonus, and there can be
 // several rows of it.
 static void showArrivals(Stars* stars, const Delivery* delivery)
@@ -2896,6 +2922,7 @@ static void showArrivals(Stars* stars, const Delivery* delivery)
     u16 firstRow = wasOrdered ? BONUS_ROW : ONLY_ARRIVED_ROW;
     u16 bonusCount = 0;
     waitForMusic(stars, nextMusicTime(THEME_FRAMES_PER_BEAT));
+    u16 pace = framesPerArrival(delivery->arrivedCount);
     for (u16 i = 0; i < delivery->arrivedCount; i++)
     {
         u16 kind = delivery->arrived[i].kind;
@@ -2907,8 +2934,8 @@ static void showArrivals(Stars* stars, const Delivery* delivery)
             drawArrival(kind, bonusCount % NOTE_SLOTS, firstRow + bonusCount / NOTE_SLOTS * BIG_PARCEL_SIDE_TILES);
             bonusCount++;
         }
-        playDeliverySound(isOrdered || !wasOrdered);
-        waitForMusic(stars, nextMusicTime(THEME_FRAMES_PER_BEAT / 2));
+        playDeliverySound(i, isOrdered || !wasOrdered);
+        waitForMusic(stars, nextMusicTime(pace));
     }
 }
 
@@ -2924,7 +2951,6 @@ static void placeStamp(u16 firstSprite, u16 firstTile, u16 columns, u16 rows, s1
 }
 
 // The stamp falls faster and faster, and then everything shakes.
-#define STAMP_FALL_FRAMES 8
 #define STAMP_SHAKE_FRAMES 12
 #define STAMP_FLASH_FRAMES 2
 static void slamStamp(Stars* stars, u16 firstSprite, u16 firstTile, u16 columns, u16 rows, s16 y)
@@ -2961,10 +2987,6 @@ static void stampDelivered(Stars* stars, bool hasArrived)
     slamStamp(stars, ELSEWHERE_SPRITES, ELSEWHERE_STAMP_TILES, ELSEWHERE_STAMP_COLUMNS, ELSEWHERE_STAMP_ROWS, ELSEWHERE_Y);
 }
 
-// Long enough to laugh at, and if possible until the music has played its last part.
-#define SHORTEST_LOOK_FRAMES 160
-#define THEME_END THEME_PART_START(THEME_PART_COUNT)
-#define FADE_FRAMES 16
 static void showDeliveryNote(Stars* stars, const Delivery* delivery)
 {
     hideSprites(0, SPRITE_COUNT);
@@ -3058,7 +3080,7 @@ static void rainParcels(Stars* stars, const Pile* pile)
             {
                 landed++;
                 drawBigParcel(PILE_PALETTE, pile->kinds[i], place.x / BLOCK_SIZE, place.y / BLOCK_SIZE);
-                playDeliverySound(TRUE);
+                playDeliverySound(landed, TRUE);
                 setSparkle(TOWED_MAX * landed / PILE_MAX);
             }
             else VDP_setSprite(RAIN_SPRITES + i % RAIN_MAX, place.x, min(y, place.y), SPRITE_SIZE(BIG_PARCEL_SIDE_TILES, BIG_PARCEL_SIDE_TILES), TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, BIG_PARCEL_TILES + pile->kinds[i] * TILES_PER_BIG_PARCEL));
