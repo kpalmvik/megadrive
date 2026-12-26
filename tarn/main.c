@@ -324,7 +324,7 @@ static void addRing(s16 x, s16 y) {
 }
 
 static void addStrokeRing(const Boat *boat) {
-    addRing(pixel(boat->x) - (boat->facesLeft ? -12 : 12), pixel(boat->y) + 3);
+    addRing(pixel(boat->x) + (boat->facesLeft ? -9 : 9), pixel(boat->y) + 6);
 }
 
 static void breakTheWater(void) {
@@ -342,7 +342,7 @@ static u16 powerAfter(u16 rest) {
 
 static void takeStroke(u16 pad) {
     strokePower = powerAfter(you.rest);
-    if (you.rest < SPLASH) addRing(pixel(you.x) + 12, pixel(you.y) + 2);
+    if (you.rest < SPLASH) addRing(pixel(you.x) - 12, pixel(you.y) + 2);
     if (pad & BUTTON_LEFT) you.facesLeft = TRUE;
     if (pad & BUTTON_RIGHT) you.facesLeft = FALSE;
     const s16 push = ((s32)FULL_PUSH * strokePower + FULL_POWER / 2) / FULL_POWER;
@@ -731,9 +731,24 @@ static void drawReflection(s16 x, s16 y, u16 tile, bool facesLeft) {
     }
 }
 
+typedef enum { REACH, PULL, FINISH, HOLD_OARS_UP } Pose;
+
+static Pose poseOf(const Boat *boat) {
+    if (boat->rest < SECONDS(0.15)) return REACH;
+    if (boat->rest < SECONDS(0.45)) return PULL;
+    return boat->rest < SECONDS(0.9) ? FINISH : HOLD_OARS_UP;
+}
+
 static u16 rowingTile(const Boat *boat) {
-    const u16 pose = boat->rest < SECONDS(0.15) ? 0 : boat->rest < SECONDS(0.45) ? 1 : boat->rest < SECONDS(0.9) ? 2 : 3;
-    return ROWING_TILE + pose * BOAT_TILES;
+    return ROWING_TILE + poseOf(boat) * BOAT_TILES;
+}
+
+// The near oar reaches further down than the boat's own sprites do.
+static void drawBlade(const Boat *boat, s16 x, s16 y) {
+    static const u16 tiles[] = {BLADE_0_TILE, BLADE_1_TILE, BLADE_2_TILE};
+    const Pose pose = poseOf(boat);
+    if (pose == HOLD_OARS_UP) return;
+    addSprite(x - 12, y + 2, SPRITE_SIZE(3, 1), TILE_ATTR(THINGS, FALSE, FALSE, boat->facesLeft) + tiles[pose]);
 }
 
 static void drawRings(void) {
@@ -774,6 +789,7 @@ static void drawOther(void) {
     } else {
         const bool isNear = chapter > APPROACH || abs(pixel(other.x) - pixel(you.x)) < OUT_OF_THE_MIST;
         if (!isNear) drawMistAround(x, y);
+        if (isNear) drawBlade(&other, x, y);
         drawBoat(x, y, isNear ? otherTile() : SMUDGE_TILE, other.facesLeft);
     }
 }
@@ -829,6 +845,7 @@ static void drawSprites(void) {
     const s16 x = pixel(you.x) - camera, y = pixel(you.y);
     if (place == LAKE) drawTheLight();
     if (place == SEA && y < pixel(other.y)) drawOther();
+    drawBlade(&you, x, y);
     drawBoat(x, y, rowingTile(&you), you.facesLeft);
     if (place == SEA && y >= pixel(other.y)) drawOther();
     if (place == LAKE) drawJetty();

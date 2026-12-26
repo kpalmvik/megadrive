@@ -193,7 +193,7 @@ Keep the core and the recordings outside the repo, or delete them afterwards.
 - All three have only run in one emulator, Genesis Plus GX. They're untested in others and on real hardware.
 - Sprillora runs a sixth slower on 50 Hz European consoles, and it has no music.
 - The build can't import images yet, only music and WAV files. It also compiles only `main.c`.
-- Tarn has no title, only its first screen, and the five stretches between the lake and the sea are missing. Nobody has playtested it yet.
+- Tarn has no title, only its first screen, and the five stretches between the lake and the sea are missing. Only its owner has playtested it so far.
 - The rope doesn't affect how the ship flies, only how high up the screen it is.
 - The song is still titled "Catch the Coins", from when you caught coins.
 

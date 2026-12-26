@@ -170,6 +170,12 @@ Kristofer rowed the way anyone would at first: quickly. The boat hardly moved, t
 
 A view from behind the boat was suggested, with up to row and left and right to steer. Kristofer chose to keep the side view.
 
+### What the third playtest changed
+
+- **The oars were missing.** They were hidden behind the hull from the start. Now both are pulled together, are held out of the water during the glide, and leave the ring where the blade dips in.
+
+Kristofer also suggested the Wind Down in the Balance app as inspiration. It combines [eye movement and tapping](https://themindcompany.com/blog/bilateral-stimulation) with controlled breathing. Three ways to use it were considered: left and right as one oar each, with every note in that ear, a light that sways from side to side while you rest, and a light that swells and fades like a slow breath. The controls stay as they are, and the breathing waits.
+
 ### Trying it on people
 
 Build with `npm run build` in `tarn/`, hand over `tarn.html` and say nothing. `npm run build 1` and `npm run build 3` make the water start to clear after one or three seconds instead of 1.8.

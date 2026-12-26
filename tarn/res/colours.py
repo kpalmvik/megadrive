@@ -30,7 +30,7 @@ def broken(skies, shore, trees_behind):
 def boat(shade, smudge, smudge_faint):
     dim = lambda *c: tuple(v * shade for v in c)
     return palette(BOATS, outline=dim(0, 0, 1), hull_dark=dim(2, 1, 2), hull=dim(4, 3, 3), coat_dark=dim(1, 2, 3), coat=dim(2, 3, 5), coat_band=dim(6, 6, 6),
-                   skin=dim(5, 4, 4), hood=dim(2, 3, 4), oar=dim(5, 4, 4), flame=(7, 7, 4), glow=(7, 4, 1), ring=dim(6, 6, 7), ring_faint=dim(4, 4, 6),
+                   skin=dim(5, 4, 4), hood=dim(2, 3, 4), oar=dim(6, 4.9, 3.2), flame=(7, 7, 4), glow=(7, 4, 1), ring=dim(6, 6, 7), ring_faint=dim(4, 4, 6),
                    smudge=smudge, smudge_faint=smudge_faint)
 
 

@@ -56,6 +56,7 @@ sprites |= {f"STREAK_{i}": boat.lantern_streak(i) for i in range(3)}
 sprites |= {f"FAR_LIGHT_{i}": boat.lantern_streak(i, 0.55) for i in range(3)}
 sprites |= {"GLOW": boat.glow()}
 sprites |= {f"RING_{i}": boat.ring(radius) for i, radius in enumerate((4, 8, 12, 15))}
+sprites |= {f"BLADE_{i}": rows for i, rows in enumerate(boat.blades())}
 for name, rows in sprites.items():
     constant(f"{name}_TILE", tiles.add_sprite(rows))
 print(f"{'Sprites':>14}: {len(tiles.rows) - before:4} tiles")

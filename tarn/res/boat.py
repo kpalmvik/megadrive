@@ -11,12 +11,35 @@ FLAME, GLOW, RING, RING_FAINT, SMUDGE, SMUDGE_FAINT = range(10, 16)
 
 WIDTH, HEIGHT = 48, 32
 KEEL = 31
+BLADE_X, BLADE_WIDTH = 12, 24
+
+# How far the rower leans back, and where the near and the far blade are.
+REACH = (-4, (33, 36), (35, 17))
+PULL = (0, (25, 37), (26, 18))
+FINISH = (5, (15, 36), (9, 18))
+GLIDE = (1, (29, 29), (33, 15))
 
 
-def boat(lean, blade_x, blade_y, old=False):
+def hands(lean):
+    return 17 + lean * 0.8, 17
+
+
+def oar(canvas, hand, rowlock, blade):
+    canvas.line(*hand, *rowlock, OAR)
+    canvas.line(*rowlock, *blade, OAR)
+    x, y = blade
+    canvas.line(x - 2, y, x + 2, y, OAR, 2)
+
+
+def near_oar(canvas, lean, blade):
+    oar(canvas, hands(lean), (22, 22), blade)
+
+
+def boat(lean, near_blade, far_blade, old=False):
     """You, on your way to the right. A rower sits with their back to where they are going.
     The old rower has the same boat and the same coat, but the hood is down."""
     canvas = Canvas(WIDTH, HEIGHT)
+    oar(canvas, hands(lean), (22, 20), far_blade)
     hips, shoulder = (24, 22), (24 + lean, 12)
     canvas.line(29, 23, 18, 22, COAT_DARK, 4)
     canvas.line(*hips, *shoulder, COAT, 9)
@@ -32,10 +55,7 @@ def boat(lean, blade_x, blade_y, old=False):
     else:
         canvas.ellipse(*head, 4.6, 4.8, HOOD)
         canvas.box(head[0] - 4, head[1] - 1, 2, 3, SKIN)
-    hand = (17 + lean * 0.8, 17)
-    canvas.line(shoulder[0] - 1, shoulder[1] + 1, *hand, COAT_DARK, 3)
-    canvas.line(*hand, blade_x, blade_y, OAR)
-    canvas.line(blade_x - 2, blade_y - 1, blade_x + 2, blade_y + 1, OAR, 2)
+    canvas.line(shoulder[0] - 1, shoulder[1] + 1, *hands(lean), COAT_DARK, 3)
     for y in range(22, KEEL + 1):
         depth = (y - 22) / (KEEL - 22)
         left, right = 3 + 6 * depth**1.6, 45 - 9 * depth**1.4
@@ -49,12 +69,23 @@ def boat(lean, blade_x, blade_y, old=False):
     canvas.box(41, 14, 2, 4, FLAME)
     canvas.dot(40, 15, GLOW)
     canvas.dot(43, 15, GLOW)
+    near_oar(canvas, lean, near_blade)
     return canvas.rows
 
 
 def rowing(old=False):
-    """Reach forward, pull, lift the oar out, and rest while the boat glides."""
-    return [boat(-4, 34, 27, old), boat(0, 24, 29, old), boat(5, 12, 28, old), boat(1, 18, 22, old)]
+    """Reach forward, pull, finish the stroke, and hold the oars out of the water while the boat glides."""
+    return [boat(*pose, old) for pose in (REACH, PULL, FINISH, GLIDE)]
+
+
+def blades():
+    """The part of the near oar that reaches below the keel, for the three poses where it's in the water."""
+    pictures = []
+    for lean, near_blade, _ in (REACH, PULL, FINISH):
+        canvas = Canvas(WIDTH, HEIGHT + 8)
+        near_oar(canvas, lean, near_blade)
+        pictures.append([row[BLADE_X : BLADE_X + BLADE_WIDTH] for row in canvas.rows[HEIGHT:]])
+    return pictures
 
 
 FURTHER_AWAY = [
@@ -99,7 +130,7 @@ def sun():
 def smudge():
     """All the mist lets you see of the other boat: one colour, and no details."""
     canvas = Canvas(WIDTH, HEIGHT)
-    canvas.rows = [[SMUDGE if colour else 0 for colour in row] for row in boat(1, 18, 22)]
+    canvas.rows = [[SMUDGE if colour else 0 for colour in row] for row in boat(*GLIDE)]
     return canvas.rows
 
 
