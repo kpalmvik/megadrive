@@ -107,7 +107,7 @@ The same ROM, frames and buttons give the same files, byte for byte. If neither 
 ### Tarn
 
 - **Time is counted in 300ths of a second**, not frames, so that 50 Hz consoles row equally fast. Add `tick` per frame and write durations with `SECONDS()`.
-- **All art is in video memory at once**, 1,417 tiles of about 1,425. Another place needs its own tiles loaded, in the dark between two places.
+- **Each place loads its own tiles** in the dark, after the ones both places share. About 1,425 fit in all. The lake uses 979 and the sea 693. `npm run art` prints the numbers. Don't draw another place's tiles, because the numbers point at something else there.
 - **`FIRST_PLACE` and `FIRST_CHAPTER` in `main.c` are where the tests cut in.** `buildRom` replaces them to start at sea or after the duet.
 - **The lake and the sea have different rules for now.** `clarity` is how brightly the lake glows, but how still the sea is. The lake is a prototype, see "What the fourth playtest changed" in the design.
 - **Don't load a sound driver.** The 68000 keeps the sound processor's bus so that it can play the FM chip itself.

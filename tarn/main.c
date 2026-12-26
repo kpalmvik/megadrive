@@ -1081,8 +1081,10 @@ static void arriveAt(Place next) {
     unrest = 0;
     clarity = place == LAKE ? 0 : FULL_CLARITY;
     if (place == LAKE) {
+        VDP_loadTileData(lakeTiles, TILE_USER_INDEX + FIRST_TILE_OF_A_PLACE, LAKE_TILES, DMA);
         drawLake();
     } else {
+        VDP_loadTileData(seaTiles, TILE_USER_INDEX + FIRST_TILE_OF_A_PLACE, SEA_TILES, DMA);
         drawSea();
         chapter = FIRST_CHAPTER;
         anchorX = START_X;
@@ -1096,7 +1098,7 @@ static void arriveAt(Place next) {
 static void setUp(void) {
     VDP_setEnable(FALSE);
     VDP_setScrollingMode(HSCROLL_LINE, VSCROLL_PLANE);
-    VDP_loadTileData(artTiles, TILE_USER_INDEX, ART_TILE_COUNT, DMA);
+    VDP_loadTileData(sharedTiles, TILE_USER_INDEX, SHARED_TILES, DMA);
     tick = IS_PAL_SYSTEM ? 6 : 5;
     splashVolume = SILENCE;
     PSG_setNoise(PSG_NOISE_TYPE_WHITE, PSG_NOISE_FREQ_CLOCK8);
@@ -1158,8 +1160,10 @@ int main(bool hard) {
         probeDawn = dawn;
         probeTilt = tilt;
         probeLateFrames += vtimer - lastFrame - 1;
-        if (place == LAKE && hasLeftTheLake()) arriveAt(SEA);
-        else if (place == SEA && chapter < LETTING_GO && darkness && probeFrame % 16 == 0) darkness--;
+        if (place == LAKE && hasLeftTheLake()) {
+            arriveAt(SEA);
+            SYS_doVBlankProcess(); // loading takes most of a frame, so begin with a whole one
+        } else if (place == SEA && chapter < LETTING_GO && darkness && probeFrame % 16 == 0) darkness--;
         lastFrame = vtimer;
     }
 }
