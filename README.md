@@ -8,13 +8,13 @@ There is one game, the beginning and end of another, and one tech demo.
 
 ![The title MONDRAVA in large pink, orange and yellow letters on a starry night sky, with PRESS START below](mondrava/title.png)
 
-![A small patched-up freighter flying between grey rocks in space, towing eight parcels in red, green, yellow and blue on a swinging rope. A picture of a platform in the corner shows that nothing is missing](mondrava/screenshot.png)
+![A small patched-up freighter flying between grey rocks in space, towing eight parcels in red, green, yellow and blue on a swinging rope. It's about to fly over a dock with a striped hatch at the right edge of the screen. A picture of a platform in the corner shows that nothing is missing](mondrava/screenshot.png)
 
 [Mondrava's gameplay](docs/mondrava-gameplay.md) describes the game it's meant to become, which is quite different from what you can play today.
 
 **[Tarn](tarn/)** is a quiet journey by rowing boat. You follow another boat through the mist, and can only see its lantern in still water. Each stroke takes you closer and breaks up the reflection. So far there is a forest lake and the last scene, about five minutes in all.
 
-![A rowing boat with a hooded rower by a jetty at dusk. The forest, a house with lit windows and the moon are upside down in the water. Another boat is only a grey smudge, but its lantern shines in the water](tarn/title.png)
+![A rowing boat with a hooded rower by a jetty at dusk. The forest, a house with lit windows and the moon are upside down in the water. Another boat is only a pale shape in a patch of mist, but its lantern shines in the water](tarn/title.png)
 
 ![The same lake, darker. The other boat's lantern shines in the water beside some reeds, and the stars are out](tarn/screenshot.png)
 
@@ -56,6 +56,8 @@ On the first flight the rocks shift: each one has its own speed and direction, a
 From the third flight on, you also have to get through customs: a wall across the whole screen with an opening that slides sideways. It starts moving away while your rope is still passing through, and faster in later flights. The ship always has time to reach the opening. Whether the end of your rope does depends on how you got there.
 
 A rock cuts the rope where it hits. The game stops for a moment and shows the rock and everything it takes in white. Then the lost parcels tumble away, still tied together, and the ship sinks back down. If a rock hits the ship, the whole rope is lost, but you fly on.
+
+On the first flight, two small docks slide past along the way, always at the edge farthest from you, and some of the rocks are on their way there too. Each dock has an order of its own, which the corner shows, and takes whatever touches its hatch. You can also skip it and keep your rope. This is part of the same experiment as the shifting rocks.
 
 At the music's climax, after a little more than a minute, the company's platform slides past below you. Steer so that your parcels pass over its hatch. Each one that touches it falls in, and the ones the company ordered are ticked off. Then the ship flies off, and you get to see how the company thinks it went.
 
@@ -164,6 +166,7 @@ Keep the core and the recordings outside the repo, or delete them afterwards.
 - **The FM chip can be played by hand.** Tarn has no music and no sound driver. The 68000 borrows the sound chip and writes each note itself, about ten numbers per stroke. The rest is the chip's own envelope, which rings for ten seconds without any help.
 - **Silence has a last step.** The FM chip's output has only nine bits. A note that fades too slowly gets stuck on the smallest steps and turns into a faint buzz. Fading faster at the end hides it.
 - **The processor can only multiply 16-bit numbers.** One innocent `u32` in Tarn's ripples called a helper routine for every strip of every boat. That and the colour mixing took a quarter of each frame until both were kept to 16 bits.
+- **Rounding is a force.** Tarn's glide started at 244/256 of the push instead of all of it. At one stroke every ten seconds nobody could tell, but at five strokes a second it was a brake, and the boat stood almost still.
 - **Mixed colours take detours.** Each colour has eight steps of red, green and blue. Darkening a grey can turn it green, because the three don't step down together. Yellow light fading into blue water also passes through green, unless it's sent another way.
 - **The limits shape the design.** There is 64 KB of RAM and no floating point hardware. The screen shows at most 80 sprites, 20 on any one line, and only about 7 KB of graphics can be sent per frame. [Designing a game](docs/designing-a-game.md) has the full list, with measured costs.
 

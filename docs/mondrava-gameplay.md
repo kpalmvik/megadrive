@@ -80,6 +80,15 @@ If it's still too easy to sit still, change `rockGap` in `flightPlans`. At 6 ins
 - Parcels keep coming, because you keep handing them over.
 - A cut isn't the end. The loose parcels drift away slowly enough that you have a couple of seconds to swing back and catch them.
 
+**The hatches are built on the first flight, and waiting to be played.** The owner chose what makes you hesitate and what happens to the order:
+
+- **Hatches are hard to reach.** They are small docks at the edge farthest from the ship, so you have to cross the field with your whole rope. While one is near, about one rock in six is on its way to it, besides those aimed at you. You have three seconds from when it appears until it reaches a ship with a full rope.
+- **Each hatch wants something.** The corner shows what the next one has ordered, one parcel at a time, and the platform when you have it all. The hatch takes anything, but the rest is a bonus.
+- Two hatches come 20 seconds apart, and the big platform at the end works as a third. The delivery note adds up all three.
+- When a hatch has passed, what's left on the rope moves up to close the gaps, and the ship sinks back.
+
+A simulated pilot who dodges rocks on the way got most of its parcels into the hatches and was hit 0-2 times per flight. One who flies straight there lost most of its cargo first, with one or two hits per visit. When half of the rocks went for the hatch, that failed almost every time. `ROCKS_PER_ROCK_TO_HATCH` sets how many do.
+
 ### Three alike
 
 *New.* The rope is already like the column in Tetris or Columns: new parcels are added at the bottom, and a cut removes everything below it. So the order can matter:
@@ -177,7 +186,7 @@ Built and played:
 Next, on a single flight, with the journey, customs, music and ending left alone:
 
 6. **Shifting asteroids.** Passed on 26 December 2026. First, because it's the smallest change and goes straight at the driving through the countryside. *Sitting still is a bad idea, and you still know why you were hit.*
-7. **Drop-offs along the way,** and saving cargo that came loose. *You hesitate at a hatch.*
+7. **Drop-offs along the way,** and saving cargo that came loose. The hatches are built, but not judged yet. *You hesitate at a hatch.*
 8. **Three alike become a crate.** *You avoid a parcel on purpose, or cut one off.*
 
 After that, in the order that seems most needed:
@@ -194,8 +203,8 @@ The owner decides whether a step passes. It also helps to hand the controller to
 ## Open questions
 
 - **Is it too much to watch?** Rocks ahead, colours falling and the order on the rope behind you. This is the biggest risk with the new ideas.
-- What makes it worth waiting for a longer rope, instead of handing over at every hatch? Crates may be the answer. If not, a full rope has to be worth more than two half ones.
-- What happens to the order in the corner? Each hatch could want something of its own, or take anything.
+- What makes it worth waiting for a longer rope, instead of handing over at every hatch? We're trying hatches that are hard to reach. Crates may help too. If not, a full rope has to be worth more than two half ones.
+- Does it matter enough whether a hatch gets what it wants? Today you only hear it and see it on the delivery note.
 - Does a flight still need a big handover at the end?
 - What does an empty rope feel like after a ship hit? It mustn't mean waiting for the flight to end.
 - How do shifting rocks and customs go together?
@@ -203,7 +212,7 @@ The owner decides whether a step passes. It also helps to hand the controller to
 
 ## What exists today
 
-This is what the first playtest was about. Of the new ideas, only [shifting asteroids](#shifting-asteroids) have been added since, and only on the first flight.
+This is what the first playtest was about. Of the new ideas, [shifting asteroids](#shifting-asteroids) and [drop-offs along the way](#drop-offs-along-the-way) have been added since, and only on the first flight.
 
 - **The launch,** in time with the drums and different each time. Whatever you touch in the tunnel sticks to the rope.
 - **The rope,** with up to eight parcels, heavy and slow to swing. The ship and the end of the rope catch. What the ship catches slides down the rope and bumps the others. A ninth parcel knocks off the last one.

@@ -1,6 +1,6 @@
 import type { Console } from "./console.ts";
 import { gateOnScreen, type Pilot } from "./pilot.ts";
-import { CLIMAX_STARTS, lost, playUntil, rocksOnScreen } from "./play.ts";
+import { CLIMAX_STARTS, lost, playUntil, rocksOnScreen, whereToGo } from "./play.ts";
 
 const FREEZE_FRAMES_PER_HIT = 10;
 
@@ -10,7 +10,7 @@ export function surveyFlight(game: Console, pilot: Pilot) {
   let [rocksSeen, frames] = [0, 0];
   playUntil(game, () => game.u16("probeMusicTime") >= CLIMAX_STARTS, () => {
     const [hitsBefore, frameBefore] = [game.u16("probeHitCount"), game.u32("probeFrame")];
-    pilot.fly(game.s16("probeParcelX"));
+    pilot.fly(whereToGo(game));
     if (frameBefore > 0 && game.u32("probeFrame") === frameBefore) framesWithoutUpdate++;
     if (gateOnScreen(game)) survey.hitsWithCustoms += game.u16("probeHitCount") - hitsBefore;
     const rocks = rocksOnScreen(game);

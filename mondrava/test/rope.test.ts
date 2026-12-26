@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, test } from "vitest";
 import { buildRom } from "../build.ts";
 import { Console } from "./console.ts";
-import { lost, playUntil, steer, towed, withoutRocks } from "./play.ts";
+import { lost, playUntil, steer, towed, withoutHatches, withoutRocks } from "./play.ts";
 
 const ROPE_LINK_LENGTH = 11;
 const SHIP_START_Y = 200;
@@ -10,7 +10,7 @@ const FIELD_STARTS = 600;
 describe("the rope", () => {
   let game: Console;
   beforeAll(async () => {
-    game = await Console.switchOn(await buildRom(withoutRocks));
+    game = await Console.switchOn(await buildRom((source) => withoutRocks(withoutHatches(source))));
     game.leaveTitleScreen();
   });
 

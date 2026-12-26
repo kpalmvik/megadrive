@@ -16,6 +16,8 @@ function change(source: string, from: RegExp, to: string) {
 
 export const withoutRocks = (source: string) => change(source, /isGateDue \? NO_MORE_ROCKS : flight->musicTime/, "NO_MORE_ROCKS");
 
+export const withoutHatches = (source: string) => change(source, /\.dropOffCount = DROP_OFFS_MAX/, ".dropOffCount = 0");
+
 export const withShortField = (source: string) =>
   change(
     change(source, /#define HANDOVER_TIME .*/, "#define HANDOVER_TIME (THEME_INTRO_FRAMES + 400)"),
@@ -75,7 +77,9 @@ export function rocksOnScreen(game: Console) {
   return tops.filter((y) => y > -16 && y < 224).length;
 }
 
+export const hatchIsNear = (game: Console) => game.u16("probeIsDropOff") === 1;
+
 export function whereToGo(game: Console) {
-  if (game.u16("probeIsHandover")) return game.s16("probeHatchX") + game.u16("probeHatchWidth") / 2 - 4;
+  if (game.u16("probeIsHandover") || hatchIsNear(game)) return game.s16("probeHatchX") + game.u16("probeHatchWidth") / 2 - 4;
   return game.s16("probeParcelX");
 }
