@@ -93,7 +93,7 @@ One playable step at a time. Stop and rethink if a step doesn't pass.
 4. **One whole flight** with an order, a handover and a stamp. *It feels finished, and a missed parcel is your own fault.*
 5. **More flights,** customs and the ending. *The last flight is hard without any new rules.*
 
-Step 2 has about eight rocks on screen. A single rock proves nothing, because cargo follows the ship's path and nearly always clears it. With a full rope in the finished step, a simulated pilot who only protects the ship was hit about 12 times a minute, and one who protects the rope too about once. If it feels too empty or too crowded, change `ROCK_INTERVAL_FRAMES` in `main.c`.
+Step 2 has about eight rocks on screen. A single rock proves nothing, because cargo follows the ship's path and nearly always clears it. With a full rope in the finished step, a simulated pilot who only protects the ship was hit about 12 times a minute, and one who protects the rope too about once. If it feels too empty or too crowded, change `density` in `main.c`.
 
 The owner decides whether a step passes. It also helps to hand the controller to someone new, say nothing, and ask "What just happened?" after their first cut. If they can't answer, make the cut clearer before judging whether the game is fun.
 
@@ -109,11 +109,14 @@ The owner decides whether a step passes. It also helps to hand the controller to
 
 - **The launch,** in time with the drums and different each time. Whatever you touch in the tunnel sticks to the rope.
 - **The rope,** with up to eight parcels, heavy and slow to swing. The ship and the end of the rope catch. What the ship catches slides down the rope and bumps the others. A ninth parcel knocks off the last one.
-- **The parcels,** in all four colours. The colour doesn't matter yet.
-- **The rocks,** at random places, starting once the tunnel is gone. They keep a ship's width away from each other and from the falling parcel. They aren't put together from formations yet and don't follow the music.
+- **The parcels,** in all four colours. A stray one falls past now and then.
+- **The rocks,** in seven formations in random order along a lane that is always clear. They follow the music. A simulated pilot who protects the rope got through three whole flights without a hit, and one who only protects the ship was hit 7-12 times per flight.
+- **The order.** The corner shows what is missing, and that parcel flashes and keeps falling. When nothing is missing, the corner shows the platform.
 - **The cut.** The game freezes for a sixth of a second with the rock and everything it takes in white. Then the lost cargo tumbles away and the ship sinks back down. Each rock only hits once.
 
-There are no orders or platforms, and the flight never ends.
+- **The handover.** The platform slides past at the climax. Its hatch is 64 pixels wide, which is forgiving: only slow, wide swings make you miss. Then the ship flies off and the next flight starts.
+
+There is no stamp yet, and every flight is as hard as the last.
 
 ## Why it looks like this
 

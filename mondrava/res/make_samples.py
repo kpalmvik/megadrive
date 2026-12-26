@@ -50,6 +50,13 @@ def cut(t):
     wobble = 1 + 0.5 * math.sin(2 * math.pi * 17 * t)
     return 1.2 * snap + 0.7 * twang * wobble * math.exp(-7 * t)
 
+def thunk(t):
+    return drop(t, 88, 160, 34) * math.exp(-17 * t) + 0.4 * rng.uniform(-1, 1) * math.exp(-160 * t)
+
+def deliver(t):
+    bell = math.sin(2 * math.pi * 1174.7 * t) + 0.4 * math.sin(2 * math.pi * 2 * 1174.7 * t)
+    return thunk(t) + 0.45 * bell * math.exp(-9 * t)
+
 save("kick.wav", 0.20, kick, 1.0)
 save("snare.wav", 0.18, snare, 0.95)
 save("catch.wav", 0.42, catch, 0.55)
@@ -58,3 +65,5 @@ save("tom_low.wav", 0.30, tom_low, 1.0)
 save("taiko.wav", 0.45, taiko, 1.0)
 save("snare_big.wav", 0.26, snare_big, 1.0)
 save("cut.wav", 0.50, cut, 0.8)
+save("dump.wav", 0.26, thunk, 0.8)
+save("deliver.wav", 0.40, deliver, 0.8)

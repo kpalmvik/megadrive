@@ -35,6 +35,8 @@ The rocks come in formations, in a new order each time, along an invisible lane 
 
 A rock cuts the rope where it hits. The game stops for a moment and shows the rock and everything it takes in white. Then the lost parcels tumble away, still tied together, and the ship sinks back down. If a rock hits the ship, the whole rope is lost, but you fly on.
 
+At the music's climax, after a little more than a minute, the company's platform slides past below you. Steer so that your parcels pass over its hatch. Each one that touches it falls in, and the ones the company ordered are ticked off. Then the ship flies off to its next job.
+
 ## How it fits together
 
 | File in `mondrava/` | What it is |
@@ -93,6 +95,7 @@ Keep the core and the recordings outside the repo, or delete them afterwards.
 - **A tile is just numbers.** Each pixel is one hex digit, so a row of eight fits in one `u32`, and you can see the shape in the source. One digit also means at most 16 colours, and in sprites colour 0 is transparent.
 - **Everything follows the screen.** Each frame, the game reads the controller, updates, describes the next picture and waits for the screen to finish. Speeds are counted per frame, so the game runs slower on 50 Hz European consoles.
 - **A background is a loop.** It's 256 pixels high and starts over, so the launch tunnel's floor can rush past for ever without being redrawn. A hole in it comes back every lap, which is how the tunnel slowly turns into space.
+- **A small background can be endless.** The platform and the empty space after it are 50 rows high, but the background only has 32. So each row is drawn just before it slides in at the top, over one that has just left at the bottom. Big scrolling levels work the same way.
 - **A sprite can't rotate.** The floor plates that tumble through the air are three drawings, squashed more and more, and one of them mirrored.
 - **A flash is only another palette.** When a rock hits, the rock and the lost parcels turn white. Their tiles don't change. The sprites switch to a palette where every colour is white, which takes two bits each.
 - **The same picture can be two things.** The title's letters become the paint on the launch tunnel's floor. They are the same sprites with the same tiles, and only the palette fades to other colours.
@@ -122,7 +125,6 @@ Keep the core and the recordings outside the repo, or delete them afterwards.
 
 - It has only run in one emulator, Genesis Plus GX. It's untested in others and on real hardware.
 - The build can't import images yet, only music and WAV files. It also compiles only `main.c`.
-- The parcels can't be delivered yet, so there's nothing to win by keeping them.
 - The rope doesn't affect how the ship flies, only how high up the screen it is.
 - The song is still titled "Catch the Coins", from when you caught coins.
 

@@ -8,11 +8,16 @@ export const steer = (from: number, to: number): Buttons => ({ left: to < from -
 export const towed = (game: Console) => game.u16("probeTowedCount");
 export const lost = (game: Console) => game.u16("probeLostCount");
 
-export function withoutRocks(source: string) {
-  const changed = source.replace(/else moveRocks\(.*\);/, "");
-  if (changed === source) throw new Error("The line that moves the rocks has changed");
+function change(source: string, from: RegExp, to: string) {
+  const changed = source.replace(from, to);
+  if (changed === source) throw new Error(`main.c no longer has a line like ${from}`);
   return changed;
 }
+
+export const withoutRocks = (source: string) => change(source, /else moveRocks\(.*\);/, "");
+
+export const withShortField = (source: string) =>
+  change(source, /#define HANDOVER_TIME .*/, "#define HANDOVER_TIME (THEME_INTRO_FRAMES + 400)");
 
 export function chaseParcel(game: Console) {
   game.play(1, steer(game.s16("probePlayerX"), game.s16("probeParcelX")));
@@ -52,4 +57,9 @@ export function rocksOnScreen(game: Console) {
   const rocks = game.behindPointer("probeRocks", ROCK_COUNT * ROCK_BYTES);
   const tops = Array.from({ length: ROCK_COUNT }, (_, i) => rocks.readInt16BE(i * ROCK_BYTES + 2));
   return tops.filter((y) => y > -16 && y < 224).length;
+}
+
+export function whereToGo(game: Console) {
+  if (game.u16("probeIsHandover")) return game.s16("probeHatchX") + game.u16("probeHatchWidth") / 2 - 4;
+  return game.s16("probeParcelX");
 }

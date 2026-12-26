@@ -51,6 +51,7 @@
 #define BACKGROUND_ROWS 32
 #define STARS_PER_COLUMN 3
 
+#define SMALL_PARCEL_SIZES 2
 #define BIG_PARCEL_SIZE 16
 #define BIG_PARCEL_SIDE_TILES (BIG_PARCEL_SIZE / BLOCK_SIZE)
 #define TILES_PER_BIG_PARCEL (BIG_PARCEL_SIDE_TILES * BIG_PARCEL_SIDE_TILES)
@@ -115,6 +116,7 @@ enum { ORDERED_PARCEL, STRAY_PARCEL, FALLING_COUNT };
 // drums use channel 1. A new sample cuts off the last one on the same channel.
 #define CATCH_CHANNEL SOUND_PCM_CH2
 #define CUT_CHANNEL SOUND_PCM_CH3
+#define DELIVERY_CHANNEL SOUND_PCM_CH2
 
 enum
 {
@@ -131,9 +133,14 @@ enum
     LOOSE_LETTER_SPRITES = PLATE_SPRITES + FLYING_PLATES,
     SPRITE_COUNT = LOOSE_LETTER_SPRITES + TITLE_LENGTH,
 
-    // The rocks come when the tunnel is gone, so they can use the same sprites.
-    ROCK_SPRITES = TUNNEL_PARCEL_SPRITES
+    // The rocks come when the tunnel is gone, and the platform when the rocks are gone, so
+    // they can use the same sprites.
+    ROCK_SPRITES = TUNNEL_PARCEL_SPRITES,
+    TICK_SPRITES = TUNNEL_PARCEL_SPRITES,
+    LIST_SPRITES = TICK_SPRITES + ORDER_MAX,
+    DROPPED_SPRITES = LIST_SPRITES + ORDER_MAX
 };
+_Static_assert(DROPPED_SPRITES + TOWED_MAX <= SPRITE_COUNT, "The handover must fit among the tunnel's sprites");
 _Static_assert(ROCK_SPRITES + ROCK_COUNT <= SPRITE_COUNT, "The rocks must fit among the tunnel's sprites");
 _Static_assert(SPRITE_COUNT <= SAT_MAX_SIZE, "The VDP only has room for 80 sprites");
 
@@ -146,7 +153,9 @@ _Static_assert(SPRITE_COUNT <= SAT_MAX_SIZE, "The VDP only has room for 80 sprit
 #define BIG_PARCEL_TILES (ROCK_TILES + ROCK_KINDS * TILES_PER_ROCK)
 #define PLATFORM_PICTURE_TILES (BIG_PARCEL_TILES + PARCEL_KIND_COUNT * TILES_PER_BIG_PARCEL)
 #define CORNER_FRAME_TILES (PLATFORM_PICTURE_TILES + TILES_PER_BIG_PARCEL)
-#define LETTER_TILES (CORNER_FRAME_TILES + TILES_PER_CORNER_FRAME)
+#define TICK_TILE (CORNER_FRAME_TILES + TILES_PER_CORNER_FRAME)
+#define SMALL_PARCEL_TILES (TICK_TILE + 1)
+#define LETTER_TILES (SMALL_PARCEL_TILES + PARCEL_KIND_COUNT * SMALL_PARCEL_SIZES)
 
 #define FLOOR_TILES (LETTER_TILES + LETTER_COUNT * TILES_PER_LETTER)
 #define PLATE_TILES (FLOOR_TILES + FLOOR_TILE_COUNT)
@@ -192,6 +201,13 @@ volatile s16 probeParcelX;
 volatile s16 probeParcelY;
 volatile u16 probeOrderCount;
 volatile u16 probeMissingKind;
+volatile u16 probeFlightNumber;
+volatile u16 probeIsHandover;
+volatile s16 probeHatchX;
+volatile s16 probeHatchY;
+volatile u16 probeHatchWidth;
+volatile u16 probeDeliveredCount;
+volatile u16 probeTickedCount;
 volatile u16 probeTowedCount;
 volatile s16 probeRopeEndX;
 volatile u16 probeHitCount;
@@ -273,6 +289,17 @@ static const u32 ropeKnotTile[8] = {
     0x00000000,
     0x00000000,
     0x00000000
+};
+
+static const u32 tickTile[8] = {
+    0x00000011,
+    0x00000141,
+    0x00001441,
+    0x11014410,
+    0x14144100,
+    0x14441000,
+    0x01410000,
+    0x00100000
 };
 
 // A row of a rock is two tiles wide, so it takes two numbers. The light comes from the top
@@ -387,7 +414,7 @@ static const u32 starTiles[STAR_DISTANCE_COUNT][8] = {
     }
 };
 
-enum { FLOOR_PLAIN, FLOOR_CORNER, FLOOR_TOP, FLOOR_LEFT, FLOOR_SCRATCH, FLOOR_RUST, FLOOR_STRIPES, FLOOR_TILE_COUNT };
+enum { FLOOR_PLAIN, FLOOR_CORNER, FLOOR_TOP, FLOOR_LEFT, FLOOR_SCRATCH, FLOOR_RUST, FLOOR_STRIPES, FLOOR_HATCH, FLOOR_ARROW, FLOOR_TILE_COUNT };
 
 // These use the floor's own palette: 1 is a gap, 2 metal, 3 shiny metal, 4 and 5 the
 // warning stripes and 6 rust.
@@ -461,6 +488,26 @@ static const u32 floorTiles[FLOOR_TILE_COUNT][8] = {
         0x55544445,
         0x55444455,
         0x54444555
+    },
+    [FLOOR_HATCH] = {
+        0x11111111,
+        0x11111111,
+        0x11111111,
+        0x11111111,
+        0x11111111,
+        0x11111111,
+        0x11111111,
+        0x11111111
+    },
+    [FLOOR_ARROW] = {
+        0x22222244,
+        0x22222444,
+        0x22224444,
+        0x22244442,
+        0x22444422,
+        0x24444222,
+        0x44442222,
+        0x44422222
     }
 };
 
@@ -574,6 +621,28 @@ static void loadBigParcelTiles(void)
     }
 }
 
+// And again, smaller and smaller, for falling through the hatch.
+static void loadSmallParcelTiles(void)
+{
+    static const u8 sizes[SMALL_PARCEL_SIZES] = { 6, 3 };
+    for (u16 kind = 0; kind < PARCEL_KIND_COUNT; kind++)
+    {
+        for (u16 i = 0; i < SMALL_PARCEL_SIZES; i++)
+        {
+            u16 size = sizes[i];
+            u16 edge = (BLOCK_SIZE - size) / 2;
+            u32 tile[8] = { 0 };
+            for (u16 y = 0; y < size; y++)
+                for (u16 x = 0; x < size; x++)
+                {
+                    u32 pixel = (parcelTiles[kind][y * BLOCK_SIZE / size] >> (28 - 4 * (x * BLOCK_SIZE / size))) & 0xF;
+                    tile[edge + y] |= pixel << (28 - 4 * (edge + x));
+                }
+            VDP_loadTileData(tile, SMALL_PARCEL_TILES + kind * SMALL_PARCEL_SIZES + i, 1, DMA);
+        }
+    }
+}
+
 static void loadCornerTiles(void)
 {
     u32 picture[BIG_PARCEL_SIDE_TILES][BIG_PARCEL_SIDE_TILES][8];
@@ -631,6 +700,8 @@ static void loadTiles(void)
     VDP_loadTileData(ropeKnotTile, ROPE_KNOT_TILE, 1, DMA);
     loadRockTiles();
     loadBigParcelTiles();
+    loadSmallParcelTiles();
+    VDP_loadTileData(tickTile, TICK_TILE, 1, DMA);
     loadCornerTiles();
     loadLetterTiles();
     VDP_loadTileData(floorTiles[0], FLOOR_TILES, FLOOR_TILE_COUNT, DMA);
@@ -682,6 +753,12 @@ static void playCatchSound(void)
 static void playCutSound(void)
 {
     XGM2_playPCM((const u8*) sfx_cut, sizeof(sfx_cut), CUT_CHANNEL);
+}
+
+static void playDeliverySound(bool isOrdered)
+{
+    if (isOrdered) XGM2_playPCM((const u8*) sfx_deliver, sizeof(sfx_deliver), DELIVERY_CHANNEL);
+    else XGM2_playPCM((const u8*) sfx_dump, sizeof(sfx_dump), DELIVERY_CHANNEL);
 }
 
 static bool isThemeIntroOver(void)
@@ -936,7 +1013,7 @@ static void placeRope(const Rope* rope, s16 playerX, s16 playerY)
         places[i + 1] = nearestPixel(parcel);
         placeKnot(ROPE_KNOT_SPRITES + i, places[i], places[i + 1]);
         Vect2D_s16 place = slidingPlace(places, i + 1, parcel->slideFramesLeft);
-        placeSprite(towedSprite(i), place.x, place.y, PARCEL_TILES + parcel->kind);
+        placeSprite(towedSprite(i), place.x, place.y, parcel->kind == NO_PARCEL ? ROPE_KNOT_TILE : PARCEL_TILES + parcel->kind);
     }
     hideSprites(TOWED_SPRITES, TOWED_MAX - rope->count);
     hideSprites(ROPE_KNOT_SPRITES + rope->count, TOWED_MAX - rope->count);
@@ -1025,6 +1102,12 @@ static void placeCorner(u16 missingKind, u32 frame)
     if (missingKind != NO_PARCEL && isFlashFrame(frame)) whitenSprites(CORNER_PICTURE_SPRITE, 1);
 }
 
+static void hideCorner(void)
+{
+    hideSprites(CORNER_PICTURE_SPRITE, 1);
+    hideSprites(CORNER_FRAME_SPRITE, 1);
+}
+
 // ---- Rocks ----
 
 // Rocks and falling parcels all move at the same speed, because it's the ship that
@@ -1081,9 +1164,10 @@ static const struct { u8 gap, extraRocks; } density[THEME_PART_COUNT] = {
     [CLIMAX_PART] = { 0, 0 }
 };
 
-// The last rocks must have left the screen when the climax begins.
+// The last rocks and parcels must have left the screen when the platform comes.
+#define HANDOVER_TIME THEME_PART_START(CLIMAX_PART)
 #define TALLEST_FORMATION 128
-#define LAST_ROCK_TIME (THEME_PART_START(CLIMAX_PART) - (SCREEN_HEIGHT + ROCK_SIZE + TALLEST_FORMATION) / FALL_SPEED)
+#define LAST_ARRIVAL_TIME (HANDOVER_TIME - (SCREEN_HEIGHT + ROCK_SIZE + TALLEST_FORMATION) / FALL_SPEED)
 
 static void setUpRocks(Rocks* rocks)
 {
@@ -1167,7 +1251,7 @@ static void moveRocks(Rocks* rocks, const Parcel* falling, u16 musicTime)
 {
     for (u16 i = 0; i < ROCK_COUNT; i++) if (rocks->rocks[i].y < SCREEN_HEIGHT) rocks->rocks[i].y += FALL_SPEED;
     rocks->distanceToNext -= FALL_SPEED;
-    if (rocks->distanceToNext <= 0 && musicTime < LAST_ROCK_TIME) sendFormation(rocks, falling, themePart(musicTime));
+    if (rocks->distanceToNext <= 0 && musicTime < LAST_ARRIVAL_TIME) sendFormation(rocks, falling, themePart(musicTime));
 }
 
 // A sprite can wait far above the screen. The VDP counts lines modulo 512 and starts 128
@@ -1859,12 +1943,12 @@ static void updateTunnel(Tunnel* tunnel, s16 playerX, u16 missingKind)
     placeTunnel(tunnel);
 }
 
-static void setUpTunnel(Tunnel* tunnel, u32 titleFrame)
+static void setUpTunnel(Tunnel* tunnel, u32 titleFrame, bool isAfterTitle)
 {
     bool isAvalanche = randomBelow(4) == 0;
     memset(tunnel, 0, sizeof(*tunnel));
     tunnel->titleFrame = titleFrame;
-    tunnel->settleFramesLeft = BAY_SETTLE_FRAMES;
+    tunnel->settleFramesLeft = isAfterTitle ? BAY_SETTLE_FRAMES : 0;
     tunnel->collapse = randomBelow(COLLAPSE_COUNT);
     tunnel->nextParcelTime = PARCELS_START;
     tunnel->floorRowsLeft = BACKGROUND_ROWS;
@@ -1883,7 +1967,172 @@ static void openTunnel(const Tunnel* tunnel)
 
     PAL_setPalette(FLOOR_PALETTE, palette_black, CPU);
     drawFloor();
-    PAL_fadeTo(paletteColor(PAINT_PALETTE, 0), paletteColor(FLOOR_PALETTE, 15), bayColors, BAY_SETTLE_FRAMES, TRUE);
+    scrollFloor(0);
+    u16 colors[16 + 32];
+    memcpy(colors, gameColors, sizeof(gameColors));
+    memcpy(&colors[16], bayColors, sizeof(bayColors));
+    PAL_fadeTo(paletteColor(PAL0, 0), paletteColor(FLOOR_PALETTE, 15), colors, BAY_SETTLE_FRAMES, TRUE);
+}
+
+// ---- The handover ----
+
+// The platform slides past below the ship, with a hatch in it. Every parcel that touches the
+// hatch falls in, but the rope stays. Its rows are counted from the bottom, because that's
+// the end that comes first.
+#define WIDEST_HATCH_COLUMNS 8
+#define HATCH_ROWS 5
+#define HATCH_FIRST_ROW 13
+#define HATCH_HEIGHT (HATCH_ROWS * BLOCK_SIZE)
+#define PLATFORM_ROWS (HATCH_FIRST_ROW + HATCH_ROWS + 4)
+#define PLATFORM_SPEED 1
+#define SHRINK_FRAMES 6
+
+typedef struct
+{
+    s16 x, y;
+    u16 kind;
+    u16 age;
+} DroppedParcel;
+
+typedef struct
+{
+    u16 hatchColumn, hatchColumns;
+    u16 scroll;
+    u16 rowsDrawn;
+    DroppedParcel dropped[TOWED_MAX];
+    u16 droppedCount;
+    bool isTicked[ORDER_MAX];
+    u16 tickedCount;
+} Handover;
+
+static u16 floorAttributes(u16 tile, bool isMirrored)
+{
+    return TILE_ATTR_FULL(FLOOR_PALETTE, FALSE, FALSE, isMirrored, FLOOR_TILES + tile);
+}
+
+// Stripes around the hatch and arrows that point at it.
+static u16 platformTile(const Handover* handover, u16 column, u16 row)
+{
+    s16 columns = handover->hatchColumns;
+    s16 besideHatch = column - handover->hatchColumn;
+    s16 aboveHatch = row - HATCH_FIRST_ROW;
+    bool isInHatchColumns = besideHatch >= 0 && besideHatch < columns;
+    if (isInHatchColumns && aboveHatch >= 0 && aboveHatch < HATCH_ROWS) return floorAttributes(FLOOR_HATCH, FALSE);
+    if (row == 0 || row == PLATFORM_ROWS - 1) return floorAttributes(FLOOR_STRIPES, FALSE);
+    if (besideHatch >= -1 && besideHatch <= columns && aboveHatch >= -1 && aboveHatch <= HATCH_ROWS) return floorAttributes(FLOOR_STRIPES, FALSE);
+
+    bool isArrowRow = aboveHatch < -2 && (row % 3 == 1);
+    if (isArrowRow && besideHatch == columns / 2 - 1) return floorAttributes(FLOOR_ARROW, FALSE);
+    if (isArrowRow && besideHatch == columns / 2) return floorAttributes(FLOOR_ARROW, TRUE);
+    return floorAttributes(plateTile(column, PLATFORM_ROWS - 1 - row), FALSE);
+}
+
+// The background is only 32 rows high, but it repeats. So each row is drawn just before it
+// slides in at the top, over one that has left at the bottom. After the platform come
+// empty rows.
+static void drawPlatformRow(const Handover* handover, u16 row)
+{
+    u16 tiles[SCREEN_COLUMNS];
+    for (u16 column = 0; column < SCREEN_COLUMNS; column++) tiles[column] = row < PLATFORM_ROWS ? platformTile(handover, column, row) : 0;
+    u16 backgroundRow = (2 * BACKGROUND_ROWS - 1 - row % BACKGROUND_ROWS) % BACKGROUND_ROWS;
+    VDP_setTileMapDataRow(BG_A, tiles, backgroundRow, 0, SCREEN_COLUMNS, DMA_QUEUE_COPY);
+}
+
+#define HATCH_MARGIN_COLUMNS 3
+static void setUpHandover(Handover* handover, u16 hatchColumns)
+{
+    memset(handover, 0, sizeof(*handover));
+    handover->hatchColumns = hatchColumns;
+    handover->hatchColumn = HATCH_MARGIN_COLUMNS + randomBelow(SCREEN_COLUMNS - hatchColumns - 2 * HATCH_MARGIN_COLUMNS);
+    hideSprites(TICK_SPRITES, 2 * ORDER_MAX + TOWED_MAX);
+}
+
+static Vect2D_s16 hatchPlace(const Handover* handover)
+{
+    return (Vect2D_s16) {
+        .x = handover->hatchColumn * BLOCK_SIZE,
+        .y = handover->scroll - (HATCH_FIRST_ROW + HATCH_ROWS) * BLOCK_SIZE
+    };
+}
+
+static bool isPlatformGone(const Handover* handover)
+{
+    return handover->scroll >= PLATFORM_ROWS * BLOCK_SIZE + SCREEN_HEIGHT;
+}
+
+static void slidePlatform(Handover* handover)
+{
+    if (isPlatformGone(handover)) return;
+    handover->scroll += PLATFORM_SPEED;
+    if (handover->rowsDrawn * BLOCK_SIZE < handover->scroll + BLOCK_SIZE)
+    {
+        drawPlatformRow(handover, handover->rowsDrawn);
+        handover->rowsDrawn++;
+    }
+    scrollFloor(handover->scroll);
+    for (u16 i = 0; i < handover->droppedCount; i++)
+    {
+        handover->dropped[i].y += PLATFORM_SPEED;
+        handover->dropped[i].age++;
+    }
+}
+
+static bool isInHatch(const Handover* handover, Vect2D_s16 parcel)
+{
+    Vect2D_s16 hatch = hatchPlace(handover);
+    s16 x = parcel.x + BLOCK_SIZE / 2 - hatch.x;
+    s16 y = parcel.y + BLOCK_SIZE / 2 - hatch.y;
+    return x >= 0 && x < (s16) handover->hatchColumns * BLOCK_SIZE && y >= 0 && y < HATCH_HEIGHT;
+}
+
+// Returns whether the company had ordered it.
+static bool tickOff(Handover* handover, const Order* order, u16 kind)
+{
+    for (u16 i = 0; i < order->count; i++)
+    {
+        if (order->kinds[i] != kind || handover->isTicked[i]) continue;
+        handover->isTicked[i] = TRUE;
+        handover->tickedCount++;
+        return TRUE;
+    }
+    return FALSE;
+}
+
+static void dropParcels(Handover* handover, const Order* order, Rope* rope)
+{
+    for (u16 i = 0; i < rope->count; i++)
+    {
+        TowedParcel* parcel = &rope->parcels[i];
+        Vect2D_s16 place = nearestPixel(parcel);
+        if (parcel->kind == NO_PARCEL || !isInHatch(handover, place)) continue;
+        handover->dropped[handover->droppedCount++] = (DroppedParcel) { .x = place.x, .y = place.y, .kind = parcel->kind };
+        playDeliverySound(tickOff(handover, order, parcel->kind));
+        parcel->kind = NO_PARCEL;
+    }
+}
+
+static void placeDroppedParcels(const Handover* handover)
+{
+    for (u16 i = 0; i < handover->droppedCount; i++)
+    {
+        const DroppedParcel* parcel = &handover->dropped[i];
+        u16 shrunk = parcel->age / SHRINK_FRAMES;
+        u16 tile = shrunk == 0 ? PARCEL_TILES + parcel->kind : SMALL_PARCEL_TILES + parcel->kind * SMALL_PARCEL_SIZES + shrunk - 1;
+        if (shrunk > SMALL_PARCEL_SIZES) hideSprites(DROPPED_SPRITES + i, 1);
+        else placeSprite(DROPPED_SPRITES + i, parcel->x, parcel->y, tile);
+    }
+}
+
+// The whole order, instead of only what is missing.
+#define LIST_SPACING 13
+static void placeList(const Handover* handover, const Order* order)
+{
+    for (u16 i = 0; i < order->count; i++)
+    {
+        s16 x = CORNER_X + i * LIST_SPACING;
+        placeSprite(LIST_SPRITES + i, x, CORNER_Y, PARCEL_TILES + order->kinds[i]);
+        if (handover->isTicked[i]) placeSprite(TICK_SPRITES + i, x + 2, CORNER_Y + 3, TICK_TILE);
+    }
 }
 
 // ---- The game ----
@@ -1902,6 +2151,10 @@ typedef struct
     Tunnel tunnel;
     bool isTunnelShowing;
     Rocks rocks;
+    bool isHandover;
+    Handover handover;
+    u16 framesSinceDeparture;
+    u16 number;
 } Flight;
 
 static void loadWhitePalette(void)
@@ -1920,16 +2173,18 @@ static void placeShipAndCargo(const Flight* flight)
         placeSprite(FALLING_SPRITES + i, parcel->x, parcel->y, PARCEL_TILES + parcel->kind);
         if (parcel->kind == flight->missingKind && isFlashFrame(flight->frame)) whitenSprites(FALLING_SPRITES + i, 1);
     }
-    placeCorner(flight->missingKind, flight->frame);
+    if (flight->isHandover) hideCorner();
+    else placeCorner(flight->missingKind, flight->frame);
     placeRope(&flight->rope, flight->shipX, flight->shipY);
 }
 
 // How often something nobody ordered falls past.
 #define STRAY_INTERVAL_FRAMES 150
 
-static void setUpFlight(Flight* flight, u32 titleFrame)
+static void setUpFlight(Flight* flight, u16 number, u32 titleFrame)
 {
     memset(flight, 0, sizeof(*flight));
+    flight->number = number;
     flight->shipX = PLAYER_START_X;
     flight->shipY = PLAYER_START_Y;
     flight->rope.shipX = FIX32(PLAYER_START_X);
@@ -1940,7 +2195,7 @@ static void setUpFlight(Flight* flight, u32 titleFrame)
     flight->falling[STRAY_PARCEL] = (Parcel) { .y = SCREEN_HEIGHT };
     flight->strayFramesLeft = STRAY_INTERVAL_FRAMES;
     flight->isTunnelShowing = TRUE;
-    setUpTunnel(&flight->tunnel, titleFrame);
+    setUpTunnel(&flight->tunnel, titleFrame, number == 0);
 
     placeShipAndCargo(flight);
     placeLostCargo(&flight->lost);
@@ -2007,6 +2262,7 @@ static void sendParcel(Flight* flight, u16 index, u16 kind)
 
 static void sendParcels(Flight* flight)
 {
+    if (flight->musicTime >= LAST_ARRIVAL_TIME) return;
     if (hasLeftScreen(&flight->falling[ORDERED_PARCEL]) && flight->missingKind != NO_PARCEL) sendParcel(flight, ORDERED_PARCEL, flight->missingKind);
 
     if (!flight->tunnel.isInSpace || !hasLeftScreen(&flight->falling[STRAY_PARCEL])) return;
@@ -2033,44 +2289,88 @@ static void updateProbes(const Flight* flight)
     probeTowedCount = rope->count;
     probeRopeEndX = rope->count == 0 ? flight->shipX : F32_toRoundedInt(rope->parcels[rope->count - 1].x);
     probeMusicTime = flight->musicTime;
+    probeFlightNumber = flight->number;
+    probeIsHandover = flight->isHandover;
+    probeHatchX = hatchPlace(&flight->handover).x;
+    probeHatchY = hatchPlace(&flight->handover).y;
+    probeHatchWidth = flight->handover.hatchColumns * BLOCK_SIZE;
+    probeDeliveredCount = flight->handover.droppedCount;
+    probeTickedCount = flight->handover.tickedCount;
     probeOrder = &flight->order;
     probeRope = rope;
     probeRocks = &flight->rocks;
     probeFrame++;
 }
 
-static void playGame(Stars* stars, u32 titleFrame)
+static void flyThroughRocks(Flight* flight)
+{
+    if (flight->musicTime >= HANDOVER_TIME)
+    {
+        flight->isHandover = TRUE;
+        setUpHandover(&flight->handover, WIDEST_HATCH_COLUMNS);
+        return;
+    }
+    placeRocks(&flight->rocks);
+    hitRocks(flight);
+}
+
+static void handOver(Flight* flight)
+{
+    slidePlatform(&flight->handover);
+    dropParcels(&flight->handover, &flight->order, &flight->rope);
+    placeDroppedParcels(&flight->handover);
+    placeList(&flight->handover, &flight->order);
+}
+
+// With the platform behind it, the ship is off to the next job.
+#define DEPARTURE_ACCELERATION_SHIFT 3
+static void flyAway(Flight* flight)
+{
+    flight->framesSinceDeparture++;
+    flight->shipY -= flight->framesSinceDeparture >> DEPARTURE_ACCELERATION_SHIFT;
+}
+
+static bool isFlightOver(const Flight* flight)
+{
+    return flight->shipY < -(TOWED_MAX + 1) * ROPE_LINK_LENGTH;
+}
+
+static void updateFlight(Flight* flight, Stars* stars)
+{
+    flight->musicTime = XGM2_getElapsed();
+    flight->shipX = movePlayer(flight->shipX, JOY_readJoypad(JOY_1));
+    if (isPlatformGone(&flight->handover)) flyAway(flight);
+    else flight->shipY = makeRoomForRope(flight->shipY, flight->rope.count);
+
+    if (flight->isTunnelShowing) leaveTunnel(flight);
+    else moveRocks(&flight->rocks, flight->falling, flight->musicTime);
+
+    moveFallingParcels(flight);
+    catchFallingParcels(flight);
+    sendParcels(flight);
+    swingRope(&flight->rope, flight->shipX, flight->shipY);
+    bool isSlow = flight->isHandover && flight->framesSinceDeparture == 0;
+    if (!isSlow || flight->frame % 2 == 0) moveStars(stars, flight->tunnel.starRush);
+    flight->missingKind = findMissing(&flight->order, &flight->rope);
+    flight->frame++;
+    placeShipAndCargo(flight);
+
+    moveLostCargo(&flight->lost);
+    placeLostCargo(&flight->lost);
+    if (flight->isHandover) handOver(flight);
+    else if (!flight->isTunnelShowing) flyThroughRocks(flight);
+}
+
+static void playFlight(Stars* stars, u16 number, u32 titleFrame)
 {
     // Too big for the stack, which is only 2.5 KB.
     static Flight flight;
-    setUpFlight(&flight, titleFrame);
+    setUpFlight(&flight, number, titleFrame);
     startTheme();
 
-    while (TRUE)
+    while (!isFlightOver(&flight))
     {
-        flight.musicTime = XGM2_getElapsed();
-        flight.shipX = movePlayer(flight.shipX, JOY_readJoypad(JOY_1));
-        flight.shipY = makeRoomForRope(flight.shipY, flight.rope.count);
-
-        if (flight.isTunnelShowing) leaveTunnel(&flight);
-        else moveRocks(&flight.rocks, flight.falling, flight.musicTime);
-
-        moveFallingParcels(&flight);
-        catchFallingParcels(&flight);
-        sendParcels(&flight);
-        swingRope(&flight.rope, flight.shipX, flight.shipY);
-        moveStars(stars, flight.tunnel.starRush);
-        flight.missingKind = findMissing(&flight.order, &flight.rope);
-        flight.frame++;
-        placeShipAndCargo(&flight);
-
-        moveLostCargo(&flight.lost);
-        placeLostCargo(&flight.lost);
-        if (!flight.isTunnelShowing)
-        {
-            placeRocks(&flight.rocks);
-            hitRocks(&flight);
-        }
+        updateFlight(&flight, stars);
         sendSprites();
         updateProbes(&flight);
 
@@ -2080,6 +2380,12 @@ static void playGame(Stars* stars, u32 titleFrame)
         // a steady speed.
         SYS_doVBlankProcess();
     }
+}
+
+#define FADE_FRAMES 16
+static void fadeToBlack(void)
+{
+    PAL_fadeOut(paletteColor(PAL0, 0), paletteColor(FLOOR_PALETTE, 15), FADE_FRAMES, FALSE);
 }
 
 // SGDK sets up the console and then calls main.
@@ -2095,5 +2401,10 @@ int main(bool justSwitchedOn)
     probeMagic = PROBE_SETUP_DONE;
 
     u32 titleFrame = showTitleScreen(&stars);
-    playGame(&stars, titleFrame);
+    for (u16 number = 0;; number++)
+    {
+        playFlight(&stars, number, titleFrame);
+        fadeToBlack();
+        titleFrame = TITLE_LANDED_FRAME;
+    }
 }
