@@ -101,7 +101,7 @@ A simulated pilot who dodges rocks on the way got about 70% of its parcels into 
 
 **This is also our first try at power-ups.** An asteroid shield and a stronger rope are what the crate gives you, but you have to earn it, and you can lose it. If that isn't enough, power-ups to pick up are the next thing to try.
 
-**Built on the first flight, and waiting to be played.** How it works for now:
+**Built on the first flight, but it didn't pass.** The owner thought that collecting many parcels was fun, but matching them didn't feel natural after the rest of the game, and the colours were pointless. How it works today:
 
 - **A crate holds its three parcels.** That's what makes it worth more in a game without a score: it takes one place on the rope and delivers three. A hatch that wants the colour ticks off up to three at once.
 - **The first rock bounces off a crate and dents it.** That protects the whole rope, even if the rock touched its neighbours too. The next rock cuts there as usual.
@@ -198,8 +198,8 @@ Built and played:
 Next, on a single flight, with the journey, customs, music and ending left alone:
 
 6. **Shifting asteroids.** Passed on 26 December 2026. First, because it's the smallest change and goes straight at the driving through the countryside. *Sitting still is a bad idea, and you still know why you were hit.*
-7. **Drop-offs along the way,** and saving cargo that came loose. The hatches passed on 26 December 2026, except for their orders. Saving cargo is built, but not judged yet. *You hesitate at a hatch.*
-8. **Three alike become a crate.** Built, but not judged yet. *You avoid a parcel on purpose, or cut one off.*
+7. **Drop-offs along the way,** and saving cargo that came loose. The hatches passed on 26 December 2026, except for their orders. The owner sometimes goes after loose cargo, but finds it hard to save. *You hesitate at a hatch.*
+8. **Three alike become a crate.** Didn't pass on 26 December 2026: collecting many is fun, matching colours isn't. *You avoid a parcel on purpose, or cut one off.*
 
 After that, in the order that seems most needed:
 
@@ -216,7 +216,7 @@ The owner decides whether a step passes. It also helps to hand the controller to
 
 - **Is it too much to watch?** Not with rocks and hatches. Ask again when the order on the rope matters.
 - What makes it worth waiting for a longer rope, instead of handing over at every hatch? We're trying hatches that are hard to reach. Crates may help too. If not, a full rope has to be worth more than two half ones.
-- What should happen to the orders? It didn't matter at all to the owner whether a hatch got what it wanted. They stay until we know if crates give the colours a meaning.
+- What should happen to the orders? It didn't matter at all to the owner whether a hatch got what it wanted. Crates didn't give the colours a meaning either.
 - Does a flight still need a big handover at the end?
 - What does an empty rope feel like after a ship hit? It mustn't mean waiting for the flight to end.
 - How do shifting rocks and customs go together?
