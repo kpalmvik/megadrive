@@ -32,7 +32,7 @@ const litWindows = (rower: Rower) => shorePixels(rower).filter(([red, green, blu
 test("the shore shows against the glow, so you can see that you are moving", async () => {
   const rower = await newRower();
   const dark = shoreContrast(rower);
-  rower.stroke(right, 1);
+  rower.console.play(60, right);
   expect(shoreContrast(rower)).toBeGreaterThan(45);
   expect(shoreContrast(rower)).toBeGreaterThan(dark * 2);
 });

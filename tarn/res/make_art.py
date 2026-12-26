@@ -51,6 +51,9 @@ constant("ROWING_TILE", rowing[0])
 constant("BOAT_TILES", rowing[1] - rowing[0])
 constant("OLD_ROWING_TILE", [tiles.add_strips(rows) for rows in boat.rowing(old=True)][0])
 constant("SMUDGE_TILE", tiles.add_strips(boat.smudge()))
+for name, oars in zip(("NEAR_OAR", "FAR_OAR"), boat.oars()):
+    constant(f"{name}_TILE", [tiles.add_sprite(rows) for rows in oars][0])
+constant("OAR_POSITIONS", len(boat.SWEEP))
 further_away, far_away = boat.further_away()
 sprites = {"JETTY": boat.jetty(), "MIST_PATCH": boat.mist_patch(), "FURTHER_AWAY": further_away, "FAR_AWAY": far_away, "SUN": boat.sun()}
 sprites |= {f"STREAK_{i}": boat.lantern_streak(i) for i in range(3)}
@@ -58,7 +61,6 @@ sprites |= {f"WISP_{i}": light.wisp(size) for i, size in enumerate((6.5, 8))}
 sprites |= {f"SWIRL_{i}": light.swirl(i) for i in range(4)}
 sprites |= {f"LILY_{i}": rows for i, rows in enumerate(light.lilies())}
 sprites |= {f"RING_{i}": boat.ring(radius) for i, radius in enumerate((4, 8, 12, 15))}
-sprites |= {f"BLADE_{i}": rows for i, rows in enumerate(boat.blades())}
 for name, rows in sprites.items():
     constant(f"{name}_TILE", tiles.add_sprite(rows))
 print(f"{'Sprites':>14}: {len(tiles.rows) - before:4} tiles")

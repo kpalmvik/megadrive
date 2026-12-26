@@ -6,7 +6,7 @@ import { Rower } from "./rower.ts";
 const WOOD = "5,4,3";
 const RING = "4,7,7";
 const REACHING = 0.1;
-const FINISHING = 0.6;
+const FINISHING = 1.1;
 let game: Awaited<ReturnType<typeof buildRom>>;
 
 beforeAll(async () => {
@@ -35,7 +35,8 @@ function oars({ console, x, y }: Rower) {
 async function during(stroke: Buttons, seconds: number) {
   const rower = new Rower(await Console.switchOn(game));
   if (stroke.left) rower.stroke(stroke, 8);
-  rower.stroke(stroke, seconds);
+  rower.console.play(Math.round(Math.min(seconds, FINISHING) * 60), stroke);
+  rower.wait(Math.max(0, seconds - FINISHING));
   return oars(rower);
 }
 
@@ -44,7 +45,7 @@ test("both oars reach forward, and are pulled back together", async () => {
   const finishing = await during({ right: true }, FINISHING);
   expect(reaching.farSide.right).toBeGreaterThan(6);
   expect(reaching.nearSide.right).toBeGreaterThan(6);
-  expect(finishing.farSide.left).toBeLessThan(-12);
+  expect(finishing.farSide.left).toBeLessThan(-8);
   expect(finishing.nearSide.left).toBeLessThan(-6);
   expect(finishing.nearSide.right).toBeLessThan(0);
 });
@@ -56,7 +57,7 @@ test("the oars turn around with the boat", async () => {
 });
 
 test("while the boat glides, the oars are held out of the water", async () => {
-  const gliding = await during({ right: true }, 3);
+  const gliding = await during({ right: true }, 4);
   expect(gliding.farSide.count).toBeGreaterThan(5);
   expect(gliding.nearSide.count).toBe(0);
 });
@@ -70,7 +71,7 @@ test("the ring in the water starts where the blade dips in", async () => {
 });
 
 test("the oars are stiff", async () => {
-  for (const seconds of [0.3, REACHING, FINISHING, 3]) {
+  for (const seconds of [REACHING, 0.4, 0.7, FINISHING, 2, 4]) {
     const { shaft } = await during({ right: true }, seconds);
     expect(shaft.length).toBeGreaterThan(6);
     const perLine = (shaft[shaft.length - 1] - shaft[0]) / (shaft.length - 1);

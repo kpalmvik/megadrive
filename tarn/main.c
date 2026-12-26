@@ -7,10 +7,17 @@
 // Everything here is timed in 300ths of a second. An American console draws 60 pictures per second and
 // a European one 50, so a picture is 5 or 6 of these, and both row equally fast.
 #define SECONDS(s) ((u16)((s) * 300))
-// A calm rower takes a stroke every three seconds or so. The glide lasts longer than that, so a few
-// strokes build up speed, and there is time to rest the oars and look.
-#define CALM_REST SECONDS(3)
+// The other rower's strokes, and how long a boat then glides.
 #define GLIDE SECONDS(7)
+
+// You pull for as long as you hold the button, and the oars swing forward when you let go. That takes
+// half as long again as the pull, like when you breathe in and out. When you row evenly, both get slower,
+// a little with each stroke, so that the boat leads you to a calmer pace.
+#define QUICKEST_PULL SECONDS(1.05)
+#define SLOWER_PER_STROKE SECONDS(0.045)
+#define FULLY_SETTLED 12
+#define LEAST_PULL SECONDS(0.4)
+#define BITE SECONDS(0.3) // before the blade has a proper grip of the water
 
 // At sea: how long the water stays blind after a stroke, and how long it then takes to clear. Together they
 // are one calm rest, so that whoever keeps rowing gets only a glimpse.
@@ -18,17 +25,14 @@
 #define CLEARING SECONDS(1.2)
 #define MOST_BLIND SECONDS(3.5)
 
-// A stroke this soon after the last one splashes.
-#define SPLASH SECONDS(1)
-
 // On the lake: how long a stroke keeps the dark water glowing. A steady rhythm adds to it.
 #define FULL_GLOW SECONDS(6)
-#define STROKE_GLOW SECONDS(3.6)
-#define HURRIED_GLOW SECONDS(0.8)
+#define FIRST_GLOW SECONDS(1)
+#define SWELLING 4 // times as fast as it fades
 #define RHYTHM_GLOW SECONDS(0.6)
 #define FULL_RHYTHM 4
 #define SOONEST_BEAT SECONDS(1.5)
-#define LATEST_BEAT SECONDS(5)
+#define LATEST_BEAT SECONDS(6)
 
 // ---- What the hardware is used for ----
 
@@ -164,13 +168,17 @@ static u16 yourNextNote(void) {
 
 static u16 rhythm;
 
-// A steady rhythm brings in more voices: first a deep D under every stroke, and then a higher note above it.
-static void playYourStroke(u16 quieter) {
-    const u16 note = yourNextNote();
-    playNote(YOU, note, YOUR_VOLUME + quieter);
-    if (place != LAKE) return;
-    if (rhythm >= 2) playNote(YOU, 38, 6);
-    if (rhythm >= FULL_RHYTHM) playNote(OTHER, note + 12, THEIR_VOLUME + 8);
+static u16 yourNote;
+
+// A steady rhythm brings in more voices: a deep D under the pull, and a soft high note when you let go.
+static void playYourPull(u16 quieter) {
+    yourNote = yourNextNote();
+    playNote(YOU, yourNote, YOUR_VOLUME + quieter);
+    if (place == LAKE && rhythm >= 2) playNote(YOU, 38, 6);
+}
+
+static void playYourRelease(void) {
+    if (place == LAKE && rhythm) playNote(OTHER, yourNote + 12, THEIR_VOLUME + 10);
 }
 
 // The tune takes two. The other rower only has every second note.
@@ -220,7 +228,9 @@ static void makeWaterSounds(void) {
 #define PUSH_BITS 4
 #define FULL_STROKE 64 // pixels
 #define FULL_PUSH (((FULL_STROKE << PIXEL_BITS) * 3 / GLIDE) << PUSH_BITS)
-#define FULL_POWER 4096
+// How your boat gathers speed, and how the water slows it down.
+#define PULLING_FORCE 23
+#define WATER_BITS 10
 #define DRIFT 205 // 15 pixels per second, towards the shore you lean to
 
 #define FAR_SHORE 138
@@ -242,6 +252,8 @@ typedef struct {
     s16 pushX;
     s16 pushY;
     u16 rest; // since the last stroke
+    u16 oars; // from 0, reaching forward, to FULL_SWEEP
+    bool isPulling;
     bool facesLeft;
 } Boat;
 
@@ -252,6 +264,9 @@ typedef struct {
     bool visible;
 } Ring;
 
+#define SWEEP_BITS 4
+#define FULL_SWEEP (256 << SWEEP_BITS)
+
 #define RINGS 5
 #define RINGS_AT_SEA 3 // one more, and splashing beside the mist would fill a line with sprites
 #define RING_LIFE SECONDS(1.6)
@@ -261,7 +276,7 @@ static u16 tick;
 static Boat you;
 static Boat other;
 static s16 yourDrift;
-static u16 strokePower;
+static s16 yourSpeed;
 static u16 sinceYourStroke;
 static u16 unrest; // time until the water is still
 static u16 clarity; // of the water at sea, and on the lake how brightly it glows
@@ -277,6 +292,8 @@ u16 probeX;
 u16 probeY;
 u16 probeClarity;
 u16 probeCamera;
+u16 probeOars;
+u16 probeSpeed;
 u16 probeAwake;
 u16 probeOtherX;
 u16 probeLightX;
@@ -332,16 +349,23 @@ static void addStrokeRing(const Boat *boat) {
 
 static u16 glow; // how long until the water is dark
 static u16 sinceTheBeat;
+static u16 settled; // how many even strokes the boat has slowed down for
 
 static u16 lastingGlow(void) {
     return rhythm * RHYTHM_GLOW;
 }
 
-static void lightUpTheWater(u16 rest) {
-    const bool isOnTheBeat = rest >= SOONEST_BEAT && rest <= LATEST_BEAT;
-    if (isOnTheBeat) rhythm = min(rhythm + 1, FULL_RHYTHM);
+// Short strokes bring back a quicker pace. A long rest doesn't, because looking around isn't a mistake.
+static void feelTheRhythm(u16 sinceLastPull, bool wasFullStroke) {
+    const bool isEven = wasFullStroke && sinceLastPull >= SOONEST_BEAT && sinceLastPull <= LATEST_BEAT;
+    if (isEven) {
+        rhythm = min(rhythm + 1, FULL_RHYTHM);
+        settled = min(settled + 1, FULLY_SETTLED);
+    } else if (!wasFullStroke) {
+        settled = settled > 2 ? settled - 2 : 0;
+    }
     sinceTheBeat = 0;
-    glow = min(max(glow, lastingGlow()) + (rest < SOONEST_BEAT ? HURRIED_GLOW : STROKE_GLOW), FULL_GLOW);
+    glow = min(max(glow, lastingGlow()) + FIRST_GLOW, FULL_GLOW);
 }
 
 static void breakTheWater(void) {
@@ -350,30 +374,66 @@ static void breakTheWater(void) {
     unrest = CLEARING + min(SECONDS(BLIND_SECONDS) + blindLeft / 2, MOST_BLIND);
 }
 
-// A calm stroke has full strength. Quicker ones are so much weaker that hurrying is slower, but they
-// always add something, so it gets you somewhere.
-static u16 powerAfter(u16 rest) {
-    const u16 rested = divu((u32)min(rest, CALM_REST) << 8, CALM_REST); // 0 to 256
-    return times(rested, rested * 5 + 3 * 256) >> 7;
-}
+static u16 pullTime;
+static bool wasFullStroke;
 
-static void takeStroke(u16 pad) {
-    strokePower = powerAfter(you.rest);
-    if (you.rest < SPLASH) addRing(pixel(you.x) - 12, pixel(you.y) + 2);
-    if (pad & BUTTON_LEFT) you.facesLeft = TRUE;
-    if (pad & BUTTON_RIGHT) you.facesLeft = FALSE;
-    const s16 push = ((s32)FULL_PUSH * strokePower + FULL_POWER / 2) / FULL_POWER;
-    you.pushX = pushLeft(you.pushX, you.rest) + (you.facesLeft ? -push : push);
+static void beginToPull(void) {
+    static u16 lastPull;
+    const u16 now = vtimer;
+    feelTheRhythm(min(now - lastPull, 1000) * tick, wasFullStroke);
+    lastPull = now;
+    you.isPulling = TRUE;
+    pullTime = 0;
     addStrokeRing(&you);
-    // Rested strokes ring out, and hurried ones are weak.
+    // A stroke that begins with the oars halfway back is a weak one.
     if (fillsTheGap()) fillTheGap();
-    else playYourStroke(((FULL_POWER - strokePower) >> 8) + (you.rest < SPLASH ? 8 : 0));
-    splash(you.rest < SPLASH ? 5 : 9);
-    lightUpTheWater(you.rest);
-    you.rest = 0;
-    sinceYourStroke = 0;
+    else playYourPull(you.oars >> 8);
+    splash(9);
     rippleReach = 0;
     breakTheWater();
+}
+
+static void pull(bool isHolding) {
+    const u16 grip = pullTime >= BITE ? 256 : divu((u32)pullTime << 8, BITE);
+    const s16 push = times(PULLING_FORCE * tick, grip) >> 8;
+    yourSpeed += you.facesLeft ? -push : push;
+    pullTime += tick;
+    you.oars = min(you.oars + divu(times(FULL_SWEEP, tick), QUICKEST_PULL + settled * SLOWER_PER_STROKE), FULL_SWEEP);
+    you.rest = sinceYourStroke = 0;
+    glow = min(glow + tick * SWELLING, FULL_GLOW);
+    if (you.oars < FULL_SWEEP && (isHolding || pullTime < LEAST_PULL)) return;
+    you.isPulling = FALSE;
+    wasFullStroke = you.oars > FULL_SWEEP * 3 / 4;
+    playYourRelease();
+}
+
+static void swingForward(void) {
+    const u16 pullTakes = QUICKEST_PULL + settled * SLOWER_PER_STROKE;
+    const u16 step = divu(times(FULL_SWEEP, tick), pullTakes + pullTakes / 2);
+    you.oars = you.oars > step ? you.oars - step : 0;
+}
+
+// A press that comes too early waits until the oars are halfway forward. So hurrying works, but the boat sets the pace.
+static void rowYourBoat(bool isPressed, bool isHolding) {
+    static bool wantsToPull;
+    if (isPressed) wantsToPull = TRUE;
+    if (you.isPulling) {
+        pull(isHolding);
+        wantsToPull = FALSE;
+    } else if (wantsToPull && you.oars <= FULL_SWEEP / 2) {
+        beginToPull();
+        wantsToPull = FALSE;
+    } else {
+        you.rest = min(you.rest + tick, GLIDE);
+        if (!isHolding || you.oars < FULL_SWEEP) swingForward();
+    }
+}
+
+static void glide(void) {
+    const u16 speed = abs(yourSpeed);
+    const u16 drag = min((u16)(times(speed, tick) >> WATER_BITS) + tick, speed);
+    yourSpeed += yourSpeed > 0 ? -drag : drag;
+    you.x += (s32)(yourSpeed >> PUSH_BITS) * (s16)tick;
 }
 
 // Up and down don't row. They let the boat drift sideways, which leaves the water still.
@@ -384,6 +444,8 @@ static void lean(s16 wanted) {
 }
 
 static bool hasRowed;
+#define HELP QUICKEST_PULL
+static u16 helpingHand; // time left of the stroke that shows you how
 
 static void listenToThePad(void) {
     static u16 previous;
@@ -391,8 +453,15 @@ static void listenToThePad(void) {
     const u16 pressed = pad & ~previous;
     previous = pad;
     if (pressed && chapter == DARK) SYS_hardReset();
-    if (pressed & ~(BUTTON_UP | BUTTON_DOWN)) takeStroke(pad);
-    if (pressed) hasRowed = TRUE;
+    const u16 rowing = BUTTON_ALL & ~(BUTTON_UP | BUTTON_DOWN);
+    if (pressed & BUTTON_LEFT) you.facesLeft = TRUE;
+    if (pressed & BUTTON_RIGHT) you.facesLeft = FALSE;
+    if (pressed) {
+        hasRowed = TRUE;
+        helpingHand = 0;
+    }
+    rowYourBoat((pressed & rowing) || helpingHand == HELP, (pad & rowing) || helpingHand);
+    helpingHand = helpingHand > tick ? helpingHand - tick : 0;
     lean(pad & BUTTON_UP ? -DRIFT : pad & BUTTON_DOWN ? DRIFT : 0);
 }
 
@@ -408,6 +477,16 @@ static void rowOther(s16 along, s16 across) {
     playNote(OTHER, tune[phrase < PHRASES ? phrase : PHRASES - 1].theirs, THEIR_VOLUME + (distance >> 5));
 }
 
+#define THEIR_PULL SECONDS(1)
+#define THEIR_SWING SECONDS(2)
+
+static void swingTheirOars(void) {
+    const u16 swung = other.rest - THEIR_PULL;
+    other.isPulling = other.rest < THEIR_PULL;
+    if (other.isPulling) other.oars = divu(times(other.rest, 256), THEIR_PULL) << SWEEP_BITS;
+    else other.oars = swung < THEIR_SWING ? (256 - divu(times(swung, 256), THEIR_SWING)) << SWEEP_BITS : 0;
+}
+
 // ---- The light ----
 
 // It waits at places where something sleeps. When you come and rest your oars there, it wakes up.
@@ -415,7 +494,7 @@ static const s16 places[] = {LILY_POND, HOUSE_BY_THE_WATER};
 #define PLACES 2
 #define NEARBY 45
 #define TOO_FAR_PAST 80
-#define ARRIVED SECONDS(2)
+#define ARRIVED SECONDS(1.4)
 #define WAKING SECONDS(5)
 #define FARTHEST_LEAD 150 // or it would leave the picture
 #define LIGHT_START_LEAD 60
@@ -439,7 +518,7 @@ static s16 invite(void) {
     if (isClose != wasClose) playNote(OTHER, isClose ? 69 : 74, THEIR_VOLUME);
     const bool hadShown = waited >= SHOWS_HOW;
     waited = min(waited + tick, SHOWS_HOW);
-    if (waited == SHOWS_HOW && !hadShown) takeStroke(0);
+    if (waited == SHOWS_HOW && !hadShown) helpingHand = HELP;
     return pixel(you.x) + (isClose ? COMES_CLOSE : TURNS_BACK);
 }
 
@@ -826,9 +905,28 @@ static void addStrip(s16 x, s16 y, u16 tile, u16 attributes) {
     addSprite(flipped ? x : x + 32, y, SPRITE_SIZE(2, 1), attributes + tile + 4);
 }
 
-static void drawBoat(s16 x, s16 y, u16 tile, bool facesLeft) {
+static void drawHull(s16 x, s16 y, u16 tile, bool facesLeft) {
     for (u16 strip = 0; strip < 4; strip++)
         addStrip(x - 24, y - 30 + strip * 8, tile + strip * 6, TILE_ATTR(THINGS, FALSE, FALSE, facesLeft));
+}
+
+static u16 oarPosition(const Boat *boat) {
+    return min(times(boat->oars >> SWEEP_BITS, OAR_POSITIONS) >> 8, OAR_POSITIONS - 1);
+}
+
+// The rower leans back in three steps, while the oars take six.
+static u16 rowerTile(const Boat *boat, u16 firstTile) {
+    return firstTile + (oarPosition(boat) >> 1) * BOAT_TILES;
+}
+
+#define LIFTED 4 // pixels, when the blades are out of the water
+
+static void drawBoat(const Boat *boat, s16 x, s16 y, u16 firstTile) {
+    const u16 position = oarPosition(boat), lift = boat->isPulling ? 0 : LIFTED;
+    const u16 attributes = TILE_ATTR(THINGS, FALSE, FALSE, boat->facesLeft);
+    addSprite(x - 16, y - 14 - lift, SPRITE_SIZE(4, 3), attributes + NEAR_OAR_TILE + position * 12);
+    drawHull(x, y, rowerTile(boat, firstTile), boat->facesLeft);
+    addSprite(x - 16, y - 18 - lift, SPRITE_SIZE(4, 1), attributes + FAR_OAR_TILE + position * 4);
 }
 
 static s16 waveAt(s16 y) {
@@ -836,31 +934,15 @@ static s16 waveAt(s16 y) {
     return line < 0 || line >= WATER_LINES ? 0 : bandWaves[line >> 3][line & 7];
 }
 
-static void drawReflection(s16 x, s16 y, u16 tile, bool facesLeft) {
+static void drawReflection(const Boat *boat, s16 x, s16 y, u16 firstTile) {
+    const u16 attributes = TILE_ATTR(REFLECTIONS, FALSE, TRUE, boat->facesLeft);
+    // The oar meets its reflection where the blade touches the water, which is closer to you than the keel is.
+    const s16 blade = y + (boat->isPulling ? 4 : 4 + LIFTED);
+    addSprite(x - 16 + waveAt(blade + 12), blade, SPRITE_SIZE(4, 3), attributes + NEAR_OAR_TILE + oarPosition(boat) * 12);
     for (u16 strip = 0; strip < 4; strip++) {
         const s16 top = y + 2 + strip * 8;
-        addStrip(x - 24 + waveAt(top), top, tile + (3 - strip) * 6, TILE_ATTR(REFLECTIONS, FALSE, TRUE, facesLeft));
+        addStrip(x - 24 + waveAt(top), top, rowerTile(boat, firstTile) + (3 - strip) * 6, attributes);
     }
-}
-
-typedef enum { REACH, PULL, FINISH, HOLD_OARS_UP } Pose;
-
-static Pose poseOf(const Boat *boat) {
-    if (boat->rest < SECONDS(0.15)) return REACH;
-    if (boat->rest < SECONDS(0.45)) return PULL;
-    return boat->rest < SECONDS(0.9) ? FINISH : HOLD_OARS_UP;
-}
-
-static u16 rowingTile(const Boat *boat) {
-    return ROWING_TILE + poseOf(boat) * BOAT_TILES;
-}
-
-// The near oar reaches further down than the boat's own sprites do.
-static void drawBlade(const Boat *boat, s16 x, s16 y) {
-    static const u16 tiles[] = {BLADE_0_TILE, BLADE_1_TILE, BLADE_2_TILE};
-    const Pose pose = poseOf(boat);
-    if (pose == HOLD_OARS_UP) return;
-    addSprite(x - 16, y + 2, SPRITE_SIZE(4, 1), TILE_ATTR(THINGS, FALSE, FALSE, boat->facesLeft) + tiles[pose]);
 }
 
 static void drawRings(void) {
@@ -882,11 +964,6 @@ static void drawRings(void) {
 #define FURTHER_AWAY 108
 #define FAR_AWAY 84
 
-// In the mist, the other boat is a smudge. In still water, you can see it, and its lantern.
-static u16 otherTile(void) {
-    return rowingTile(&other) + OLD_ROWING_TILE - ROWING_TILE;
-}
-
 // Two layers of the same mist, in front of the hull, drifting slowly back and forth past each other.
 static void drawMistAround(s16 x, s16 y) {
     static const s8 sway[16] = {0, 2, 4, 5, 6, 5, 4, 2, 0, -2, -4, -5, -6, -5, -4, -2};
@@ -906,8 +983,9 @@ static void drawOther(void) {
     } else {
         const bool isNear = chapter > APPROACH || abs(pixel(other.x) - pixel(you.x)) < OUT_OF_THE_MIST;
         if (!isNear) drawMistAround(x, y);
-        if (isNear) drawBlade(&other, x, y);
-        drawBoat(x, y, isNear ? otherTile() : SMUDGE_TILE, other.facesLeft);
+        // In the mist, the other boat is a smudge.
+        if (isNear) drawBoat(&other, x, y, OLD_ROWING_TILE);
+        else drawHull(x, y, SMUDGE_TILE, other.facesLeft);
     }
 }
 
@@ -923,7 +1001,7 @@ static void drawOtherReflection(void) {
         const s16 top = y + 13;
         const s16 lantern = x + (other.facesLeft ? -17 : 17);
         addSprite(lantern - 8 + waveAt(top + 8), top, SPRITE_SIZE(2, 4), TILE_ATTR(REFLECTIONS, FALSE, FALSE, FALSE) + streaks[clarity - FULL_CLARITY / 2]);
-        drawReflection(x, y, otherTile(), other.facesLeft);
+        drawReflection(&other, x, y, OLD_ROWING_TILE);
     }
 }
 
@@ -973,8 +1051,7 @@ static void drawSprites(void) {
     const s16 x = pixel(you.x) - camera, y = pixel(you.y);
     if (place == LAKE) drawTheLight();
     if (place == SEA && y < pixel(other.y)) drawOther();
-    drawBlade(&you, x, y);
-    drawBoat(x, y, rowingTile(&you), you.facesLeft);
+    drawBoat(&you, x, y, ROWING_TILE);
     if (place == SEA && y >= pixel(other.y)) drawOther();
     if (place == LAKE) {
         drawJetty();
@@ -982,7 +1059,7 @@ static void drawSprites(void) {
     }
     drawRings();
     if (place == SEA) drawOtherReflection();
-    drawReflection(x, y, rowingTile(&you), you.facesLeft);
+    drawReflection(&you, x, y, ROWING_TILE);
     if (place == SEA) drawSun();
     vdpSpriteCache[spriteCount - 1].link = 0;
     VDP_updateSprites(spriteCount, DMA_QUEUE);
@@ -994,7 +1071,8 @@ static void drawSprites(void) {
 static void arriveAt(Place next) {
     place = next;
     VDP_setEnable(FALSE);
-    you = (Boat){PIXELS(START_X), PIXELS(START_Y), 0, 0, GLIDE, FALSE};
+    you = (Boat){PIXELS(START_X), PIXELS(START_Y), 0, 0, GLIDE, 0, FALSE, FALSE};
+    yourSpeed = 0;
     other = you;
     other.x += PIXELS(place == LAKE ? LIGHT_START_LEAD : SEA_LEAD);
     other.y -= PIXELS(8);
@@ -1048,8 +1126,9 @@ int main(bool hard) {
     u32 lastFrame = vtimer;
     while (TRUE) {
         listenToThePad();
-        moveBoat(&you, FAR_SHORE);
+        glide();
         moveBoat(&other, OUT_OF_SIGHT);
+        swingTheirOars();
         if (place == LAKE) crossTheLake();
         else playTheLastScene();
         followYou();
@@ -1068,6 +1147,8 @@ int main(bool hard) {
         probeY = pixel(you.y);
         probeClarity = clarity;
         probeCamera = camera;
+        probeOars = you.oars >> SWEEP_BITS;
+        probeSpeed = abs(yourSpeed);
         probeAwake = awake;
         probeOtherX = pixel(other.x);
         probeLightX = lightX();

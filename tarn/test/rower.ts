@@ -15,11 +15,12 @@ export class Rower {
     this.console.play(Math.round(seconds * this.framesPerSecond));
   }
 
-  /** One stroke, and then a rest. The time includes both. */
+  /** One stroke, and then a rest. The time includes both. A calm pull takes a second, and a hurried one less. */
   stroke(buttons: Buttons, seconds: number) {
-    const held = 6;
+    const frames = Math.round(seconds * this.framesPerSecond);
+    const held = Math.min(Math.round(this.framesPerSecond * 1.1), Math.ceil(frames * 0.4));
     this.console.play(held, buttons);
-    this.console.play(Math.round(seconds * this.framesPerSecond) - held);
+    this.console.play(frames - held);
   }
 
   get x() {

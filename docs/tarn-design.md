@@ -50,7 +50,7 @@ So Tarn makes no health claims. It promises an experience, not a treatment.
 
 ## How it plays
 
-Right and left take one stroke. Up and down let the boat drift sideways, without a stroke and without disturbing the water. There are no other controls.
+Hold right or left to pull the oars, and let go to let them swing forward. Up and down let the boat drift sideways, without a stroke and without disturbing the water. There are no other controls.
 
 A stroke moves you forward, sounds one note and breaks up the reflection. You row at a natural pace, a stroke every three seconds or so, and the water never quite clears. When you rest the oars, it’s still again within three seconds of the last stroke, and the boat glides on for another four. The numbers are starting points for testing.
 
@@ -145,8 +145,8 @@ These numbers and rules were chosen while building. They’re guesses until some
 
 | In the design | In the game |
 | --- | --- |
-| A few calm strokes and then a rest | A stroke has full strength after three seconds of rest, and the glide lasts seven. Resting four seconds after every third stroke costs less than a quarter of your speed |
-| Pressing faster only makes splashes | A stroke a second is slower than one every three. The water can stay blind for up to three and a half seconds. The splashes never brake the boat |
+| A few calm strokes and then a rest | A full pull takes about a second, and the oars need half as long again to swing forward. Resting four seconds after every third stroke costs less than a quarter of your speed |
+| Pressing faster only makes splashes | A press that comes too early waits until the oars are halfway forward. So hurrying gives short strokes, a little slower than calm ones |
 | A stroke breaks up the reflection | The shore stays as a dark, wobbling shape, so you can see that you’re moving. The other boat’s light vanishes |
 | Above the mist line, there is only a faint glow | At sea, the other boat is a silhouette in a patch of mist until you come close |
 | Any press is a stroke | The A, B, C and Start buttons row the way the boat is pointing |
@@ -190,6 +190,22 @@ The rule was meant to make you choose not to row, but it punished rowing before 
 - **Nothing is punished.** The reeds are gone. Hurrying still moves you less, but you can only miss things. If you pass a place, the light comes after you.
 
 If this doesn’t draw anyone in either, throw it away.
+
+### What the fifth playtest changed
+
+“The rhythm still doesn’t feel natural. But the lake looks amazing.” The point is “meditation and mindfulness, creating a rhythm and pace, drifting into focus”.
+
+The tempo had been changed twice, but the movement was the problem. The boat reached full speed in one frame, before the oars had moved. The oars never swung back, and hung still for 70% of a three-second stroke. A short and a long press gave the same stroke. So the player pressed, everything happened at once, and then there was nothing to do but wait.
+
+- **Hold to pull, let go to swing forward.** The oars follow your hand, and the boat gathers speed while you pull. Two phases, like a breath, give the hands something to follow all the time. If you never let go, the oars wait.
+- **The boat leads.** It starts with 2.7 seconds per stroke. Each even stroke makes the next one a little slower, down to four seconds. Short strokes bring the quicker pace back, and long rests don’t count against you.
+- **The light breathes with you.** It swells during the pull and ebbs when you let go. In a steady rhythm, the pull has a deep note and the release a soft, high one.
+
+Two other ways were considered. Holding the button to keep rowing leaves nothing to do, and so nothing to return to when the mind wanders. One press per stroke still means waiting.
+
+**Compared with Wind Down,** the breathing is partly there, but nothing alternates between left and right. The pull could sound in one ear and the release in the other. The stroke is as slow as calm everyday breathing, not as a breathing exercise.
+
+**A timeline as in Guitar Hero** would show when to pull, but it also judges you and moves your eyes to a marker. If the oars aren’t enough, the light could send a slow ring that reaches the boat when they are ready, at your own pace.
 
 ### Trying it on people
 

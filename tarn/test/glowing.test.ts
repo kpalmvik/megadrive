@@ -15,15 +15,15 @@ beforeAll(async () => {
 test("the first stroke lights up the dark water", async () => {
   const rower = await newRower();
   expect(glow(rower)).toBe(0);
-  rower.stroke(right, 0.8);
+  rower.console.play(48, right);
   expect(glow(rower)).toBeGreaterThanOrEqual(4);
 });
 
 test("a steady rhythm keeps the water lit between strokes, long after a single one has faded", async () => {
   const pastBothPlaces = await buildRom((source) => source.replace("#define START_X 84", "#define START_X 660"));
   const [single, steady] = [new Rower(await Console.switchOn(pastBothPlaces)), new Rower(await Console.switchOn(pastBothPlaces))];
-  single.stroke(right, 4.5);
-  for (const rest of [3, 3, 4.5]) steady.stroke(right, rest);
+  single.stroke(right, 5.6);
+  for (const rest of [3, 3, 5.6]) steady.stroke(right, rest);
   expect(steady.console.u16("probeAwake")).toBe(0);
   expect(glow(single)).toBe(0);
   expect(glow(steady)).toBeGreaterThanOrEqual(2);

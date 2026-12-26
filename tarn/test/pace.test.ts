@@ -20,13 +20,14 @@ async function speed(...rests: number[]) {
   return (rower.x - before) / seconds;
 }
 
-test("a calm stroke every three seconds is the fastest, and hurrying is slower but never stops you", async () => {
+test("calm strokes get you there soonest, and hurrying is never much slower", async () => {
   const hammering = await speed(0.3);
   const hurrying = await speed(1);
   const rowing = await speed(3);
-  expect(hammering).toBeGreaterThan(9);
-  expect(hurrying).toBeGreaterThan(hammering);
-  expect(rowing).toBeGreaterThan(hurrying * 1.2);
+  for (const hurried of [hammering, hurrying]) {
+    expect(rowing).toBeGreaterThan(hurried);
+    expect(hurried).toBeGreaterThan(rowing * 0.6);
+  }
 });
 
 test("resting after every third stroke costs very little speed", async () => {
