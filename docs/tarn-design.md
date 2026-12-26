@@ -14,7 +14,7 @@ That one exchange is the whole game. Doing takes you onward, and not doing lets 
 
 Above the mist line, there is only a faint glow. In the water, you can see the light by the far shore. This is the game itself, running in an emulator.
 
-**The lake no longer works this way.** Playtesting showed that a rule which takes something away with each stroke gives nobody a reason to row. See "What the fourth playtest changed". The rest of this document describes the original idea, which the sea still follows.
+**The game no longer works this way.** Playtesting showed that a rule which takes something away with each stroke gives nobody a reason to row. See "What the fourth playtest changed". Up to "What is built", this document describes the original idea.
 
 ## Goals
 
@@ -137,22 +137,18 @@ Build the first lake and the last scene before anything in between. If either fa
 
 ## What is built
 
-The first lake and the last scene, as "What to test first" asks for. They follow each other directly, and take about four minutes. The river, the village, the ferry, the rain and the open lake wait until people have played these two.
+A round forest lake. You row along the shore and come back to the jetty after about three minutes, and can go on for another lap. The last scene was built too, with the old rower, the tune and the sunrise, but it is taken out until there is an idea of what it should be. It still had the first rule, where strokes break up the reflection. Everything is in commit `c9520ea`: `git show c9520ea:tarn/main.c`.
 
 ### How the design became rules
 
-These numbers and rules were chosen while building. They’re guesses until someone has played. The rows about broken water now only apply at sea.
+These numbers and rules were chosen while building. They’re guesses until someone has played.
 
 | In the design | In the game |
 | --- | --- |
 | A few calm strokes and then a rest | Leaning back and leaning forward take 1.2 seconds each. Resting four seconds after every third stroke costs less than a quarter of your speed |
 | Pressing faster only makes splashes | The oars never move faster than the rower can lean. So hurrying gives short strokes, and the boat is slower |
-| A stroke breaks up the reflection | The shore stays as a dark, wobbling shape, so you can see that you’re moving. The other boat’s light vanishes |
-| Above the mist line, there is only a faint glow | At sea, the other boat is a silhouette in a patch of mist until you come close |
+| A stroke breaks up the reflection | Not any more. The shore wobbles a little |
 | Any press is a stroke | Only left and right row. The oars begin in the middle, so both do something at once |
-| Your notes fill the gaps in theirs | The old rower plays a note and waits for your stroke. If it doesn’t come, the same note is played again |
-| When you stop rowing, the sun rises | After twelve seconds without a stroke. The morning moves on only while you stay still, and pauses if you row |
-| The game ends in the dark | The screen stays black and silent. The next press starts the night again |
 
 ### What the first playtest changed
 
@@ -226,13 +222,14 @@ The light “feels like it is flashing a bit, shifting up and down in intensity 
 - **One shade of one colour changes at a time,** at least seven frames apart. The largest step is now about 1.5% of full white.
 - **The northern lights sway instead of flickering.** Moving is the one thing the console can do smoothly, a pixel at a time.
 
+After that, the sea was taken out and the lake was made round and more than twice as long. A tarn has no way out, so the journey ends where it began, and nobody is told to stop.
+
 ### Trying it on people
 
 Build with `npm run build` in `tarn/`, hand over `tarn.html` and say nothing. Watch whether they row on after the first stroke, and whether they stop at the pond or only happen to rest there.
 
 ### Still open
 
-- **What is the light?** On the lake it now behaves like a being that wants to show you something. The last scene still answers with a boat and an old rower.
-- **The sea has the old rule.** There, strokes still break up the reflection. If the lake works, the last scene has to be rethought.
+- **What is the light?** It behaves like a being that wants to show you something. The old rower was one answer, but is no longer in the game.
+- **How does the night end?** You can stop at the jetty or row another lap, and the lake goes dark if you stay away. The last scene once ended it with a sunrise.
 - **There is no title.** The first screen is the jetty, and the word Tarn is nowhere in the game.
-- **Twelve seconds may be too short or too long.** Someone who rows slowly could set off the sunrise without meaning to stop. Someone who stops may wonder if anything will happen.

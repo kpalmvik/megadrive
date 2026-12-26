@@ -11,7 +11,6 @@ import boat
 import colours
 import lake
 import light
-import sea
 import water
 from tiles import Tiles
 
@@ -45,35 +44,23 @@ def numbered(name, pictures):
     return {f"{name}_{i}": rows for i, rows in enumerate(pictures)}
 
 
-# What both places use comes first. After that, each place has tiles of its own in the same part of
-# video memory, and the game loads them in the dark.
-shared = Tiles()
-picture(shared, "MIST_MAP", lake.mist())
+tiles = Tiles()
+picture(tiles, "MIST_MAP", lake.mist())
 # Boats are cut into strips, 8 pixels high, so that the water can push each part of a reflection.
-rowing = [shared.add_strips(rows) for rows in boat.rowing()]
+rowing = [tiles.add_strips(rows) for rows in boat.rowing()]
 constant("ROWING_TILE", rowing[0])
 constant("BOAT_TILES", rowing[1] - rowing[0])
 for name, oars in zip(("NEAR_OAR", "FAR_OAR"), boat.oars()):
-    constant(f"{name}_TILE", [shared.add_sprite(rows) for rows in oars][0])
+    constant(f"{name}_TILE", [tiles.add_sprite(rows) for rows in oars][0])
 constant("OAR_POSITIONS", len(boat.SWEEP))
-sprites(shared, numbered("STREAK", [boat.lantern_streak(i) for i in range(3)]))
+sprites(tiles, numbered("STREAK", [boat.lantern_streak(i) for i in range(3)]))
 
-on_the_lake = shared.copy()
-picture(on_the_lake, "BANK", lake.bank())
-picture(on_the_lake, "NEAR_WATER", lake.near_water())
-picture(on_the_lake, "LAKE_SKY", lake.reflected_sky())
-sprites(on_the_lake, {"JETTY": boat.jetty()} | numbered("WISP", [light.wisp(size) for size in (6.5, 8)])
+picture(tiles, "BANK", lake.bank())
+picture(tiles, "NEAR_WATER", lake.near_water())
+picture(tiles, "LAKE_SKY", lake.reflected_sky())
+sprites(tiles, {"JETTY": boat.jetty()} | numbered("WISP", [light.wisp(size) for size in (6.5, 8)])
         | numbered("SWIRL", [light.swirl(i) for i in range(4)]) | numbered("RIPPLE", [light.ripple(i) for i in range(3)])
         | numbered("LILY", light.lilies()))
-
-at_sea = shared.copy()
-picture(at_sea, "SEA_SKY", sea.sky())
-picture(at_sea, "GLINTS", sea.glints())
-constant("OLD_ROWING_TILE", [at_sea.add_strips(rows) for rows in boat.rowing(old=True)][0])
-constant("SMUDGE_TILE", at_sea.add_strips(boat.smudge()))
-further_away, far_away = boat.further_away()
-sprites(at_sea, {"MIST_PATCH": boat.mist_patch(), "FURTHER_AWAY": further_away, "FAR_AWAY": far_away, "SUN": boat.sun()}
-        | numbered("RING", [boat.ring(radius) for radius in (4, 8, 12, 15)]))
 
 array("s8", "WAVES", water.waves(lake.WATER_LINES), 24, None)
 constant("WAVE_LEVELS", water.LEVELS)
@@ -88,11 +75,10 @@ constant("LILY_POND", lake.LILY_POND)
 constant("HOUSE_BY_THE_WATER", lake.HOUSE_BY_THE_WATER)
 constant("DARK_COLOUR", lake.TREE_FRONT)
 constant("WINDOW_COLOUR", lake.WINDOW)
-constant("LAKE_END", lake.END)
 
 # Colours are stored 32 times finer than the console can show, so that mixing them is smooth.
-for name in ("LAKE_DUSK", "LAKE_NIGHT", "SEA_FIRST_LIGHT", "SEA_SUNRISE"):
-    for state, palettes in zip(("DARK", "GLOWING") if name.startswith("LAKE") else ("BROKEN", "STILL"), getattr(colours, name)):
+for name in ("LAKE_DUSK", "LAKE_NIGHT"):
+    for state, palettes in zip(("DARK", "GLOWING"), getattr(colours, name)):
         array("u8", f"{name}_{state}", [max(0, min(224, round(part * 32))) for colour in palettes for part in colour], 24, None)
 
 array("u8", "NORTHERN_LIGHTS", [round(part * 32) for colour in colours.NORTHERN_LIGHTS for part in colour], 24, None)
@@ -100,15 +86,7 @@ for i, colour in enumerate(lake.LIT.values()):
     constant(f"LIT_COLOUR_{i}", colour)
 
 
-def tile_data(name, rows):
-    array("u32", f"{name}Tiles", [int("".join(f"{p:x}" for p in row), 16) for tile in rows for row in tile], 8, 8)
-    constant(f"{name.upper()}_TILES", len(rows))
-
-
-first = len(shared.rows)
-constant("FIRST_TILE_OF_A_PLACE", first)
-tile_data("shared", shared.rows)
-tile_data("lake", on_the_lake.rows[first:])
-tile_data("sea", at_sea.rows[first:])
+array("u32", "tiles", [int("".join(f"{p:x}" for p in row), 16) for tile in tiles.rows for row in tile], 8, 8)
+constant("TILES", len(tiles.rows))
 Path(__file__).parent.parent.joinpath("art.h").write_text("\n".join(lines) + "\n")
-print(f"{'Shared':>14}: {first:4} tiles, and {len(on_the_lake.rows)} on the lake, {len(at_sea.rows)} at sea")
+print(f"{'In all':>14}: {len(tiles.rows)} tiles")

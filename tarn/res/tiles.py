@@ -9,11 +9,6 @@ class Tiles:
         self.known = {}
         self.add([[0] * 8 for _ in range(8)])
 
-    def copy(self):
-        copy = Tiles()
-        copy.rows, copy.known = list(self.rows), dict(self.known)
-        return copy
-
     def add(self, tile):
         tile = tuple(map(tuple, tile))
         if tile not in self.known:

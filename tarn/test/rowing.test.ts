@@ -1,17 +1,13 @@
 import { beforeAll, expect, test } from "vitest";
 import { buildRom } from "../build.ts";
 import { Console } from "./console.ts";
-import { Rower } from "./rower.ts";
-import { atSea } from "./sea.ts";
+import { right, Rower } from "./rower.ts";
 
 let game: Awaited<ReturnType<typeof buildRom>>;
-const right = { right: true };
-let sea: typeof game;
-const newRower = async (where = game) => new Rower(await Console.switchOn(where));
+const newRower = async () => new Rower(await Console.switchOn(game));
 
 beforeAll(async () => {
   game = await buildRom();
-  sea = await buildRom(atSea);
 });
 
 test("a stroke moves the boat, and the glide runs out after seven seconds", async () => {
@@ -25,29 +21,6 @@ test("a stroke moves the boat, and the glide runs out after seven seconds", asyn
   expect(almost).toBeGreaterThan(start + 40);
   expect(end).toBeGreaterThanOrEqual(almost);
   expect(rower.x).toBe(end);
-});
-
-test("at sea, a stroke blinds the water, and it is still again three seconds later", async () => {
-  const rower = await newRower(sea);
-  expect(rower.clarity).toBe(8);
-  rower.stroke(right, 1);
-  expect(rower.clarity).toBe(0);
-  rower.wait(1.2);
-  expect(rower.clarity).toBeGreaterThan(0);
-  expect(rower.clarity).toBeLessThan(8);
-  rower.wait(1);
-  expect(rower.clarity).toBe(8);
-});
-
-test("at sea, after a few strokes in a row, you have to rest to see, while the boat glides on", async () => {
-  const rower = await newRower(sea);
-  for (let i = 0; i < 4; i++) rower.stroke(right, 2.5);
-  expect(rower.clarity).toBeLessThan(6);
-  rower.wait(1.5);
-  expect(rower.clarity).toBe(8);
-  const seeing = rower.x;
-  rower.wait(3);
-  expect(rower.x).toBeGreaterThan(seeing + 5);
 });
 
 test("up and down let the boat drift towards a shore, without a stroke", async () => {

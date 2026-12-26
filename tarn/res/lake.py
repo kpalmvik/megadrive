@@ -172,10 +172,11 @@ def with_deer():
 
 
 def bank():
-    """The whole shore. It passes at half the speed of the boat."""
+    """The whole shore, all the way round. It passes at half the speed of the boat, so it is half as long as the near water."""
     plain = [segment(seed).rows for seed in (21, 34, 47)]
     mirrored = [[row[::-1] for row in rows] for rows in plain]
-    order = [plain[2], plain[0], mirrored[1], plain[1], with_house().rows, mirrored[0], with_deer().rows, mirrored[2], plain[0], mirrored[1], plain[2], mirrored[0]]
+    order = [plain[2], plain[0], mirrored[1], plain[1], with_house().rows, mirrored[0], with_deer().rows, mirrored[2], plain[0], mirrored[1],
+             plain[2], mirrored[0], plain[1], mirrored[2], plain[0], mirrored[1]]
     # The northern lights need three of the colours, so the shore does without its finer details.
     simpler = {TREE_EDGE: TREE_FRONT, HOUSE: TREE_FRONT}
     return [[simpler.get(colour, colour) for part in order for colour in part[y]] for y in range(BANK_HEIGHT)]
@@ -199,12 +200,13 @@ def mist(height=WATERLINE):
 
 WATER_ROWS = 21
 NEAR_ROW = 10  # the first water row that belongs to the near water
-END = 1900
 LILY_POND, HOUSE_BY_THE_WATER = 260, 800
 # Where the lilies in the pond are, in pixels from its middle, and from the waterline.
 POND = [(42, 138), (66, 84), (4, 146), (96, 122), (22, 78), (124, 92), (150, 140)]
-PADS = [(LILY_POND + x, y + 3) for x, y in POND] + [(20, 146), (420, 90), (436, 134), (500, 142), (622, 92), (668, 138), (742, 84), (770, 142), (884, 94), (960, 136), (1052, 88), (1090, 140), (1196, 128), (1262, 86), (1350, 142), (1420, 96), (1530, 132), (1640, 90), (1730, 140), (1816, 94), (1900, 130), (2010, 88), (2120, 138)]
-NEAR_COLUMNS = 290
+PADS = [(LILY_POND + x, y + 3) for x, y in POND] + [(20, 146), (420, 90), (436, 134), (500, 142), (622, 92), (668, 138), (742, 84), (770, 142), (884, 94), (960, 136), (1052, 88), (1090, 140), (1196, 128), (1262, 86), (1350, 142), (1420, 96), (1530, 132), (1640, 90), (1730, 140), (1816, 94)]
+# The far side of the lake has the same pads once more. Whole tiles apart, so that they cost none.
+PADS += [(x + 247 * 8, y) for x, y in PADS if 420 <= x]
+NEAR_COLUMNS = 512  # a lap, in tiles. Every layer has to fit it, see comeRound() in main.c
 
 
 def near_water():

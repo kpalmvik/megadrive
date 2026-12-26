@@ -1,7 +1,10 @@
 import { expect, test } from "vitest";
-import type { Rower } from "./rower.ts";
-import { atSea, chapter, DUET, right, rowerIn, rowUntil } from "./sea.ts";
+import { buildRom } from "../build.ts";
+import { Console } from "./console.ts";
+import { right, Rower } from "./rower.ts";
 import { fullestLine } from "./sprites.ts";
+
+const rowerIn = async (change: (source: string) => string) => new Rower(await Console.switchOn(await buildRom(change)));
 
 function expectRoomForSplashing(rower: Rower) {
   const fullest = { count: 0, sprites: 0, pixels: 0 };
@@ -25,12 +28,5 @@ test("nor does it among the lilies while they wake up", async () => {
   const rower = await rowerIn((source) => source.replace("#define START_X 84", "#define START_X 230"));
   rower.stroke(right, 3);
   expect(rower.console.u16("probeAwake")).toBe(1);
-  expectRoomForSplashing(rower);
-});
-
-test("splashing about beside the other boat doesn't either", async () => {
-  const rower = await rowerIn(atSea);
-  rowUntil(rower, DUET, 5);
-  expect(chapter(rower)).toBe(DUET);
   expectRoomForSplashing(rower);
 });

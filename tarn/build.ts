@@ -64,11 +64,7 @@ export async function renderPage(rom: Buffer) {
 
 if (import.meta.main) {
   try {
-    // For trying other timings: `npm run build 2` makes the water start to clear after two seconds.
-    const [blindSeconds] = process.argv.slice(2);
-    const { rom } = await buildRom((source) =>
-      blindSeconds ? source.replace(/#define BLIND_SECONDS .+/, `#define BLIND_SECONDS ${Number(blindSeconds)}`) : source,
-    );
+    const { rom } = await buildRom();
     const page = await renderPage(rom);
     await writeFile(path("tarn.bin"), rom);
     await writeFile(path("tarn.html"), page);

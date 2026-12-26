@@ -14,9 +14,9 @@ beforeAll(async () => {
 });
 
 /** Where the wood of the oars and the ring in the water are, in pixels from the middle of the boat. */
-function oars({ console, x, y }: Rower) {
+function oars({ console, y }: Rower) {
   const { width, rgba } = console.picture();
-  const middle = x - console.u16("probeCamera");
+  const middle = 104; // the boat stays there while the lake passes
   const find = (colour: string, top: number, bottom: number) => {
     const found: number[] = [];
     for (let line = y + top; line < y + bottom; line++)

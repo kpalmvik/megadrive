@@ -1,5 +1,8 @@
 import { type Buttons, Console } from "./console.ts";
 
+export const right = { right: true };
+export const left = { left: true };
+
 /** Someone in the boat, who counts in seconds whatever the console's speed. */
 export class Rower {
   readonly console: Console;
@@ -45,8 +48,8 @@ export class Rower {
     return this.console.u16("probeGlow");
   }
 
-  /** At sea: 0 when the water is blind, 8 when it's still. */
-  get clarity() {
-    return this.console.u16("probeClarity");
+  /** How far ahead of the boat the light is. */
+  get lead() {
+    return this.console.u16("probeLead");
   }
 }

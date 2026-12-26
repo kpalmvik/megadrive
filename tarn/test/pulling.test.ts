@@ -1,8 +1,7 @@
 import { beforeAll, expect, test } from "vitest";
 import { buildRom } from "../build.ts";
 import { Console } from "./console.ts";
-import { Rower } from "./rower.ts";
-import { right } from "./sea.ts";
+import { right, Rower } from "./rower.ts";
 
 const left = { left: true };
 const READY = 0;

@@ -1,12 +1,10 @@
 import { beforeAll, expect, test } from "vitest";
 import { buildRom } from "../build.ts";
 import { Console } from "./console.ts";
-import { Rower } from "./rower.ts";
-import { right } from "./sea.ts";
+import { right, Rower } from "./rower.ts";
 
 let game: Awaited<ReturnType<typeof buildRom>>;
 const newRower = async () => new Rower(await Console.switchOn(game));
-const lead = (rower: Rower) => rower.console.u16("probeOtherX") - rower.x;
 
 beforeAll(async () => {
   game = await buildRom();
@@ -16,7 +14,7 @@ test("when you do nothing, the light comes close and turns back, again and again
   const rower = await newRower();
   const leads = Array.from({ length: 70 }, () => {
     rower.wait(0.1);
-    return lead(rower);
+    return rower.lead;
   });
   expect(Math.min(...leads)).toBeLessThan(50);
   expect(Math.max(...leads)).toBeGreaterThan(90);
