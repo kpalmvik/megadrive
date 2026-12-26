@@ -172,6 +172,9 @@ volatile u16 probeHitCount;
 volatile u16 probeLostCount;
 volatile u16 probeEndCatchCount;
 volatile u32 probeFrame;
+// Where the rope and the rocks are, for a simulated pilot.
+const void* volatile probeRope;
+const void* volatile probeRocks;
 
 // ---- Graphics ----
 
@@ -861,19 +864,22 @@ static void placeRope(const Rope* rope, s16 playerX, s16 playerY)
 
 // Only the ship and the end of the rope catch things. A parcel that is still sliding hasn't
 // reached the end, so the one above it catches.
+// The end reaches a little further, since swinging it at something is hard enough.
 typedef enum { NOBODY, SHIP, ROPE_END } Catcher;
+#define SHIP_REACH BLOCK_SIZE
+#define ROPE_END_REACH 12
 
-static bool isTouching(Vect2D_s16 catcher, s16 x, s16 y)
+static bool isWithinReach(Vect2D_s16 catcher, s16 x, s16 y, s16 reach)
 {
-    return abs(x - catcher.x) < BLOCK_SIZE && abs(y - catcher.y) <= BLOCK_SIZE;
+    return abs(x - catcher.x) < reach && abs(y - catcher.y) <= reach;
 }
 
 static Catcher findCatcher(const Rope* rope, Vect2D_s16 ship, s16 x, s16 y)
 {
-    if (isTouching(ship, x, y)) return SHIP;
+    if (isWithinReach(ship, x, y, SHIP_REACH)) return SHIP;
     u16 count = rope->count;
     while (count > 0 && rope->parcels[count - 1].slideFramesLeft > 0) count--;
-    if (count > 0 && isTouching(nearestPixel(&rope->parcels[count - 1]), x, y)) return ROPE_END;
+    if (count > 0 && isWithinReach(nearestPixel(&rope->parcels[count - 1]), x, y, ROPE_END_REACH)) return ROPE_END;
     return NOBODY;
 }
 
@@ -1034,7 +1040,11 @@ static void cutRope(Rope* rope, LostCargo* lost, const Hit* hit)
 // There's only room for eight, so a ninth parcel knocks off the last one.
 static void collect(Rope* rope, LostCargo* lost, u16 kind, Catcher catcher)
 {
-    if (rope->count == TOWED_MAX) loseCargo(rope, lost, TOWED_MAX - 1, randomBelow(2) ? KNOCK_SPEED : -KNOCK_SPEED);
+    if (rope->count == TOWED_MAX)
+    {
+        loseCargo(rope, lost, TOWED_MAX - 1, randomBelow(2) ? KNOCK_SPEED : -KNOCK_SPEED);
+        probeLostCount++;
+    }
     tieToEnd(rope, kind, catcher == SHIP);
     playCatchSound();
 }
@@ -1744,6 +1754,8 @@ static void updateProbes(const Flight* flight)
     probeParcelY = flight->parcel.y;
     probeTowedCount = rope->count;
     probeRopeEndX = rope->count == 0 ? flight->shipX : F32_toRoundedInt(rope->parcels[rope->count - 1].x);
+    probeRope = rope;
+    probeRocks = &flight->rocks;
     probeFrame++;
 }
 
