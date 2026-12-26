@@ -2,13 +2,21 @@
 
 Small games for the Sega Mega Drive (Genesis), written in C with an AI coding agent. The point is to learn how the console works, not only to end up with games.
 
-So far there is one: **[Mondrava](mondrava/)**, a working title. You fly a worn-out freighter and tow the parcels you catch behind it on a swinging rope through a field of rocks, to a soundtrack played by the console's own sound chips.
+There is one game and one tech demo.
+
+**[Mondrava](mondrava/)** is a working title. You fly a worn-out freighter and tow the parcels you catch behind it on a swinging rope through a field of rocks, to a soundtrack played by the console's own sound chips.
 
 ![The title MONDRAVA in large pink, orange and yellow letters on a starry night sky, with PRESS START below](mondrava/title.png)
 
 ![A small patched-up freighter flying between grey rocks in space, towing eight parcels in green, red and yellow on a swinging rope. A picture of a platform in the corner shows that nothing is missing](mondrava/screenshot.png)
 
 [Mondrava's gameplay](docs/mondrava-gameplay.md) describes the game it's meant to become, which is quite different from what you can play today.
+
+**[Sprillora](sprillora/)** isn't a game but a firework show over a harbour town, about 90 seconds long, that loops for ever. It's there to find out how much the console can do with colours alone.
+
+![The word Sprillora written in golden handwriting across a night sky, above a dark harbour town with a church and a crowd seen from behind. The writing is mirrored in the water](sprillora/title.png)
+
+![Three fireworks over the harbour: a red one fading, a large blue one and a new green one. The roofs and the crowd are lit in green, and everything is mirrored in the water](sprillora/screenshot.png)
 
 ## Build and play
 
@@ -27,7 +35,9 @@ The build takes a couple of seconds and makes two files:
 
 The first build after `npm ci` also downloads the browser emulator, so it needs a connection.
 
-Press Start, which is the Enter key, to leave the title screen. The left and right arrow keys steer the ship. The ship starts in Mondrava's launch tunnel, which hasn't been serviced for a while. It falls apart in time with the drums, in a different way each time, while undelivered parcels tumble towards you. Fly into them, or swing the end of your rope into them, and they're tied on. When the music's intro is over, what's left of the tunnel blows away and you're in space, where the rocks are. Missing an ordered parcel costs nothing: the same one falls again.
+Sprillora is built the same way, in `sprillora/`. It plays by itself.
+
+In Mondrava, press Start, which is the Enter key, to leave the title screen. The left and right arrow keys steer the ship. The ship starts in Mondrava's launch tunnel, which hasn't been serviced for a while. It falls apart in time with the drums, in a different way each time, while undelivered parcels tumble towards you. Fly into them, or swing the end of your rope into them, and they're tied on. When the music's intro is over, what's left of the tunnel blows away and you're in space, where the rocks are. Missing an ordered parcel costs nothing: the same one falls again.
 
 The corner shows what the company has ordered, one parcel at a time: the first one missing from your rope. The same parcel flashes on its way towards you. When you have them all, the corner shows the platform you're taking them to. Parcels come in four colours, each with its own mark, and only the number of each colour counts. What the ship catches slides down the rope and is tied to its end. The end of the rope catches things too, so you can save a near miss by swinging at it. The more you tow, the fuller the music gets. The ship climbs to make room for each parcel, and the rope is full at eight, when the ship is halfway up the screen. After that, a new parcel knocks off the last one.
 
@@ -58,6 +68,19 @@ A journey is seven flights and takes ten minutes. It ends with everything you de
 | [music.ts](mondrava/music.ts) | Compiles an `.mml` tune to `.vgm` |
 | [test/](mondrava/test/) | Tests that play the real ROM in an emulator, and a simulated pilot that flies by itself |
 | [screenshots.ts](mondrava/screenshots.ts) | Takes the two pictures above |
+
+Sprillora has the same `build.ts`, `page.html` and `test/`. The rest differs:
+
+| File in `sprillora/` | What it is |
+|---|---|
+| [show.h](sprillora/show.h) | The show as a table: when, where, which shape, which colours, which sound. Change it freely |
+| [main.c](sprillora/main.c) | The engine that plays the table |
+| [res/bursts.py](sprillora/res/bursts.py), [res/lettering.py](sprillora/res/lettering.py) | Simulate the sparks and the pen that writes the title, and number each pixel by when it lights up |
+| [res/town.py](sprillora/res/town.py), [res/water.py](sprillora/res/water.py) | Draw the harbour, the crowd and the ripple |
+| [res/colours.py](sprillora/res/colours.py) | How each kind of firework cools, and the light it throws on the town |
+| [res/make_samples.py](sprillora/res/make_samples.py) | Generates the sounds |
+| [art.h](sprillora/art.h) | What the scripts above drew, as C arrays. `npm run art` writes it, so don't edit it |
+| [measure.ts](sprillora/measure.ts), [record.ts](sprillora/record.ts) | `npm run measure` finds the heaviest frames, and `npm run record` makes a video with sound (needs `ffmpeg`) |
 
 [Structuring the code](docs/structuring-code.md) explains when to split `main.c` or refactor it, and what that costs on this console.
 
@@ -105,6 +128,11 @@ Keep the core and the recordings outside the repo, or delete them afterwards.
 - **A flash is only another palette.** When a rock hits, the rock and the lost parcels turn white. Their tiles don't change. The sprites switch to a palette where every colour is white, which takes two bits each.
 - **Dimming a pile takes 16 numbers.** At the end, the pile of parcels darkens so that the red stamp stands out. It has a copy of the parcels' colours in a palette of its own, and halving each of them changes the whole pile at once.
 - **Only what moves has to be a sprite.** The pile at the end can be 11 big parcels wide, more than half of what the VDP can show on a line. So each parcel is a sprite while it falls, and is drawn on the background when it lands.
+- **A firework can be 15 colour changes.** Sprillora's bursts are drawn once, fully expanded. Each pixel's colour number says when a spark passes it, so changing the colours in turn makes thousands of pixels fly outwards. Nothing moves. The title is written the same way, with numbers that follow the pen.
+- **Light is a colour that several things share.** The roofs, the crowd's shoulders and the smoke in Sprillora each have a colour of their own in the town's palette. Setting them from the brightest burst lights up the whole town.
+- **Tiles without priority can be water.** In shadow mode, the console halves the brightness where neither background has priority. Sprillora's reflections are the same tiles upside down, dimmed for free. The crowd stands there too, so its light had to be stronger.
+- **One sprite colour is an order, not a colour.** In shadow mode, colour 14 in the last palette brightens whatever is behind it. That's the glare around each new burst.
+- **Spread out heavy work.** Swapping a burst's tiles in one frame took up to 167% of it. In slices of six rows, while the rocket is on its way, the show's worst frame is 63%.
 - **The same picture can be two things.** The title's letters become the paint on the launch tunnel's floor. They are the same sprites with the same tiles, and only the palette fades to other colours.
 - **A rope has to pull back.** Everything on the rope glides freely until its link is tight, and then the link pulls equally on both ends. An earlier version only pulled the lower parcel. That made energy from nothing, and the end of the rope cracked like a whip in quick turns.
 - **Right isn't always calm.** A real rope whips at its loose end too, so neighbours on ours also even out their speeds, as if it were a little stiff.
@@ -132,11 +160,12 @@ Keep the core and the recordings outside the repo, or delete them afterwards.
 
 ## Known gaps
 
-- It has only run in one emulator, Genesis Plus GX. It's untested in others and on real hardware.
+- Both have only run in one emulator, Genesis Plus GX. They're untested in others and on real hardware.
+- Sprillora runs a sixth slower on 50 Hz European consoles, and it has no music.
 - The build can't import images yet, only music and WAV files. It also compiles only `main.c`.
 - The rope doesn't affect how the ship flies, only how high up the screen it is.
 - The song is still titled "Catch the Coins", from when you caught coins.
 
 ## Before sharing a build
 
-The emulator inside `mondrava.html` has a non-commercial licence. Check the [Genesis Plus GX](https://github.com/ekeeke/Genesis-Plus-GX) terms before publishing the page. The ROM doesn't contain the emulator.
+The emulator inside `mondrava.html` and `sprillora.html` has a non-commercial licence. Check the [Genesis Plus GX](https://github.com/ekeeke/Genesis-Plus-GX) terms before publishing the page. The ROM doesn't contain the emulator.

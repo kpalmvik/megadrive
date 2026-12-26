@@ -7,7 +7,7 @@ has 14 steps, so the word is cut into three parts that each use their own.
 import math
 import random
 
-from bursts import CORE, STEPS, TWINKLE, WHITE_HOT, Shape, glow
+from bursts import STEPS, TWINKLE, WHITE_HOT, Shape, glow
 from tiles import blank
 
 COLUMNS, ROWS = 29, 9
