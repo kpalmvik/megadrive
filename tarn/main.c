@@ -16,7 +16,7 @@
 #define BITE SECONDS(0.15) // before the blade has a proper grip of the water
 
 // Harmony is what you get for keeping an even pace. It makes the leaning slower, so that the boat leads you
-// to a calmer pace, adds notes, and unfolds the northern lights.
+// to a calmer pace, adds notes, and brings out the stars.
 #define FULL_HARMONY 12
 #define FIRST_HARMONY 0
 #define SOONEST_BEAT SECONDS(1.5)
@@ -30,7 +30,7 @@
 #define GLOW_PER_HARMONY 3
 #define BRIGHTENS_EVERY SECONDS(0.4)
 #define DIMS_EVERY SECONDS(1)
-#define AURORA_UNFOLDS_EVERY SECONDS(0.5)
+#define STARS_COME_OUT_EVERY SECONDS(0.5)
 
 // ---- What the hardware is used for ----
 
@@ -61,8 +61,8 @@ static inline u32 times(u16 a, u16 b) {
 // ---- The night so far ----
 
 static u16 awake; // how many places on the lake you have woken
-static u16 aurora; // how much of the northern lights has unfolded
-#define WHOLE_AURORA 32
+static u16 starlight;
+#define ALL_STARS 32
 #define NIGHTFALL 32
 static u16 nightfall; // from the first colours of the evening to the last of the night
 
@@ -244,7 +244,6 @@ u16 probeCamera;
 u16 probeOars;
 u16 probeSpeed;
 u16 probeHarmony;
-u16 probeAurora;
 u16 probeGlow;
 u16 probeAwake;
 u16 probeLead;
@@ -542,11 +541,11 @@ static void approachSlowly(u16 *level, u16 wanted, u16 *waited, u16 every) {
 }
 
 static void lightTheLake(void) {
-    static u16 glowWaited, auroraWaited;
+    static u16 glowWaited, starsWaited;
     loseThePace();
     const u16 wanted = isAlone ? 0 : min(FIRST_GLOW + harmony * GLOW_PER_HARMONY, FULL_GLOW);
     approachSlowly(&glow, wanted, &glowWaited, glow < wanted ? BRIGHTENS_EVERY : DIMS_EVERY);
-    approachSlowly(&aurora, min(harmony > 1 ? (harmony - 1) * 4 : 0, WHOLE_AURORA), &auroraWaited, AURORA_UNFOLDS_EVERY);
+    approachSlowly(&starlight, min(harmony > 1 ? (harmony - 1) * 4 : 0, ALL_STARS), &starsWaited, STARS_COME_OUT_EVERY);
     if (probeFrame % 3 == 0) spreadRipples(you.rest < SECONDS(2.5) ? GENTLE : 0);
 }
 
@@ -560,7 +559,7 @@ static void makeWaves(void) {
     }
 }
 
-// The northern lights hang like a curtain in a draught: each row of the water follows the one above it.
+// The sky in the water sways like a curtain in a draught: each row follows the one above it.
 static s16 swayOf(u16 band) {
     static const s8 sway[32] = {0, 1, 2, 3, 4, 4, 5, 5, 5, 5, 5, 4, 4, 3, 2, 1, 0, -1, -2, -3, -4, -4, -5, -5, -5, -5, -5, -4, -4, -3, -2, -1};
     return sway[((probeFrame >> 5) - band) & 31];
@@ -606,28 +605,30 @@ static bool isAWindowAsleep(u16 number) {
     return !isAwake[HOUSE] && (number == WINDOW_COLOUR || number == 16 + WINDOW_COLOUR);
 }
 
-// Which of the northern lights' colours a colour turns into.
-#define NOT_LIT 5
-static u16 lightsIn(u16 number) {
-    switch (number) {
-        case 0: return 0;
-        case 2: return 1;
-        case 16 + LIT_COLOUR_0: return 2;
-        case 16 + LIT_COLOUR_1: return 3;
-        case 16 + LIT_COLOUR_2: return 4;
-        default: return NOT_LIT;
-    }
+// The stars have three colours, and they come out one colour at a time, those by the horizon first.
+#define STAR_COLOURS 3
+static const u8 starColours[STAR_COLOURS] = {16 + STAR_COLOUR_0, 16 + STAR_COLOUR_1, 16 + STAR_COLOUR_2};
+
+static u16 starsIn(u16 number) {
+    u16 which = 0;
+    while (which < STAR_COLOURS && starColours[which] != number) which++;
+    return which;
+}
+
+static u16 shineOf(u16 which) {
+    const s16 shine = starlight * 2 - which * (ALL_STARS / 2);
+    return clamp(shine, 0, 32);
 }
 
 static u16 mixColour(u16 number) {
-    const u16 which = aurora ? lightsIn(number) : NOT_LIT;
+    const u16 stars = starsIn(number);
     const u16 at = (isAWindowAsleep(number) ? number + DARK_COLOUR - WINDOW_COLOUR : number) * 3;
     u16 parts[3];
     for (u16 i = 0; i < 3; i++) {
         const u16 dusk = mix(LAKE_DUSK_DARK[at + i], LAKE_DUSK_GLOWING[at + i], glow, 5);
         const u16 night = mix(LAKE_NIGHT_DARK[at + i], LAKE_NIGHT_GLOWING[at + i], glow, 5);
         u16 part = mix(dusk, night, nightfall, 5);
-        if (which != NOT_LIT) part = mix(part, NORTHERN_LIGHTS[which * 3 + i], aurora, 5);
+        if (stars < STAR_COLOURS) part = mix(part, STARLIGHT[stars * 3 + i], shineOf(stars), 5);
         parts[i] = (part + 16) >> 5;
     }
     return RGB3_3_3_TO_VDPCOLOR(parts[0], parts[1], parts[2]);
@@ -642,10 +643,10 @@ static u16 oneShadeCloser(u16 colour, u16 wanted) {
     return colour;
 }
 
-// Until they appear, the northern lights must have exactly the colours of the sky around them.
-static void hideTheNorthernLights(void) {
-    static const u8 lights[] = {LIT_COLOUR_0, LIT_COLOUR_1, LIT_COLOUR_2};
-    for (u16 i = 0; i < 3; i++) colours[16 + lights[i]] = colours[16 + THIRD_SKY_COLOUR + i];
+// Until they come out, the stars must have exactly the colours of the sky around them.
+static void hideTheOtherStars(void) {
+    for (u16 i = 0; i < STAR_COLOURS; i++)
+        if (!shineOf(i)) colours[starColours[i]] = colours[16 + THIRD_SKY_COLOUR + i];
 }
 
 // One shade is a big step when it colours a fifth of the picture, and several at once look like a flash.
@@ -668,7 +669,7 @@ static void mixSomeColours(u16 count) {
         }
         next = (next + 1) % COLOURS;
     }
-    if (!aurora) hideTheNorthernLights();
+    hideTheOtherStars();
     PAL_setColors(0, colours, COLOURS, DMA_QUEUE);
 }
 
@@ -926,7 +927,6 @@ int main(bool hard) {
         probeOars = you.oars >> SWEEP_BITS;
         probeSpeed = yourSpeed;
         probeHarmony = harmony;
-        probeAurora = aurora;
         probeGlow = glow;
         probeAwake = awake;
         probeLead = pixel(light.x) - pixel(you.x);

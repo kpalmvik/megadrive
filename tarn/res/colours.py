@@ -36,14 +36,14 @@ def mirrored(water, strength):
     return palette(BOATS, **mixed, **warm)
 
 
-def waiting_lights(skies):
-    """The colours that the northern lights take over, see lake.py."""
+def waiting_stars(skies):
+    """The colours of the stars that haven't come out yet, see lake.py."""
     return dict(hill_haze=skies[2], tree_edge=skies[3], house=skies[4])
 
 
 def water(skies, shore, trees_behind, hills, star, moon, pad, window):
     return palette(MIST_AND_WATER, **{f"sky{i + 1}": c for i, c in enumerate(skies)}, hill=hills, tree_back=trees_behind, tree_front=shore,
-                   **waiting_lights(skies), window=window, star=star, moon=moon, pad=pad)
+                   **waiting_stars(skies), window=window, star=star, moon=moon, pad=pad)
 
 
 LIT_WINDOW = (7, 5, 1)
@@ -59,8 +59,14 @@ def lake(night_mist, lit_mist, dark_skies, glowing_skies, shore, trees, hills, p
         return mist(*mist_colours) + water_colours + boats + reflections
     dark = water(dark_skies, (0, 0, 1), (0, 0, 1.6), (0, 0.4, 2), (5, 5, 7), (6, 6, 5), (0, 1, 1), LIT_WINDOW)
     glowing = water(glowing_skies, shore, trees, hills, glowing_skies[0], (7, 7, 6), pad, LIT_WINDOW)
-    return [state(night_mist, dark_skies, dark, mirrored(dark_skies[3], 0.35)),
-            state(lit_mist, glowing_skies, glowing, mirrored(glowing_skies[3], 0.9))]
+    unlit = state(night_mist, dark_skies, dark, mirrored(dark_skies[3], 0.35))
+    lit = state(lit_mist, glowing_skies, glowing, mirrored(glowing_skies[3], 0.9))
+    return [unlit, halfway(unlit, lit)]
+
+
+def halfway(dark, light):
+    """The glow stops at a deep blue. Any brighter, and it wouldn't be night, and the stars wouldn't show."""
+    return [tuple(d + (l - d) * 0.47 for d, l in zip(*pair)) for pair in zip(dark, light)]
 
 
 LAKE_DUSK = lake(
@@ -71,12 +77,12 @@ LAKE_DUSK = lake(
     (0, 1, 2), (0, 2.4, 3.6), (1, 4, 5), (0, 2, 2))
 
 LAKE_NIGHT = lake(
-    ((1, 1, 3), (1, 1, 2.6), (1, 0.6, 2), (0, 0, 1.6), (1, 0.8, 2.4)),
-    ((3, 2, 5), (2, 2, 4), (2, 1.6, 4), (1, 0.6, 2), (2, 1.6, 3.4)),
-    [(0.6, 0.6, 2.6), (0.4, 0.4, 2.4), (0, 0, 2.2), (0, 0, 2), (0, 0, 1.4)],
-    [(7, 5, 7), (6, 4, 7), (4, 3, 7), (2.4, 2, 6), (1, 1, 4)],
-    (1, 0, 2), (2.4, 1.4, 4), (3.6, 2.6, 5.6), (1, 1, 2.4))
+    ((1, 1, 3), (1, 1, 2.6), (0.4, 0.8, 2), (0, 0, 1.6), (0.4, 0.8, 2.4)),
+    ((2, 2.4, 5), (1.4, 2, 4), (1, 1.6, 4), (0, 0.6, 2), (1, 1.6, 3.4)),
+    [(0.2, 0.6, 2.6), (0, 0.4, 2.4), (0, 0, 2.2), (0, 0, 2), (0, 0, 1.4)],
+    [(4, 6, 7), (3, 5, 7), (1.4, 3.6, 7), (0.6, 2.4, 6), (0, 1.2, 4)],
+    (0, 0.4, 2), (0.8, 1.8, 4), (1.4, 3, 5.6), (0.4, 1, 2.4))
 
 
-# The northern lights when they are strongest: the mist they shine through, and then from the horizon and up.
-NORTHERN_LIGHTS = [(1, 3.4, 3), (1.4, 4, 3.4), (4, 7, 3), (2, 6, 4), (6, 2, 6)]
+# The stars when they shine, from the horizon and up.
+STARLIGHT = [(7, 7, 7), (6, 6, 7), (5, 5, 7)]

@@ -99,7 +99,7 @@ The same ROM, frames and buttons give the same files, byte for byte. If neither 
 - `THEME_INTRO_FRAMES` in `main.c` decides when the launch tunnel blows away and the first parcel in space falls. `drumHits` lists every drum hit before that. Both must match the part before the loop in `theme.mml`, and nothing checks that they do.
 - Right after `XGM2_play()`, `XGM2_getElapsed()` still returns the previous tune's time. `startTheme` waits until it has started over. Test with both short and long waits on the title screen, because the old time can be anything.
 - WAV files must be 16-bit mono at 13300 Hz.
-- The drums play on PCM channel 1, so sound effects use channel 2 or 3. Catching uses 2 and crashing uses 3, so neither cuts off the other. Don't play effects on both at once over and over. With the drums, that's three samples to mix, and the music slows down because the Z80 runs out of time. That's why the delivery sounds are short and share one channel.
+- The drums play on PCM channel 1, so sound effects use channel 2 or 3. Catching and new powers use 2, crashing and bouncing use 3, so neither cuts off the other. Don't play effects on both at once over and over. With the drums, that's three samples to mix, and the music slows down because the Z80 runs out of time. That's why the delivery sounds are short and share one channel.
 - In MML, `mmlc` drops a loop point at time zero, and the music then stops after one pass. That's why every track plays the intro before `L`.
 - Drum letters in MML are resolved per track. A macro with drums needs its own `D20` or `D40`, even if the track calling it has one.
 - On the FM channels, MML `o5 a` is A4, 440 Hz: octaves are one lower than the number suggests.
@@ -110,7 +110,7 @@ The same ROM, frames and buttons give the same files, byte for byte. If neither 
 - **About 1,425 tiles fit in video memory,** and `npm run art` prints how many are used.
 - **The lake is a loop.** Every layer has to move a whole number of 512-pixel planes per lap, so `LAP` must be a multiple of 2,048. Draw things on the lake with `onScreen(x)`, or they vanish near the jetty.
 - **Nothing may change the whole picture's brightness quickly.** `mixSomeColours` changes one shade at a time, so a new colour takes seconds to arrive, and `glowing.test.ts` measures it.
-- **The northern lights are hidden in the picture from the start.** Three colours in the lake's water palette repeat the sky's darkest ones until `aurora` changes them. Keep the pairs equal in `colours.py`, or the shape shows too early.
+- **The stars are hidden in the picture from the start.** Three colours in the water palette repeat the sky's darkest ones until `starlight` changes them. Keep the pairs equal in `colours.py`, or the stars show too early.
 - **Don't load a sound driver.** The 68000 keeps the sound processor's bus so that it can play the FM chip itself.
 
 ### Browser page

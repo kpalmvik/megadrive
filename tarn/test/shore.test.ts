@@ -33,7 +33,7 @@ test("the shore shows against the glow, so you can see that you are moving", asy
   const rower = await newRower();
   const dark = shoreContrast(rower);
   for (let i = 0; i < 4; i++) rower.stroke(right, 3);
-  expect(shoreContrast(rower)).toBeGreaterThan(45);
+  expect(shoreContrast(rower)).toBeGreaterThan(28);
   expect(shoreContrast(rower)).toBeGreaterThan(dark * 2);
 });
 

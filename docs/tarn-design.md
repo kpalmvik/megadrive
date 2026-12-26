@@ -226,6 +226,13 @@ After that, the sea was taken out and the lake was made round and more than twic
 
 There are now four places where something wakes up when you rest: the lilies, the house, fireflies where a deer stands on the shore, and two sleeping swans that swim along for a while. If you pass one, it is there on the next lap. When you have come round and rest at the jetty, the light settles there, and the lake slowly goes dark.
 
+### What the eighth playtest changed
+
+“I’m not sure the northern lights make it more beautiful, with the dithering and color shifts.” They didn’t. Dithering hides between two similar shades, but bright green on dark blue only shows the dots.
+
+- **An even pace brings out stars instead,** those nearest the horizon first, until the Milky Way lies across the water. A star is a single dot, so it needs no dithering.
+- **The lake stops at a deep blue.** At full brightness it no longer looked like night, and the stars didn’t show. The night also stays blue, where it used to turn violet.
+
 ### Trying it on people
 
 Build with `npm run build` in `tarn/`, hand over `tarn.html` and say nothing. Watch whether they row on after the first stroke, and whether they stop at the pond or only happen to rest there.

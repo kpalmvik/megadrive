@@ -84,9 +84,9 @@ for name in ("LAKE_DUSK", "LAKE_NIGHT"):
     for state, palettes in zip(("DARK", "GLOWING"), getattr(colours, name)):
         array("u8", f"{name}_{state}", [max(0, min(224, round(part * 32))) for colour in palettes for part in colour], 24, None)
 
-array("u8", "NORTHERN_LIGHTS", [round(part * 32) for colour in colours.NORTHERN_LIGHTS for part in colour], 24, None)
-for i, colour in enumerate(lake.LIT.values()):
-    constant(f"LIT_COLOUR_{i}", colour)
+array("u8", "STARLIGHT", [round(part * 32) for colour in colours.STARLIGHT for part in colour], 24, None)
+for i, colour in enumerate(lake.HIDDEN.values()):
+    constant(f"STAR_COLOUR_{i}", colour)
 
 
 array("u32", "tiles", [int("".join(f"{p:x}" for p in row), 16) for tile in tiles.rows for row in tile], 8, 8)

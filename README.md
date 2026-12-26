@@ -12,11 +12,11 @@ There is one game, the beginning and end of another, and one tech demo.
 
 [Mondrava's gameplay](docs/mondrava-gameplay.md) describes the game it's meant to become, which is quite different from what you can play today.
 
-**[Tarn](tarn/)** is a quiet journey by rowing boat. A small light invites you out on a dark lake. The water glows as you find your pace, things wake up where the light stops, and an even pace brings out music and northern lights. The lake is round, and a lap takes about three minutes.
+**[Tarn](tarn/)** is a quiet journey by rowing boat. A small light invites you out on a dark lake. The water glows as you find your pace, things wake up where the light stops, and an even pace brings out music and stars. The lake is round, and a lap takes about three minutes.
 
 ![A rowing boat with a hooded rower by a jetty at night. The forest and the moon are upside down in the dark water, and a small round light floats close to the boat](tarn/title.png)
 
-![The same lake under green and violet northern lights, which are reflected in the dark water. The windows of a house by the shore are lit, and the light waits ahead](tarn/screenshot.png)
+![The same lake further on, now a deep blue and full of stars. A swirl glows behind the boat, the windows of a house by the shore are lit, and the light waits ahead](tarn/screenshot.png)
 
 [Tarn's design](docs/tarn-design.md) describes the idea behind it, and what each playtest has changed.
 
@@ -59,7 +59,12 @@ A rock cuts the rope where it hits. The game stops for a moment and shows the ro
 
 On the first flight, two small docks slide past along the way, always at the edge farthest from you, and some of the rocks are on their way there too. Each dock takes whatever touches its hatch. You can also skip it and keep your rope. This is part of the same experiment as the shifting rocks.
 
-Now and then a round bubble falls past, also only on the first flight, always a bit out of your way. One kind is a shield around the ship, which one rock bounces off. The other turns the rope into a chain that holds for three rocks, and blinks when it only holds for one more. Both last until they've been used.
+Three parcels of the same colour in a row give the ship a power, also only on the first flight. It doesn't matter where on the rope they are, but you lose it when fewer than three are left:
+
+- **Red** sets fire to the rope, from the ship down to the last red one. Rocks bounce off it.
+- **Blue** is a shield around the ship. Rocks crack against it, but the splinters can cut your rope.
+- **Green** is a magnet that pulls parcels closer, though not all the way.
+- **Yellow** lets you call a dock to the other side of the screen. Press A, B or C, which are the A, Z and X keys, when an A blinks in the corner.
 
 At the music's climax, after a little more than a minute, the company's platform slides past below you. Steer so that your parcels pass over its hatch. Each one that touches it falls in, and the ones the company ordered are ticked off. Then the ship flies off, and you get to see how the company thinks it went.
 

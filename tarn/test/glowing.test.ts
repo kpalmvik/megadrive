@@ -2,6 +2,7 @@ import { beforeAll, expect, test } from "vitest";
 import { buildRom } from "../build.ts";
 import { Console } from "./console.ts";
 import { right, Rower } from "./rower.ts";
+import { stars } from "./stars.ts";
 
 const FULL_GLOW = 32;
 const NOTICEABLE = 4; // of 255, in the mean of the whole picture
@@ -76,7 +77,14 @@ test("hurrying leaves the lake dimmer than an even pace does, but never puts it 
   expect(hurried.glow).toBeLessThan(even.glow);
 });
 
-test("the northern lights sway from side to side, and shine steadily", async () => {
+test("the lake never gets brighter than a clear night", async () => {
+  const rower = await rowerWith(harmonious);
+  for (let i = 0; i < 9; i++) rower.stroke(right, 4);
+  expect(rower.glow).toBe(FULL_GLOW);
+  expect(brightness(rower)).toBeLessThan(70);
+});
+
+test("the stars sway from side to side in the water, and shine steadily", async () => {
   const everlasting = await buildRom((source) =>
     source.replace("#define FIRST_HARMONY 0", "#define FIRST_HARMONY 12").replace("if (harmony) harmony--;", "if (harmony) return;"),
   );
@@ -87,18 +95,9 @@ test("the northern lights sway from side to side, and shine steadily", async () 
   for (let i = 0; i < 40; i++) {
     rower.wait(0.5);
     levels.push(brightness(rower));
-    places.push(middleOfTheGreen(rower));
+    const columns = stars(rower).map(({ x }) => x);
+    places.push(columns.reduce((sum, x) => sum + x, 0) / columns.length);
   }
   expect(Math.max(...levels) - Math.min(...levels)).toBeLessThan(2);
   expect(Math.max(...places) - Math.min(...places)).toBeGreaterThan(3);
 });
-
-function middleOfTheGreen({ console }: Rower) {
-  const { rgba, width } = console.picture();
-  const columns: number[] = [];
-  for (let x = 40; x < 300; x++) {
-    const [r, g, b] = rgba.slice((132 * width + x) * 4);
-    if (g > b + 20 && g > r + 20) columns.push(x);
-  }
-  return columns.reduce((sum, x) => sum + x, 0) / columns.length;
-}

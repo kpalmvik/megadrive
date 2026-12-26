@@ -3,6 +3,7 @@ import { buildRom } from "../build.ts";
 import { Console } from "./console.ts";
 import { isInScale } from "./ear.ts";
 import { right, Rower } from "./rower.ts";
+import { stars } from "./stars.ts";
 
 const left = { left: true };
 let game: Awaited<ReturnType<typeof buildRom>>;
@@ -15,41 +16,24 @@ beforeAll(async () => {
 
 const rowerWith = async (rom: typeof game) => new Rower(await Console.switchOn(rom));
 
-/** How many different colours the open sky in the water has, and how much green and violet there is. */
-function sky({ console }: Rower) {
-  const { rgba, width } = console.picture();
-  let green = 0;
-  let violet = 0;
-  for (let y = 112; y < 184; y++)
-    for (let x = 180; x < 312; x++) {
-      const at = (y * width + x) * 4;
-      const [r, g, b] = rgba.slice(at, at + 3);
-      if (g > b + 20 && g > r + 20) green++;
-      if (r > g + 40 && b > g + 40) violet++;
-    }
-  return { green, violet };
-}
-
-test("keeping the pace unfolds northern lights in the water, and they shine on when you rest", async () => {
+test("keeping the pace brings out the stars in the water, and they stay when you rest", async () => {
   const [new_, settled] = [await rowerWith(game), await rowerWith(harmonious)];
   for (const rower of [new_, settled]) rower.wait(17);
-  expect(sky(new_).green).toBeLessThan(50);
-  expect(sky(new_).violet).toBeLessThan(10);
-  expect(sky(settled).green).toBeGreaterThan(400);
-  expect(sky(settled).violet).toBeGreaterThan(50);
+  expect(stars(new_).length).toBeLessThan(10);
+  expect(stars(settled).length).toBeGreaterThan(200);
 });
 
 test("they come little by little", async () => {
   const rower = await rowerWith(game);
-  const greens: number[] = [];
+  const counts: number[] = [];
   for (let i = 0; i < 12; i++) {
     rower.console.play(110, right);
     rower.console.play(110, left);
-    greens.push(rower.console.u16("probeAurora"));
+    counts.push(stars(rower).length);
   }
-  expect(greens[2]).toBeLessThan(10);
-  expect(greens[6]).toBeGreaterThan(greens[2]);
-  expect(greens[11]).toBeGreaterThan(greens[6]);
+  expect(counts[1]).toBeLessThan(10);
+  expect(counts[6]).toBeGreaterThan(counts[1] + 30);
+  expect(counts[9]).toBeGreaterThan(counts[6] + 30);
 });
 
 test("the oars play one note a stroke at first, and a whole figure when you have kept the pace", async () => {

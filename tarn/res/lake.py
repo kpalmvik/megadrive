@@ -30,25 +30,17 @@ def shade(x, y, position):
     return SKY[int(step) + (1 if step % 1 > dither(x, y) else 0)]
 
 
-# The three darkest colours of the sky once more, for the parts where the northern lights will be. They
-# look the same until the game gives them another colour, so nobody can see where the lights are waiting.
-LIT = {SKY[2]: HILL_HAZE, SKY[3]: TREE_EDGE, SKY[4]: HOUSE}
-LIGHTS_WIDTH = 328
-LIGHTS_TOP, LIGHTS_BOTTOM = 48, 136
+# The three darkest colours of the sky once more, for the stars that are still waiting. They look the same
+# as the water until the game gives them another colour, so nobody can see where the stars will be.
+HIDDEN = {SKY[2]: HILL_HAZE, SKY[3]: TREE_EDGE, SKY[4]: HOUSE}
 
 
-def northern_lights(x, y):
-    """How strong they are. Each curtain has a sharp edge towards the horizon, and rays that fade the other way."""
-    strongest = 0
-    for start, swing, turns, phase, length in ((54, 11, 1.3, 0.4, 34), (86, 9, 1.7, 2.6, 30)):
-        edge = start + swing * math.sin(2 * math.pi * turns * x / 320 + phase) + 4 * math.sin(2 * math.pi * 3.1 * x / 320 + phase * 2)
-        if y < edge:
-            continue
-        ray = 0.62 + 0.25 * math.sin(x * 0.42 + 2 * math.sin(x * 0.045 + phase)) + 0.18 * math.sin(x * 0.17 + phase)
-        fading = math.exp(-(y - edge) / (length * (0.6 + 0.6 * ray)))
-        ends = min(1, x / 40, (LIGHTS_WIDTH - x) / 24, (LIGHTS_BOTTOM - y) / 30)
-        strongest = max(strongest, 1.35 * ray * fading * ends)
-    return strongest
+def milky_way():
+    rng = random.Random(12)
+    for _ in range(900):
+        x = rng.uniform(0, PLANE_WIDTH)
+        middle = 104 + 26 * math.sin(2 * math.pi * x / PLANE_WIDTH + 1)
+        yield int(x), int(rng.gauss(middle, 17))
 
 
 def reflected_sky():
@@ -62,10 +54,9 @@ def reflected_sky():
         nearer = 15 + 6 * math.sin(angle * 2 + 4) + 3 * math.sin(3 * angle)
         for y in range(int(height)):
             canvas.dot(x, y, HILL)
-    for y in range(LIGHTS_TOP, LIGHTS_BOTTOM):
-        for x in range(LIGHTS_WIDTH):
-            if rows[y][x] in LIT and northern_lights(x, y) > dither(x, y):
-                rows[y][x] = LIT[rows[y][x]]
+    for x, y in milky_way():
+        if y in range(56, WATER_LINES) and rows[y][x] in HIDDEN:
+            rows[y][x] = HIDDEN[rows[y][x]]
     rng = random.Random(5)
     for _ in range(34):
         canvas.dot(rng.randrange(PLANE_WIDTH), rng.randrange(66, WATER_LINES), STAR)
@@ -177,7 +168,7 @@ def bank():
     mirrored = [[row[::-1] for row in rows] for rows in plain]
     order = [plain[2], plain[0], mirrored[1], plain[1], with_house().rows, mirrored[0], with_deer().rows, mirrored[2], plain[0], mirrored[1],
              plain[2], mirrored[0], plain[1], mirrored[2], plain[0], mirrored[1]]
-    # The northern lights need three of the colours, so the shore does without its finer details.
+    # The stars need three of the colours, so the shore does without its finer details.
     simpler = {TREE_EDGE: TREE_FRONT, HOUSE: TREE_FRONT}
     return [[simpler.get(colour, colour) for part in order for colour in part[y]] for y in range(BANK_HEIGHT)]
 
