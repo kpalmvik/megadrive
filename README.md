@@ -55,7 +55,7 @@ On the first flight the rocks shift: each one has its own speed and direction, a
 
 From the third flight on, you also have to get through customs: a wall across the whole screen with an opening that slides sideways. It starts moving away while your rope is still passing through, and faster in later flights. The ship always has time to reach the opening. Whether the end of your rope does depends on how you got there.
 
-A rock cuts the rope where it hits. The game stops for a moment and shows the rock and everything it takes in white. Then the lost parcels tumble away, still tied together, and the ship sinks back down. If a rock hits the ship, the whole rope is lost, but you fly on. On the first flight, what you lose pops up and aside before it falls, so you have a couple of seconds to go after it and catch it again.
+A rock cuts the rope where it hits. The game stops for a moment and shows the rock and everything it takes in white. Then the lost parcels tumble away, still tied together, and the ship sinks back down. If a rock hits the ship, the whole rope is lost, but you fly on. On the first flight, what you lose pops up and aside before it falls, so you have a couple of seconds to go after it and catch it again. If your rope is full, it bounces off instead, and you can keep it in the air until there's room.
 
 On the first flight, two small docks slide past along the way, always at the edge farthest from you, and some of the rocks are on their way there too. Each dock takes whatever touches its hatch. You can also skip it and keep your rope. This is part of the same experiment as the shifting rocks.
 

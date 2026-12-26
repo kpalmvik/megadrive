@@ -1065,6 +1065,11 @@ static void playDeliverySound(bool isOrdered)
     else XGM2_playPCM((const u8*) sfx_dump, sizeof(sfx_dump), DELIVERY_CHANNEL);
 }
 
+static void playBumpSound(void)
+{
+    XGM2_playPCM((const u8*) sfx_dump, sizeof(sfx_dump), CATCH_CHANNEL);
+}
+
 static void playPowerUpSound(void)
 {
     XGM2_playPCM((const u8*) sfx_power, sizeof(sfx_power), POWER_UP_CHANNEL);
@@ -2070,6 +2075,7 @@ typedef struct
 #define FRAMES_BEFORE_SAVING 30
 #define FRAMES_BETWEEN_SAVES 4
 #define EXTRA_REACH_WHEN_SAVING 4
+#define BUMP_REACH 12
 
 static void removeLost(LostCargo* lost, u16 number)
 {
@@ -2152,7 +2158,26 @@ static void moveLostCargo(LostCargo* lost)
     if (!isAnyVisible) lost->count = 0;
 }
 
-// A full rope can't take anything back, or it would knock off one parcel after another.
+// A full rope can't take anything back, or it would knock off one parcel after another. So the
+// cargo bounces, and you can keep it in the air until there's room. The whole rope counts here:
+// it hangs so far down that most of the cargo never gets as high as the ship.
+static void bounceLostCargo(LostCargo* lost, const Rope* rope, Vect2D_s16 ship)
+{
+    Vect2D_s16 places[1 + TOWED_MAX] = { ship };
+    for (u16 i = 0; i < rope->count; i++) places[i + 1] = nearestPixel(&rope->parcels[i]);
+    for (u16 i = 0; i < lost->count; i++)
+    {
+        TowedParcel* parcel = &lost->parcels[i];
+        if (parcel->kind == NO_PARCEL || parcel->speedY <= 0) continue;
+        Vect2D_s16 place = nearestPixel(parcel);
+        u16 touched = 0;
+        while (touched <= rope->count && !isWithinReach(places[touched], place.x, place.y, BUMP_REACH)) touched++;
+        if (touched > rope->count) continue;
+        parcel->speedY = -POP_SPEED;
+        playBumpSound();
+    }
+}
+
 static void saveLostCargo(LostCargo* lost, Rope* rope, Vect2D_s16 ship)
 {
     if (!lost->canBeSaved || lost->count == 0) return;
@@ -2161,7 +2186,11 @@ static void saveLostCargo(LostCargo* lost, Rope* rope, Vect2D_s16 ship)
         lost->framesUntilCatch--;
         return;
     }
-    if (rope->count == TOWED_MAX) return;
+    if (rope->count == TOWED_MAX)
+    {
+        bounceLostCargo(lost, rope, ship);
+        return;
+    }
     for (u16 i = 0; i < lost->count; i++)
     {
         u16 kind = lost->parcels[i].kind;

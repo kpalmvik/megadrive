@@ -92,7 +92,7 @@ A simulated pilot who dodges rocks on the way got about 70% of its parcels into 
 
 The first version was hard, and measuring showed why. The simulated pilot reacted at once and saved about 60%. One who dodges rocks, but needs 0.7 seconds to react, only saved 37%. The rope is mostly cut close to the bottom of the screen, so the cargo was gone by then. Some of it also left by the sides, where the ship can't follow. Now it pops up first and bounces softly off the sides, and it can be caught from a little further away. In two rounds over nine different flights, that pilot saved 80% and 89%, and one who sat still 17% and 15%.
 
-**A full rope can't save anything,** and nothing shows why. In six flights, it was the most common reason for losing a parcel that the ship had been above: 24 of 54. Another 14 had already sunk below everything, and 12 passed during the half second when nothing can be caught.
+**A full rope can't save anything, so loose cargo bounces off it.** Before, it just slipped past, and nothing showed why. In six flights, that was the most common reason for losing a parcel that the ship had been above: 24 of 54. The whole rope bounces it, since a full rope hangs so far down that the cargo rarely gets as high as the ship. If you stay under it, you can keep it in the air for as long as you like. If you sit still, it's gone in 2-4 seconds. Not playtested yet.
 
 If saving is too easy, lower `POP_SPEED`. If too much comes back by itself, raise `SHOVE_SPEED`.
 
