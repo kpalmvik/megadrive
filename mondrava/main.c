@@ -165,29 +165,36 @@ _Static_assert(DROPPED_SPRITES + TOWED_MAX <= SPRITE_COUNT, "The handover must f
 _Static_assert(ROCK_SPRITES + ROCK_COUNT <= SPRITE_COUNT, "The rocks must fit among the tunnel's sprites");
 _Static_assert(SPRITE_COUNT <= SAT_MAX_SIZE, "The VDP only has room for 80 sprites");
 
-// Tiles are numbered by their place in the VDP's memory. SGDK's own come first.
-#define PLAYER_TILES TILE_USER_INDEX
-#define PARCEL_TILES (PLAYER_TILES + FLAME_LENGTH_COUNT * TILES_PER_SHIP)
-#define STAR_TILES (PARCEL_TILES + PARCEL_KIND_COUNT)
-#define ROPE_KNOT_TILE (STAR_TILES + STAR_DISTANCE_COUNT)
-#define ROCK_TILES (ROPE_KNOT_TILE + 1)
-#define BIG_PARCEL_TILES (ROCK_TILES + ROCK_KINDS * TILES_PER_ROCK)
-#define PLATFORM_PICTURE_TILES (BIG_PARCEL_TILES + PARCEL_KIND_COUNT * TILES_PER_BIG_PARCEL)
-#define CORNER_FRAME_TILES (PLATFORM_PICTURE_TILES + TILES_PER_BIG_PARCEL)
-#define TICK_TILE (CORNER_FRAME_TILES + TILES_PER_CORNER_FRAME)
-#define SMALL_PARCEL_TILES (TICK_TILE + 1)
-#define LETTER_TILES (SMALL_PARCEL_TILES + PARCEL_KIND_COUNT * SMALL_PARCEL_SIZES)
+enum { PAPER_PLAIN, PAPER_EDGE, PAPER_LINE, PAPER_TILE_COUNT };
+enum { FLOOR_PLAIN, FLOOR_CORNER, FLOOR_TOP, FLOOR_LEFT, FLOOR_SCRATCH, FLOOR_RUST, FLOOR_STRIPES, FLOOR_HATCH, FLOOR_ARROW, FLOOR_TILE_COUNT };
+#define ALPHABET_LENGTH 26
 
-#define FLOOR_TILES (LETTER_TILES + LETTER_COUNT * TILES_PER_LETTER)
-#define PLATE_TILES (FLOOR_TILES + FLOOR_TILE_COUNT)
-#define PAPER_TILES (PLATE_TILES + PLATE_TURNS * TILES_PER_PLATE)
-#define PAPER_LETTER_TILES (PAPER_TILES + PAPER_TILE_COUNT)
-#define DELIVERED_STAMP_TILES (PAPER_LETTER_TILES + ALPHABET_LENGTH)
-#define ELSEWHERE_STAMP_TILES (DELIVERED_STAMP_TILES + DELIVERED_STAMP_BLOCKS * TILES_PER_STAMP_BLOCK)
-#define FIRST_FREE_TILE (ELSEWHERE_STAMP_TILES + ELSEWHERE_STAMP_BLOCKS * TILES_PER_STAMP_BLOCK)
+// Tiles are numbered by their place in the VDP's memory. SGDK's own come first.
+enum
+{
+    PLAYER_TILES = TILE_USER_INDEX,
+    PARCEL_TILES = PLAYER_TILES + FLAME_LENGTH_COUNT * TILES_PER_SHIP,
+    STAR_TILES = PARCEL_TILES + PARCEL_KIND_COUNT,
+    ROPE_KNOT_TILE = STAR_TILES + STAR_DISTANCE_COUNT,
+    ROCK_TILES = ROPE_KNOT_TILE + 1,
+    BIG_PARCEL_TILES = ROCK_TILES + ROCK_KINDS * TILES_PER_ROCK,
+    PLATFORM_PICTURE_TILES = BIG_PARCEL_TILES + PARCEL_KIND_COUNT * TILES_PER_BIG_PARCEL,
+    CORNER_FRAME_TILES = PLATFORM_PICTURE_TILES + TILES_PER_BIG_PARCEL,
+    TICK_TILE = CORNER_FRAME_TILES + TILES_PER_CORNER_FRAME,
+    SMALL_PARCEL_TILES = TICK_TILE + 1,
+    LETTER_TILES = SMALL_PARCEL_TILES + PARCEL_KIND_COUNT * SMALL_PARCEL_SIZES,
+    FLOOR_TILES = LETTER_TILES + LETTER_COUNT * TILES_PER_LETTER,
+    PLATE_TILES = FLOOR_TILES + FLOOR_TILE_COUNT,
+    PAPER_TILES = PLATE_TILES + PLATE_TURNS * TILES_PER_PLATE,
+    PAPER_LETTER_TILES = PAPER_TILES + PAPER_TILE_COUNT,
+    DELIVERED_STAMP_TILES = PAPER_LETTER_TILES + ALPHABET_LENGTH,
+    ELSEWHERE_STAMP_TILES = DELIVERED_STAMP_TILES + DELIVERED_STAMP_BLOCKS * TILES_PER_STAMP_BLOCK,
+    FIRST_FREE_TILE = ELSEWHERE_STAMP_TILES + ELSEWHERE_STAMP_BLOCKS * TILES_PER_STAMP_BLOCK
+};
 
 // SGDK works out how much room there is when the game starts, so this number is measured.
 #define ROOM_FOR_TILES 1425
+_Static_assert(FIRST_FREE_TILE - TILE_USER_INDEX <= ROOM_FOR_TILES, "The VDP's memory is full");
 
 // The VDP has four palettes. The game uses the first, and the title the others. When
 // the title is over, the launch tunnel takes two of them and the last one turns white.
@@ -463,8 +470,6 @@ static const u32 starTiles[STAR_DISTANCE_COUNT][8] = {
     }
 };
 
-enum { FLOOR_PLAIN, FLOOR_CORNER, FLOOR_TOP, FLOOR_LEFT, FLOOR_SCRATCH, FLOOR_RUST, FLOOR_STRIPES, FLOOR_HATCH, FLOOR_ARROW, FLOOR_TILE_COUNT };
-
 // These use the floor's own palette: 1 is a gap, 2 metal, 3 shiny metal, 4 and 5 the
 // warning stripes and 6 rust.
 static const u32 floorTiles[FLOOR_TILE_COUNT][8] = {
@@ -560,8 +565,6 @@ static const u32 floorTiles[FLOOR_TILE_COUNT][8] = {
     }
 };
 
-enum { PAPER_PLAIN, PAPER_EDGE, PAPER_LINE, PAPER_TILE_COUNT };
-
 // Also in the floor's palette: 7 is paper, 8 a line on it and 9 ink.
 static const u32 paperTiles[PAPER_TILE_COUNT][8] = {
     [PAPER_PLAIN] = {
@@ -598,7 +601,6 @@ static const u32 paperTiles[PAPER_TILE_COUNT][8] = {
 
 #define PAPER_COLOR 0x7
 #define INK_COLOR 0x9
-#define ALPHABET_LENGTH 26
 
 // The console only has 8 levels each of red, green and blue, so these ordinary RGB
 // values are rounded to the nearest colour it can show.
@@ -812,8 +814,6 @@ static void loadPaperLetterTiles(void)
     }
     MEM_free(font);
 }
-
-_Static_assert(FIRST_FREE_TILE - TILE_USER_INDEX <= ROOM_FOR_TILES, "The VDP's memory is full");
 
 // The VDP can only show tiles that are in its own memory. DMA is a fast hardware
 // copy that puts them there.

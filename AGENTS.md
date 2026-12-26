@@ -79,6 +79,7 @@ The same ROM, frames and buttons give the same files, byte for byte. If neither 
 ### Resources and sound
 
 - `build.ts` compiles only `main.c`, and `resources.h` can only be included from one `.c` file, because it contains the data itself.
+- If the compiler dies with `memory access out of bounds` and no error message, look for a long chain of `#define`s that each use the previous one. Expanding them exhausts the compiler, which runs as WebAssembly. That's why the tile numbers in `main.c` are an `enum`.
 - The build hides compiler warnings unless it fails. Print `result.log` in `buildRom` to see them.
 - `build.ts` has its own small `resources.res` parser that supports only `XGM2` and `WAV`. SGDK's `SPRITE`, `IMAGE` and other types fail until someone adds them.
 - `THEME_INTRO_FRAMES` in `main.c` decides when the launch tunnel blows away and the first parcel in space falls. `drumHits` lists every drum hit before that. Both must match the part before the loop in `theme.mml`, and nothing checks that they do.
