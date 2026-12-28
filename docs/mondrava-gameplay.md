@@ -195,9 +195,10 @@ Today the launch, the rocks, customs and the handover are all timed to the theme
 
 - **Every delivered parcel gives points,** and each one in the same delivery is worth more than the one before: 1, 2, 3 and so on. A full rope gives 36 points and two half ropes 20, so waiting pays off, if you dare. It also makes three alike a question: cash them in or keep the power? The points rise from the hatch, one parcel at a time, and the total is in the corner. *Built on the first flight*, shown with two extra zeros: 100, 200 and up to 800. The big platform at the end counts as one more delivery.
 - **The game is split into levels,** and each one asks for a certain score before the next one opens. The owner chose this over one unbroken journey and over an endless game.
-- **The delivery note goes.** The stamp is one of the jokes, so it should live on somewhere.
-
-Not decided yet: what happens when you don't reach the goal, how long a level is, and what's shown between two of them.
+- **All seven flights become levels,** with the same rules as the first one. *Built.* They have docks, powers, points and shifting rocks now, and no orders. Customs and the docks take turns, because they are drawn on the same background.
+- **If you miss the goal, you fly the same level again,** right away and with no points. A level takes less than a minute and a half, so it costs little.
+- **Between two levels you see your score and the goal,** and then comes the next launch. The delivery note goes, and so does the stamp, completely.
+- **Parcels get scarcer from level to level.** In the playtest the owner always cashed in, and rightly so: an empty rope was full again after 6 seconds, while the docks came 22 seconds apart. Three simulated strategies gave about the same score, whether they delivered at every dock or waited for a longer rope. Points that rise don't make a choice as long as there's plenty.
 
 **For later: every level has its own look and its own music.** The owner's idea. They could go beyond space: over the surface of a planet, or over landscapes in the style of Micro Machines, where a kitchen table or a garden is the whole world. The game is seen from above already, so only what's underneath has to change. The rocks and docks would need to become something that belongs there. The rules should stay the same, or each level has to be learnt from the start. On the console, each level could load its own tiles and palettes while the screen is dark. The stars use one of the two backgrounds, so a landscape would replace them, and docks would still slide past on the other.
 
@@ -229,9 +230,9 @@ Next, on a single flight, with the journey, customs, music and ending left alone
 
 Next, still on the first flight:
 
-11. **Better powers.** Built, not playtested. The oldest parcel gives way on a full rope. Getting a power is as clear as getting cut. The third yellow one calls the hatch by itself. *Someone new can tell which power they have, and why.*
-12. **Score,** where each parcel in a delivery is worth more than the one before. Built, not playtested. *You wait for a longer rope, and regret it now and then.*
-13. **Levels with a goal,** and no delivery note.
+11. **Better powers.** Mostly passed on 28 December 2026: the owner thinks someone new might understand them. The parcel that a ninth one pushes out bounces up, so you can lose it, take a new power and catch it again. That takes skill, so it stays. The oldest parcel gives way on a full rope. Getting a power is as clear as getting cut. The third yellow one calls the hatch by itself. *Someone new can tell which power they have, and why.*
+12. **Score,** where each parcel in a delivery is worth more than the one before. Half passed on 28 December 2026: delivering means something, but there was never a reason to wait. *You wait for a longer rope, and regret it now and then.*
+13. **Levels with a goal,** and no delivery note. First the new rules on all seven flights, then the goals, then fewer parcels. *You want another go when you miss, and full ropes feel precious later on.*
 
 After that, in the order that seems most needed:
 
@@ -246,8 +247,7 @@ The owner decides whether a step passes. It also helps to hand the controller to
 ## Open questions
 
 - **Is it too much to watch?** Not with rocks and hatches. Ask again with powers.
-- What happens when you don't reach a level's goal? The game had no way to lose until now.
-- Should the orders go from the other flights too? Without them, what are the job titles based on?
+- What are the job titles based on, now that there are no orders?
 - Does a flight still need a big handover at the end?
 - What does an empty rope feel like after a ship hit? It mustn't mean waiting for the flight to end.
 - How do shifting rocks and customs go together?

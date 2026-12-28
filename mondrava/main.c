@@ -163,8 +163,8 @@ enum { FIRE = RED_PARCEL, SHIELD = BLUE_PARCEL, HATCH_CALL = YELLOW_PARCEL, MAGN
 #define DROP_OFFS_MAX 2
 #define CALLED_HATCHES_MAX 3
 #define HANDOVERS_MAX (DROP_OFFS_MAX + CALLED_HATCHES_MAX + 1)
-#define PILE_MAX ((JOURNEY_FLIGHTS + DROP_OFFS_MAX + CALLED_HATCHES_MAX) * TOWED_MAX)
-#define RAIN_MAX 8
+#define PILE_MAX (JOURNEY_FLIGHTS * HANDOVERS_MAX * TOWED_MAX)
+#define RAIN_MAX 16
 
 // The sound driver can mix three samples, one per channel, with the music. The
 // drums use channel 1. A new sample cuts off the last one on the same channel.
@@ -3562,17 +3562,18 @@ static u16 pileWidth(u16 count)
     return width;
 }
 
-// Each layer is one parcel narrower than the one below.
+// Each layer is one parcel narrower than the one below. The background can only show it in whole
+// tiles, so a layer can't rest in the middle of two parcels.
 static Vect2D_s16 placeInPile(u16 width, u16 number)
 {
-    s16 y = DEPOT_Y - BIG_PARCEL_SIZE;
+    s16 y = DEPOT_Y - BLOCK_SIZE;
     while (number >= width)
     {
         number -= width;
         width--;
-        y -= BIG_PARCEL_SIZE;
+        y -= BLOCK_SIZE;
     }
-    return (Vect2D_s16) { .x = SCREEN_WIDTH / 2 - width * BIG_PARCEL_SIZE / 2 + number * BIG_PARCEL_SIZE, .y = y };
+    return (Vect2D_s16) { .x = (SCREEN_COLUMNS / 2 - width / 2 + number) * BLOCK_SIZE, .y = y };
 }
 
 static void openDepot(Stars* stars)
@@ -3588,7 +3589,7 @@ static void openDepot(Stars* stars)
     PAL_setPalette(PILE_PALETTE, gameColors, DMA_QUEUE_COPY);
 }
 
-#define FRAMES_PER_RAINDROP (THEME_FRAMES_PER_BEAT / 4)
+#define FRAMES_PER_RAINDROP (THEME_FRAMES_PER_BEAT / 8)
 static s16 fallenAfter(u16 frames)
 {
     return frames * frames / 8;
@@ -3596,8 +3597,7 @@ static s16 fallenAfter(u16 frames)
 #define LONGEST_FALL_FRAMES (RAIN_MAX * FRAMES_PER_RAINDROP)
 _Static_assert(LONGEST_FALL_FRAMES * LONGEST_FALL_FRAMES / 8 > DEPOT_Y, "Every parcel must land before its sprite is needed again");
 
-// A pile of sprites would be ten parcels wide, more than half of what the VDP can show on a
-// line. So a parcel is only a sprite while it falls, and becomes part of the background when
+// The pile can be more than 300 parcels, and the VDP has 80 sprites. So a parcel is only a sprite while it falls, and becomes part of the background when
 // it lands.
 static void rainParcels(Stars* stars, const Pile* pile)
 {
@@ -3612,15 +3612,15 @@ static void rainParcels(Stars* stars, const Pile* pile)
         for (u16 i = landed; i < thrown; i++)
         {
             Vect2D_s16 place = placeInPile(width, i);
-            s16 y = fallenAfter(time - i * FRAMES_PER_RAINDROP) - BIG_PARCEL_SIZE;
+            s16 y = fallenAfter(time - i * FRAMES_PER_RAINDROP) - BLOCK_SIZE;
             if (y >= place.y && i == landed)
             {
                 landed++;
-                drawBigParcel(PILE_PALETTE, pile->kinds[i], place.x / BLOCK_SIZE, place.y / BLOCK_SIZE);
+                VDP_setTileMapXY(BG_A, TILE_ATTR_FULL(PILE_PALETTE, FALSE, FALSE, FALSE, PARCEL_TILES + pile->kinds[i]), place.x / BLOCK_SIZE, place.y / BLOCK_SIZE);
                 playDeliverySound(TRUE);
-                setSparkle(TOWED_MAX * landed / PILE_MAX);
+                setSparkle(TOWED_MAX * landed / pile->count);
             }
-            else VDP_setSprite(RAIN_SPRITES + i % RAIN_MAX, place.x, min(y, place.y), SPRITE_SIZE(BIG_PARCEL_SIDE_TILES, BIG_PARCEL_SIDE_TILES), TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, BIG_PARCEL_TILES + pile->kinds[i] * TILES_PER_BIG_PARCEL));
+            else placeSprite(RAIN_SPRITES + i % RAIN_MAX, place.x, min(y, place.y), PARCEL_TILES + pile->kinds[i]);
         }
         showNextFrame(stars);
     }
@@ -3663,9 +3663,8 @@ static void showProudPile(Stars* stars, const Pile* pile)
 
 // ---- The game ----
 
-// The journey. The rules stay the same while the orders get longer, the rocks denser and the
-// hatch narrower. The rocks shift only on the first flight, until we know if that's fun. There,
-// the gap is between two rocks instead of between two formations.
+// The journey. The rules stay the same while the rocks get denser, customs comes along and the
+// hatch of the last platform gets narrower.
 #define GATES_MAX 2
 typedef struct
 {
@@ -3682,12 +3681,12 @@ typedef struct
 
 static const FlightPlan flightPlans[] = {
     { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 28, .extraRocks = 0, .gateCount = 0, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowers = TRUE, .hatchColumns = 8 },
-    { .orderCount = 4, .rockGap = 72, .extraRocks = 0, .gateCount = 0, .hatchColumns = 8 },
-    { .orderCount = 4, .rockGap = 56, .extraRocks = 0, .gateCount = 1, .gateSpeed = SUBPIXELS / 2, .hatchColumns = 8 },
-    { .orderCount = 5, .rockGap = 40, .extraRocks = 1, .gateCount = 1, .gateSpeed = SUBPIXELS * 3 / 4, .hatchColumns = 8 },
-    { .orderCount = 5, .rockGap = 24, .extraRocks = 1, .gateCount = 1, .gateSpeed = SUBPIXELS * 3 / 4, .hatchColumns = 6 },
-    { .orderCount = 6, .rockGap = 8, .extraRocks = 1, .gateCount = 2, .gateSpeed = SUBPIXELS, .hatchColumns = 6 },
-    { .orderCount = 7, .rockGap = 0, .extraRocks = 2, .gateCount = 2, .gateSpeed = SUBPIXELS, .hatchColumns = 6 }
+    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 26, .extraRocks = 0, .gateCount = 0, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowers = TRUE, .hatchColumns = 8 },
+    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 24, .extraRocks = 0, .gateCount = 1, .gateSpeed = SUBPIXELS / 2, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowers = TRUE, .hatchColumns = 8 },
+    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 22, .extraRocks = 0, .gateCount = 1, .gateSpeed = SUBPIXELS * 3 / 4, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowers = TRUE, .hatchColumns = 8 },
+    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 20, .extraRocks = 0, .gateCount = 1, .gateSpeed = SUBPIXELS * 3 / 4, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowers = TRUE, .hatchColumns = 6 },
+    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 18, .extraRocks = 0, .gateCount = 2, .gateSpeed = SUBPIXELS, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowers = TRUE, .hatchColumns = 6 },
+    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 16, .extraRocks = 0, .gateCount = 2, .gateSpeed = SUBPIXELS, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowers = TRUE, .hatchColumns = 6 }
 };
 _Static_assert(sizeof(flightPlans) / sizeof(flightPlans[0]) >= JOURNEY_FLIGHTS, "Every flight needs a plan");
 
@@ -3934,11 +3933,17 @@ static const u16 gateTimes[GATES_MAX] = {
     THEME_PART_START(HARMONY_PART) + 4 * THEME_FRAMES_PER_BAR
 };
 
-// A gate takes the place of a formation, with room to breathe on both sides.
+static bool isCustomsDue(const Flight* flight)
+{
+    return flight->gatesLeft > 0 && flight->musicTime >= gateTimes[flight->gatesLeft - 1];
+}
+
+// The rocks stop for a while before a gate and after it. A gate and a dock are drawn on the same
+// background, which can only scroll one way at a time, so they have to take turns.
 static void moveObstacles(Flight* flight)
 {
     Rocks* rocks = &flight->rocks;
-    bool isGateDue = flight->gatesLeft > 0 && flight->musicTime >= gateTimes[flight->gatesLeft - 1];
+    bool isGateDue = isCustomsDue(flight) && !flight->isDropOffShowing;
     if (isGateDue && rocks->distanceToNext <= FALL_SPEED - GATE_CLEARANCE)
     {
         flight->gatesLeft--;
@@ -3996,9 +4001,14 @@ static void openDropOff(Flight* flight)
     setUpDropOff(&flight->handover, flight->shipX);
 }
 
+static bool isCustomsInTheWay(const Flight* flight)
+{
+    return flight->gate.isActive || isCustomsDue(flight);
+}
+
 static bool isDropOffDue(const Flight* flight)
 {
-    return flight->dropOffsReached < flight->plan->dropOffCount && flight->musicTime >= dropOffTimes[flight->dropOffsReached];
+    return !isCustomsInTheWay(flight) && flight->dropOffsReached < flight->plan->dropOffCount && flight->musicTime >= dropOffTimes[flight->dropOffsReached];
 }
 
 // Hatches never share the screen, and the last one has to be gone when the platform comes. The
@@ -4013,7 +4023,7 @@ static void callHatch(Flight* flight)
         flight->hasCalledHatch = FALSE;
         return;
     }
-    bool canCome = !flight->isTunnelShowing && !flight->isDropOffShowing && flight->hatchesCalled < CALLED_HATCHES_MAX && flight->musicTime < LAST_CALL_TIME;
+    bool canCome = !flight->isTunnelShowing && !flight->isDropOffShowing && !isCustomsInTheWay(flight) && flight->hatchesCalled < CALLED_HATCHES_MAX && flight->musicTime < LAST_CALL_TIME;
     if (flight->hasCalledHatch || !canCome) return;
     flight->hasCalledHatch = TRUE;
     flight->hatchesCalled++;

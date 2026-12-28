@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, test } from "vitest";
 import { buildRom } from "../build.ts";
 import { Console } from "./console.ts";
 import { gateOnScreen, LEFTMOST_X, RIGHTMOST_X } from "./pilot.ts";
-import { playUntil, startingWithFlight, steer, towed, withoutRocks } from "./play.ts";
+import { playUntil, startingWithFlight, steer, towed, withoutHatches, withoutPowers, withoutRocks } from "./play.ts";
 
 const LAST_FLIGHT = 7;
 const REACTION_FRAMES = 20;
@@ -22,7 +22,7 @@ describe("customs, with a full rope on the last flight", () => {
   let game: Console;
   let start: Uint8Array;
   beforeAll(async () => {
-    game = await Console.switchOn(await buildRom((source) => withoutRocks(startingWithFlight(LAST_FLIGHT)(source))));
+    game = await Console.switchOn(await buildRom((source) => [startingWithFlight(LAST_FLIGHT), withoutRocks, withoutHatches, withoutPowers].reduce((changed, change) => change(changed), source)));
     game.leaveTitleScreen(101);
     playUntil(game, () => game.u16("probeMusicTime") >= SHORTLY_BEFORE_LAST_CUSTOMS);
     expect(towed(game)).toBe(8);

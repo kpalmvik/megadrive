@@ -49,19 +49,19 @@ So is Tarn, in `tarn/`. Hold the right arrow key to lean back and pull the oars,
 
 In Mondrava, press Start, which is the Enter key, to leave the title screen. The left and right arrow keys steer the ship. The ship starts in Mondrava's launch tunnel, which hasn't been serviced for a while. It falls apart in time with the drums, in a different way each time, while undelivered parcels tumble towards you. Fly into them, or swing the end of your rope into them, and they're tied on. When the music's intro is over, what's left of the tunnel blows away and you're in space, where the rocks are.
 
-The first flight has no order: take whatever you can get, and hang on to it. On the others, the corner shows what the company has ordered, one parcel at a time: the first one missing from your rope. Missing it costs nothing, because the same one falls again. The same parcel flashes on its way towards you. When you have them all, the corner shows the platform you're taking them to. Parcels come in four colours, each with its own mark, and only the number of each colour counts. What the ship catches slides down the rope and is tied to its end. The end of the rope catches things too, so you can save a near miss by swinging at it. The more you tow, the fuller the music gets. The ship climbs to make room for each parcel, and the rope is full at eight, when the ship is halfway up the screen. After that, a new parcel pushes out the oldest one, next to the ship, and the rest move up.
+Take whatever you can get, and hang on to it. Parcels come in four colours, each with its own mark. What the ship catches slides down the rope and is tied to its end. The end of the rope catches things too, so you can save a near miss by swinging at it. The more you tow, the fuller the music gets. The ship climbs to make room for each parcel, and the rope is full at eight, when the ship is halfway up the screen. After that, a new parcel pushes out the oldest one, next to the ship, and the rest move up.
 
-On the first flight the rocks shift: each one has its own speed and direction, and about one in three heads for where you were when it appeared. A rock never turns, so you can see where it's going. This is an experiment. On the other flights the rocks still come in formations, in a new order each time, along an invisible lane that is always clear, and they get closer together from one flight to the next. On every flight, they thin out when the music calms down and close in when it rises.
+The rocks shift: each one has its own speed and direction, and about one in three heads for where you were when it appeared. A rock never turns, so you can see where it's going. They get closer together from one flight to the next. On every flight, they thin out when the music calms down and close in when it rises.
 
 From the third flight on, you also have to get through customs: a wall across the whole screen with an opening that slides sideways. It starts moving away while your rope is still passing through, and faster in later flights. The ship always has time to reach the opening. Whether the end of your rope does depends on how you got there.
 
-A rock cuts the rope where it hits. The game stops for a moment and shows the rock and everything it takes in white. Then the lost parcels tumble away, still tied together, and the ship sinks back down. If a rock hits the ship, the whole rope is lost, but you fly on. On the first flight, what you lose pops up and aside before it falls, so you have a couple of seconds to go after it and catch it again. If your rope is full, it bounces off instead, and you can keep it in the air until there's room.
+A rock cuts the rope where it hits. The game stops for a moment and shows the rock and everything it takes in white. Then the lost parcels tumble away, still tied together, and the ship sinks back down. If a rock hits the ship, the whole rope is lost, but you fly on. What you lose pops up and aside before it falls, so you have a couple of seconds to go after it and catch it again. If your rope is full, it bounces off instead, and you can keep it in the air until there's room.
 
-On the first flight, two small docks slide past along the way, always at the edge farthest from you, and some of the rocks are on their way there too. Each dock takes whatever touches its hatch. You can also skip it and keep your rope. This is part of the same experiment as the shifting rocks.
+Two small docks slide past along the way, always at the edge farthest from you, and some of the rocks are on their way there too. Each dock takes whatever touches its hatch. You can also skip it and keep your rope.
 
-Each parcel you deliver on the first flight gives points, and each one is worth more than the one before in the same delivery: 100, 200, 300 and so on. So eight at once give 3,600 points, and four twice only 2,000. Your score is in the corner.
+Each parcel you deliver gives points, and each one is worth more than the one before in the same delivery: 100, 200, 300 and so on. So eight at once give 3,600 points, and four twice only 2,000. Your score is in the corner.
 
-Three parcels of the same colour in a row give the ship a power, also only on the first flight. It doesn't matter where on the rope they are, but you lose it when fewer than three are left:
+Three parcels of the same colour in a row give the ship a power. It doesn't matter where on the rope they are, but you lose it when fewer than three are left:
 
 - **Red** sets fire to the rope, from the ship down to the last red one. Rocks bounce off it.
 - **Blue** is a shield around the ship. Rocks crack against it, but the splinters can cut your rope.
@@ -70,7 +70,7 @@ Three parcels of the same colour in a row give the ship a power, also only on th
 
 When you get one, the game stops for a moment and the three parcels swell, so that you see where the power comes from.
 
-At the music's climax, after a little more than a minute, the company's platform slides past below you. Steer so that your parcels pass over its hatch. Each one that touches it falls in, and the ones the company ordered are ticked off. Then the ship flies off, and you get to see how the company thinks it went.
+At the music's climax, after a little more than a minute, the company's platform slides past below you. Steer so that your parcels pass over its hatch. Each one that touches it falls in. Then the ship flies off, and you get to see how the company thinks it went.
 
 A journey is seven flights and takes ten minutes. It ends with everything you delivered in one pile. Press Start to go again.
 

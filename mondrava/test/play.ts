@@ -18,9 +18,9 @@ function change(source: string, from: RegExp, to: string) {
 
 export const withoutRocks = (source: string) => change(source, /isGateDue \? NO_MORE_ROCKS : flight->musicTime/, "NO_MORE_ROCKS");
 
-export const withFewParcels = (source: string) => change(source, /\.orderCount = 0/, ".orderCount = 3");
+export const withFewParcels = (source: string) => change(source, /#define SHORT_STRAY_INTERVAL_FRAMES \d+/, "#define SHORT_STRAY_INTERVAL_FRAMES 150");
 
-export const withoutPowers = (source: string) => change(source, /\.hasPowers = TRUE/, ".hasPowers = FALSE");
+export const withoutPowers = (source: string) => change(source, /\.hasPowers = TRUE/g, ".hasPowers = FALSE");
 
 export const [RED, BLUE, YELLOW, GREEN] = [0, 1, 2, 3];
 
@@ -37,10 +37,12 @@ export const withRopeOf = (kinds: number[]) => (source: string) =>
 
 export const withManyCalledHatches = (source: string) => change(source, /#define CALLED_HATCHES_MAX \d+/, "#define CALLED_HATCHES_MAX 12");
 
+export const callingHatchesNonstop = (source: string) => withManyCalledHatches(change(source, /if \(flight->hasCalledHatch \|\| !canCome\)/, "if (!canCome)"));
+
 export const catchingNothing = (source: string) =>
   change(source, /if \(isWithinReach\(ship, x, y, SHIP_REACH \+ extraReach\)\) return SHIP;/, "return NOBODY;");
 
-export const withoutHatches = (source: string) => change(source, /\.dropOffCount = DROP_OFFS_MAX/, ".dropOffCount = 0");
+export const withoutHatches = (source: string) => change(source, /\.dropOffCount = DROP_OFFS_MAX/g, ".dropOffCount = 0");
 
 export const withShortField = (source: string) =>
   change(

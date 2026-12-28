@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, test } from "vitest";
 import { buildRom } from "../build.ts";
 import { Console } from "./console.ts";
 import { Pilot } from "./pilot.ts";
-import { missingFrom, orderedKinds, playUntil, startingWithFlight, steer, towedKinds, whereToGo, withOnlyRedOrdered, withOrderOf, withoutRocks, withShortField } from "./play.ts";
+import { playUntil, startingWithFlight, steer, towedKinds, whereToCollect, whereToGo, withoutRocks, withShortField } from "./play.ts";
 
 const SHIP_WIDTH = 8;
 const NO_PARCEL = 4;
@@ -12,10 +12,10 @@ describe("the handover", () => {
   let platformComes: Uint8Array;
   let towed: number[];
   beforeAll(async () => {
-    game = await Console.switchOn(await buildRom((source) => [startingWithFlight(2), withOnlyRedOrdered, withOrderOf(8), withoutRocks, withShortField].reduce((changed, change) => change(changed), source)));
+    game = await Console.switchOn(await buildRom((source) => [startingWithFlight(2), withoutRocks, withShortField].reduce((changed, change) => change(changed), source)));
     game.leaveTitleScreen();
     const pilot = new Pilot(game, { protectsRope: true });
-    playUntil(game, () => game.u16("probeIsHandover") === 1, () => pilot.fly(game.s16("probeParcelX")));
+    playUntil(game, () => game.u16("probeIsHandover") === 1, () => pilot.fly(whereToCollect(game)));
     platformComes = game.saveState();
     towed = towedKinds(game);
   });
@@ -25,14 +25,10 @@ describe("the handover", () => {
     playUntil(game, () => game.s16("probeHatchY") > 224, () => game.play(1, steer(game.s16("probePlayerX"), goal())));
   };
 
-  test("delivers the whole rope when you fly straight across the hatch, and ticks off what was ordered", () => {
+  test("delivers the whole rope when you fly straight across the hatch", () => {
     flyPast(() => whereToGo(game));
     expect(towed.length).toBeGreaterThan(3);
     expect(game.u16("probeDeliveredCount")).toBe(towed.length);
-    const ordered = orderedKinds(game);
-    expect(missingFrom(ordered, towed)).not.toEqual([]);
-    expect(missingFrom(towed, ordered)).not.toEqual([]);
-    expect(game.u16("probeTickedCount")).toBe(ordered.length - missingFrom(ordered, towed).length);
     expect(towedKinds(game)).toEqual(towed.map(() => NO_PARCEL));
   });
 

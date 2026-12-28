@@ -1,17 +1,17 @@
 import type { Console } from "./console.ts";
 import { gateOnScreen, type Pilot } from "./pilot.ts";
-import { CLIMAX_STARTS, lost, playUntil, rocksOnScreen, whereToGo } from "./play.ts";
+import { CLIMAX_STARTS, lost, playUntil, rocksOnScreen, whereToCollect } from "./play.ts";
 
 const FREEZE_FRAMES_PER_HIT = 10;
 const FREEZE_FRAMES_PER_POWER = 16;
 
-export function surveyFlight(game: Console, pilot: Pilot) {
+export function surveyFlight(game: Console, pilot: Pilot, goal = whereToCollect) {
   const survey = { hits: 0, hitsWithCustoms: 0, lost: 0, averageRocks: 0, mostRocks: 0, droppedFrames: 0 };
   let framesWithoutUpdate = 0;
   let [rocksSeen, frames] = [0, 0];
   playUntil(game, () => game.u16("probeMusicTime") >= CLIMAX_STARTS, () => {
     const [hitsBefore, frameBefore] = [game.u16("probeHitCount"), game.u32("probeFrame")];
-    pilot.fly(whereToGo(game));
+    pilot.fly(goal(game));
     if (frameBefore > 0 && game.u32("probeFrame") === frameBefore) framesWithoutUpdate++;
     if (gateOnScreen(game)) survey.hitsWithCustoms += game.u16("probeHitCount") - hitsBefore;
     const rocks = rocksOnScreen(game);
