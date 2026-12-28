@@ -7,6 +7,7 @@ import { find } from "./sprites.ts";
 import { stars } from "./stars.ts";
 
 const CLOSE_TO_HOME = 3620;
+const MOORING = 3828;
 const PLANE_A = 0xe000;
 const PLANE_COLUMNS = 64;
 const FONT = 1440;
@@ -21,8 +22,7 @@ beforeAll(async () => {
 const rowerCloseToHome = async () => new Rower(await Console.switchOn(game));
 
 function comeHome(rower: Rower) {
-  for (let i = 0; i < 20 && !rower.isGlidingIn; i++) rower.stroke(right, 3);
-  for (let i = 0; i < 60 && !rower.isHome; i++) rower.wait(0.5);
+  for (let i = 0; i < 30 && !rower.isHome; i++) rower.stroke(right, 3);
   expect(rower.isHome).toBe(true);
 }
 
@@ -36,7 +36,7 @@ function words({ console }: Rower) {
   return letters.map((letter) => (letter > 0 && letter < 96 ? String.fromCharCode(letter + 32) : " ")).join("").replace(/\s+/g, " ").trim();
 }
 
-test("the last few metres, the boat glides in to the jetty by itself, wherever you come from", async () => {
+test("the boat finds its way to the jetty wherever you come from, and stays there", async () => {
   for (const lean of [{ up: true }, { down: true }]) {
     const rower = await rowerCloseToHome();
     rower.console.play(200, lean);
@@ -55,7 +55,46 @@ test("if you stop on the way, the boat waits for you", async () => {
   const { x } = rower;
   rower.wait(20);
   expect(rower.x).toBe(x);
-  expect(rower.isGlidingIn).toBe(false);
+  expect(rower.isHome).toBe(false);
+});
+
+/** How far the boat gets each second until it touches the jetty. The last one is cut short, so it's left out. */
+function speedsUntilHome(rower: Rower, passASecond: () => void) {
+  const speeds: number[] = [];
+  while (!rower.isHome && speeds.length < 40) {
+    const { x } = rower;
+    passASecond();
+    speeds.push(rower.x - x);
+  }
+  expect(rower.isHome).toBe(true);
+  return speeds.slice(0, -1);
+}
+
+test("you row until the boat touches the jetty, and it never slows down on the way in", async () => {
+  const rower = await rowerCloseToHome();
+  for (let i = 0; i < 3; i++) rower.stroke(right, 3);
+  const { console } = rower;
+  let frame = 0;
+  const speeds = speedsUntilHome(rower, () => {
+    for (let i = 0; i < 60; i++) console.play(1, frame++ % 180 < 90 ? right : { left: true });
+  });
+  expect(speeds.length).toBeGreaterThan(3);
+  expect(Math.min(...speeds)).toBeGreaterThanOrEqual(10);
+});
+
+test("if you let go within the last stroke, the boat drifts in at a steady pace", async () => {
+  const rower = await rowerCloseToHome();
+  while (rower.x < MOORING - 45) rower.stroke(right, 1.5);
+  const speeds = speedsUntilHome(rower, () => rower.wait(1));
+  expect(Math.min(...speeds)).toBeGreaterThanOrEqual(7);
+  expect(speeds.length).toBeLessThan(7);
+});
+
+test("when the boat has touched, the oars come to rest in the middle", async () => {
+  const rower = await rowerCloseToHome();
+  comeHome(rower);
+  rower.wait(3);
+  expect(rower.console.u16("probeOars")).toBe(128);
 });
 
 test("then the stars go out, then the lake, and last the window, and the only words come out of the dark", async () => {

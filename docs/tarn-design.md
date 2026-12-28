@@ -250,13 +250,13 @@ The folk song “Vem kan segla förutan vind?” was considered, since it goes o
 
 So **the first half gives, and the second half takes away:**
 
-1. **Setting off.** The jetty is attached to the shore you leave. Far ahead, by the horizon, is a tiny lit window. If nobody presses anything, the oars show the movement once.
+1. **Setting off.** The jetty is attached to the shore you leave. If nobody presses anything, the oars show the movement once.
 2. **Finding the pace.** An even pace brings light, voices and stars, and what you pass wakes up. The middle of the lake is the high point.
 3. **Winding down.** The strokes get slower, the voices leave one by one and the lake dims, however well you row.
-4. **Coming home.** You row all the way, and the boat glides in by itself the last few metres. The tune comes home, the stars go out, then the lake, and last the window.
+4. **Coming home.** You row until the boat touches the jetty. The tune comes home, the stars go out, then the lake, and last the window.
 5. **The only words.** After a silence: “Now turn off the TV and go to bed.” They fade, and the screen stays black.
 
-- **Nothing leads you.** The light that moved ahead is gone. The window at home gives a direction, but it stays where it is and doesn't call.
+- **Nothing leads you.** The light that moved ahead is gone. The lake only goes one way.
 - **The pace is the only rule.** What sleeps wakes when you come by at an even pace, or when you rest there. Before, someone who rowed evenly but a little faster got the music and woke nothing.
 - **There are four tunes,** and the moment you first press a button picks one for the whole evening. Repetition is what makes a lullaby work, so the variation is between evenings.
 
@@ -266,6 +266,7 @@ Kristofer turned down a current that would carry a tired rower home. If you stop
 
 - **The window at home isn't visible from the start any more.** “A yellow pixel was stuck at the far end of the screen.” The lake is seen from the side, so what lies ahead of the boat is outside the picture, and there is no natural place to show it. The cabin now slides into view like everything else.
 - **The swans are a family of three.** The tenth playtest left one adult with one young, which says that the other parent is dead, since swans pair for life. It also swam away from its young. Now both parents sleep facing the young one, wait for it when they swim, and go back to sleep when it's tired. They still don't look like twins, because each has its own pace and its own pauses.
+- **The oars work until the boat touches the jetty.** The boat used to take over 90 pixels out, and its speed followed the distance left, so the last ten pixels took six seconds. “Everything then slows down incredibly frustratingly.” Now it comes in at the speed you row. If you let go within the last stroke, it drifts in at a steady pace, and if you stop earlier, it waits.
 
 ### Trying it on people
 

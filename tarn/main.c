@@ -389,7 +389,6 @@ u16 probeHarmony;
 u16 probeGlow;
 u16 probeAwake;
 u16 probeTune;
-u16 probeGlidingIn;
 u16 probeHome;
 u16 probeLateFrames;
 
@@ -509,33 +508,35 @@ static void moor(void) {
     stillFor = WAITS_FOR;
 }
 
-// You row all the way home. Only the last few metres, the boat finds its way to the jetty by itself, a little
-// slower the closer it gets.
+// You row until the boat touches the jetty. If you let go within the last stroke, it drifts in by itself. It
+// must not slow down on the way: a boat that gets slower the closer it comes feels as if it never arrives.
 #define MOORING (SHORE_AT_HOME - START_X_BY_THE_JETTY)
-#define GLIDES_IN_FROM 90 // pixels
-#define SLOWEST_GLIDE 120
+#define FINDS_ITS_WAY_FROM 90 // pixels. From here, the boat turns in to the jetty.
+#define DRIFTS_IN_FROM 48
+#define DRIFTING_IN (9 * 218) // 9 pixels per second
 #define SPEED_CHANGE 60
 
-static bool isGlidingIn;
+static bool isNearerHomeThan(u16 pixels) {
+    return you.x >= PIXELS(MOORING - pixels);
+}
 
-static void glideIn(void) {
-    const s32 left = PIXELS(MOORING) - you.x;
-    if (left < PIXELS(1) / 4) {
-        if (!homeFor) moor();
-        homeFor = min(homeFor + tick, SECONDS(200));
-        yourSpeed = 0;
-        return;
-    }
-    const s16 wanted = (left >> 6) + SLOWEST_GLIDE;
-    yourSpeed += clamp(wanted - (s16)yourSpeed, -SPEED_CHANGE, SPEED_CHANGE);
-    you.y += (PIXELS(START_Y) - you.y) >> 6;
+static void slowDownInTheWater(void) {
+    yourSpeed -= min((u16)(times(yourSpeed, tick) >> WATER_BITS) + tick, yourSpeed);
+}
+
+static void lieByTheJetty(void) {
+    if (!homeFor) moor();
+    homeFor = min(homeFor + tick, SECONDS(200));
+    yourSpeed = 0;
+    you.x = PIXELS(MOORING);
 }
 
 static void glide(void) {
-    isGlidingIn = you.x >= PIXELS(MOORING - GLIDES_IN_FROM);
-    if (isGlidingIn) glideIn();
-    else yourSpeed -= min((u16)(times(yourSpeed, tick) >> WATER_BITS) + tick, yourSpeed);
+    if (isNearerHomeThan(FINDS_ITS_WAY_FROM)) you.y += (PIXELS(START_Y) - you.y) >> 6;
+    if (isNearerHomeThan(DRIFTS_IN_FROM) && yourSpeed < DRIFTING_IN) yourSpeed = min(yourSpeed + SPEED_CHANGE, DRIFTING_IN);
+    else slowDownInTheWater();
     you.x += times(yourSpeed >> PUSH_BITS, tick);
+    if (isNearerHomeThan(0)) lieByTheJetty();
 }
 
 // Up and down don't row. They let the boat drift sideways, which leaves the water still.
@@ -561,9 +562,20 @@ static void helpWhoeverOnlyWaits(void) {
     if (waited >= SHOWS_HOW) helping = 0;
 }
 
+#define LAYS_DOWN 32 // how far the oars move in a frame
+
+static void layDownTheOars(void) {
+    you.isPulling = FALSE;
+    you.oars += clamp(FULL_SWEEP / 2 - (s16)you.oars, -LAYS_DOWN, LAYS_DOWN);
+}
+
 static void listenToThePad(void) {
     static u16 previous;
-    const u16 pad = isGlidingIn ? 0 : JOY_readJoypad(JOY_1);
+    if (homeFor) {
+        layDownTheOars();
+        return;
+    }
+    const u16 pad = JOY_readJoypad(JOY_1);
     const u16 pressed = pad & ~previous;
     previous = pad;
     if (pressed) {
@@ -574,7 +586,7 @@ static void listenToThePad(void) {
     const bool isHelping = helping < HELP, helpPulls = helping >= HELP_PULLS_FROM && helping < HELP_PULLS_TO;
     helping = min(helping + tick, HELP);
     rowYourBoat(pad & BUTTON_LEFT || (isHelping && !helpPulls), pad & BUTTON_RIGHT || (isHelping && helpPulls));
-    lean(pad & BUTTON_UP ? -DRIFT : pad & BUTTON_DOWN ? DRIFT : 0);
+    if (!isNearerHomeThan(FINDS_ITS_WAY_FROM)) lean(pad & BUTTON_UP ? -DRIFT : pad & BUTTON_DOWN ? DRIFT : 0);
 }
 
 // ---- What sleeps by the lake ----
@@ -1207,7 +1219,6 @@ int main(bool hard) {
         probeGlow = glow;
         probeAwake = awake;
         probeTune = divu(song - songs[0], BARS);
-        probeGlidingIn = isGlidingIn;
         probeHome = homeFor > 0;
         probeLateFrames += vtimer - lastFrame - 1;
         lastFrame = vtimer;

@@ -35,6 +35,6 @@ test.each([
   expectRoomForSplashing(rower);
 });
 
-test("nor does it by the cabin and its reflection", async () => {
-  expectRoomForSplashing(await rowerIn((source) => source.replace("#define START_X 84", "#define START_X 3700")));
+test.each([3700, 3770])("nor does it by the cabin and its reflection, from %i", async (x) => {
+  expectRoomForSplashing(await rowerIn((source) => source.replace("#define START_X 84", `#define START_X ${x}`)));
 });
