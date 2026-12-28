@@ -177,18 +177,53 @@ typedef struct {
     u8 notes[4]; // when you pull, on the way, when you reach forward, and on the way
 } Bar;
 #define BARS 8
-static const Bar song[BARS] = {
-    {41, {53, 57}, {69, 70, 72, 69}},               // F
-    {45, {53, 57}, {72, 65 | FILL, 72, 65 | FILL}}, // F, over its third
-    {46, {53, 62}, {74, 76, 77, 74}},               // B flat, and the highest note
-    {48, {52, 64}, {72, 67 | FILL, 72, 70}},        // C
-    {41, {53, 60}, {69, 69, 72, 69}},               // F
-    {46, {50, 58}, {67, 58 | FILL, 62, 58 | FILL}}, // G minor, over its third
-    {45, {52, 61}, {64, 64, 57, 61}},               // A, which wants to go home
-    {38, {53, 57}, {62, 57 | FILL, 62, SILENT}},    // D minor, which is home
+#define TUNES 4
+// They all come home to D minor, but by different roads.
+static const Bar songs[TUNES][BARS] = {
+    { // climbs early, and takes its time coming down
+        {41, {53, 57}, {69, 70, 72, 69}},               // F
+        {45, {53, 57}, {72, 65 | FILL, 72, 65 | FILL}}, // F, over its third
+        {46, {53, 62}, {74, 76, 77, 74}},               // B flat, and the highest note
+        {48, {52, 64}, {72, 67 | FILL, 72, 70}},        // C
+        {41, {53, 60}, {69, 69, 72, 69}},               // F
+        {46, {50, 58}, {67, 58 | FILL, 62, 58 | FILL}}, // G minor, over its third
+        {45, {52, 61}, {64, 64, 57, 61}},               // A, which wants to go home
+        {38, {53, 57}, {62, 57 | FILL, 62, SILENT}},    // D minor, which is home
+    },
+    { // sinks first, and sighs once from the top
+        {38, {57, 65}, {69, 65 | FILL, 69, 67}},        // D minor
+        {48, {55, 64}, {67, 64 | FILL, 67, 65}},        // C
+        {46, {53, 62}, {65, 62 | FILL, 65, 67}},        // B flat
+        {45, {53, 60}, {69, 65 | FILL, 72, 65 | FILL}}, // F, over its third
+        {43, {58, 62}, {74, 67 | FILL, 72, 70}},        // G minor, and the highest note
+        {41, {57, 62}, {69, 65 | FILL, 69, 67}},        // D minor, over its third
+        {45, {52, 61}, {64, 65, 64, 61}},               // A
+        {38, {53, 57}, {62, 57 | FILL, 62, SILENT}},    // D minor
+    },
+    { // begins at home and rocks its way up
+        {38, {53, 57}, {62, 57 | FILL, 65, 64}},        // D minor
+        {41, {57, 62}, {62, 57 | FILL, 65, 67}},        // D minor, over its third
+        {43, {58, 62}, {67, 62 | FILL, 70, 69}},        // G minor
+        {41, {53, 60}, {69, 65 | FILL, 72, 70}},        // F
+        {46, {53, 62}, {70, 72, 74, 70}},               // B flat, and the highest note
+        {45, {53, 60}, {69, 65 | FILL, 69, 67}},        // F, over its third
+        {45, {52, 61}, {64, 61 | FILL, 67, 64}},        // A
+        {38, {53, 57}, {62, 57 | FILL, 62, SILENT}},    // D minor
+    },
+    { // looks out over the lake before it turns home
+        {41, {53, 60}, {72, 65 | FILL, 69, 67}},        // F
+        {48, {52, 60}, {67, 64 | FILL, 64, 65}},        // C
+        {38, {57, 62}, {65, 57 | FILL, 69, 70}},        // D minor
+        {46, {53, 62}, {70, 65 | FILL, 74, 72}},        // B flat
+        {45, {53, 60}, {72, 74, 77, 74}},               // F, over its third, and the highest note
+        {43, {55, 62}, {70, 62 | FILL, 70, 69}},        // G minor
+        {45, {52, 61}, {69, 64 | FILL, 64, 61}},        // A
+        {38, {53, 57}, {62, 57 | FILL, 62, SILENT}},    // D minor
+    },
 };
+static const Bar *song = songs[0];
 #define HOME (&song[BARS - 1])
-static const Bar *bar = HOME;
+static const Bar *bar = &songs[0][BARS - 1];
 static bool isAtRest = TRUE; // the song has come home, and starts over with the next stroke
 static u16 lastNote;
 
@@ -229,6 +264,14 @@ static void comeToRest(void) {
     playNote(DEEP, bar->deep, DEEP_VOLUME + 4);
     playChord(CHORD_VOLUME);
     playTune(lastNote < 67 ? 62 : 69, SOFTLY);
+}
+
+// The console has no clock and remembers nothing from one evening to the next. What differs is how many pictures
+// it has shown before someone presses a button, sixty per second, so that decides tonight's tune.
+static void pickATune(void) {
+    song = songs[modu(vtimer, TUNES)];
+    bar = HOME;
+    isAtRest = TRUE;
 }
 
 static void nextBar(bool wasFullStroke) {
@@ -345,6 +388,7 @@ u16 probeSpeed;
 u16 probeHarmony;
 u16 probeGlow;
 u16 probeAwake;
+u16 probeTune;
 u16 probeGlidingIn;
 u16 probeHome;
 u16 probeLateFrames;
@@ -523,6 +567,7 @@ static void listenToThePad(void) {
     const u16 pressed = pad & ~previous;
     previous = pad;
     if (pressed) {
+        if (!hasRowed) pickATune();
         hasRowed = TRUE;
         helping = HELP;
     }
@@ -1165,6 +1210,7 @@ int main(bool hard) {
         probeHarmony = harmony;
         probeGlow = glow;
         probeAwake = awake;
+        probeTune = divu(song - songs[0], BARS);
         probeGlidingIn = isGlidingIn;
         probeHome = homeFor > 0;
         probeLateFrames += vtimer - lastFrame - 1;

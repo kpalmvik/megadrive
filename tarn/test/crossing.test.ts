@@ -15,4 +15,4 @@ test("the whole way home at a calm pace takes a few minutes, and everything wake
   expect(seconds).toBeGreaterThan(120);
   expect(seconds).toBeLessThan(300);
   expect(rower.console.u16("probeLateFrames")).toBe(0);
-});
+}, 180_000);

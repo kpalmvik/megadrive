@@ -258,11 +258,9 @@ So **the first half gives, and the second half takes away:**
 
 - **Nothing leads you.** The light that moved ahead is gone. The window at home gives a direction, but it stays where it is and doesn't call.
 - **The pace is the only rule.** What sleeps wakes when you come by at an even pace, or when you rest there. Before, someone who rowed evenly but a little faster got the music and woke nothing.
-- **There are several tunes,** and the first stroke picks one for the whole evening. Repetition is what makes a lullaby work, so the variation is between evenings.
+- **There are four tunes,** and the moment you first press a button picks one for the whole evening. Repetition is what makes a lullaby work, so the variation is between evenings.
 
 Kristofer turned down a current that would carry a tired rower home. If you stop on the way, the boat waits.
-
-**Being built, one step at a time.** Until this line is gone, some of it isn't in the game yet.
 
 ### Trying it on people
 

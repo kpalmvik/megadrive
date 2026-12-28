@@ -70,10 +70,10 @@ test("then the stars go out, then the lake, and last the window, and the only wo
     const isDarkElsewhere = Array.from({ length: 64 }, (_, i) => i === LIT_WINDOW || colours.readUInt16LE(i * 2) === 0).every(Boolean);
     if (window && isDarkElsewhere) secondsAlone += 0.5;
     expect((window >> 3) & 7, "the window never turns green").toBeLessThanOrEqual(window & 7);
-    if (stars(rower).length < 10) wentOut.stars ??= second;
+    if (wentOut.stars === undefined && stars(rower).length < 10) wentOut.stars ??= second;
     if (rower.glow === 0) wentOut.lake ??= second;
     if (window === 0) wentOut.window ??= second;
-    if (wentOut.window && brightest(rower) === 0) wentOut.everything ??= second;
+    if (wentOut.window && wentOut.everything === undefined && brightest(rower) === 0) wentOut.everything ??= second;
     if (words(rower)) {
       spoken = words(rower);
       shone = Math.max(shone, brightest(rower));

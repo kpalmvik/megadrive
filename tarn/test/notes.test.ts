@@ -10,7 +10,7 @@ const LEAN = 1.35;
 let game: Awaited<ReturnType<typeof buildRom>>;
 
 beforeAll(async () => {
-  game = await buildRom();
+  game = await buildRom((source) => source.replace("modu(vtimer, TUNES)", "0"));
 });
 
 async function listener() {
@@ -84,4 +84,23 @@ test("what you play rings for seconds, fades all the way and leaves only the wat
   expect(decibels(ear.note(lapping, A4), first)).toBeLessThan(-40);
   expect(decibels(ear.note(lapping, home), first)).toBeLessThan(-40);
   expect(decibels(loudness(lapping))).toBeLessThan(-40);
+});
+
+test("the moment you first press decides which tune you get, and you keep it all evening", async () => {
+  const any = await buildRom();
+  const tunesAfter = async (frames: number) => {
+    const { console } = new Rower(await Console.switchOn(any));
+    console.play(frames);
+    const tune = () => {
+      console.play(120, left);
+      console.play(10, right);
+      return console.u16("probeTune");
+    };
+    const first = tune();
+    console.play(600);
+    return [first, tune()];
+  };
+  const evenings = await Promise.all([0, 1, 2, 3].map(tunesAfter));
+  expect(new Set(evenings.map(([first]) => first)).size).toBe(4);
+  for (const [first, later] of evenings) expect(later).toBe(first);
 });
