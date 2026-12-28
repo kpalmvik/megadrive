@@ -27,7 +27,9 @@ function shoreContrast(rower: Rower) {
   return light[Math.floor(light.length * 0.9)] - light[Math.floor(light.length * 0.1)];
 }
 
-const litWindows = (rower: Rower) => shorePixels(rower).filter(([red, green, blue]) => red > 200 && green > 120 && blue < 100).length;
+/** The house's windows, not the one far ahead at home. */
+const litWindows = (rower: Rower) =>
+  shorePixels(rower).filter(([red, green, blue], i) => i % 320 < 290 && red > 200 && green > 120 && blue < 100).length;
 
 test("the shore shows against the glow, so you can see that you are moving", async () => {
   const rower = await newRower();
