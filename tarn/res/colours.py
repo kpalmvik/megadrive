@@ -9,13 +9,17 @@ MIST_AND_WATER = "backdrop sky1 sky2 sky3 sky4 sky5 hill hill_haze tree_back tre
 BOATS = "none outline hull_dark hull coat_dark coat coat_band skin hood oar flame glow ring ring_faint feather feather_shade".split()
 
 
+LIT_WINDOW = (7, 5, 1)
+
+
 def palette(names, **colours):
     return [colours.get(name, (0, 0, 0)) for name in names]
 
 
 def mist(thick, thin, behind, ghost, faint):
     return palette(MIST_AND_WATER, backdrop=behind, sky1=thick, sky2=thin, sky3=behind, sky4=behind, sky5=behind, hill=faint, hill_haze=faint,
-                   tree_back=faint, tree_front=ghost, tree_edge=faint, house=ghost, window=faint, star=behind, moon=behind, pad=ghost)
+                   tree_back=faint, tree_front=ghost, tree_edge=faint, house=ghost, window=faint,
+                   star=(2, 1.2, 2), moon=LIT_WINDOW, pad=(3.4, 2.4, 2.4))  # the cabin's walls, window and trim, see lake.py
 
 
 def boat(shade):
@@ -46,7 +50,6 @@ def water(skies, shore, trees_behind, hills, star, moon, pad, window):
                    **waiting_stars(skies), window=window, star=star, moon=moon, pad=pad)
 
 
-LIT_WINDOW = (7, 5, 1)
 MOONLIGHT = dict(ring=(4, 7, 7), ring_faint=(1, 5, 6))
 
 

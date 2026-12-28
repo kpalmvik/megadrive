@@ -57,7 +57,9 @@ constant("OAR_POSITIONS", len(boat.SWEEP))
 picture(tiles, "BANK", lake.bank())
 picture(tiles, "NEAR_WATER", lake.near_water())
 picture(tiles, "LAKE_SKY", lake.reflected_sky())
-sprites(tiles, {"JETTY": boat.jetty()}
+CABIN = lake.cabin()
+sprites(tiles, {"JETTY": boat.jetty(), "CABIN": [row[:32] for row in CABIN[:32]], "CABIN_RIGHT": [row[32:] for row in CABIN[:32]],
+                "CABIN_LOW": [row[:32] for row in CABIN[32:]], "CABIN_LOW_RIGHT": [row[32:] for row in CABIN[32:]]}
         | numbered("SWIRL", [light.swirl(i) for i in range(4)]) | numbered("RIPPLE", [light.ripple(i) for i in range(3)])
         | numbered("LILY", light.lilies())
         | numbered("FIREFLY", [light.firefly(i) for i in range(2)]) | {"SWAN_ASLEEP": light.swan(False), "SWAN_AWAKE": light.swan(True),
@@ -76,6 +78,9 @@ constant("LILY_POND", lake.LILY_POND)
 constant("HOUSE_BY_THE_WATER", lake.HOUSE_BY_THE_WATER)
 constant("DEER_BY_THE_WATER", lake.DEER_BY_THE_WATER)
 constant("SWANS_ON_THE_LAKE", lake.SWANS)
+constant("SHORE_AT_HOME", lake.SHORE_AT_HOME)
+constant("LAND_HEIGHT", lake.LAND_HEIGHT)
+constant("LIT_WINDOW_COLOUR", lake.LIT_WINDOW)
 constant("DARK_COLOUR", lake.TREE_FRONT)
 constant("WINDOW_COLOUR", lake.WINDOW)
 

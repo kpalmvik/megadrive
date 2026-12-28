@@ -253,11 +253,14 @@ static void splash(u16 volume) {
 }
 
 // The oar's rush through the water, over the lake lapping at the boat in two uneven rhythms.
+static u16 homeFor; // how long ago you came home
+
 static void makeWaterSounds(void) {
     static const u8 swells[2][8] = {{2, 1, 1, 0, 0, 1, 1, 2}, {1, 1, 0, 0, 1, 1, 1, 0}};
     static u16 clock;
     clock++;
-    const u16 lapping = 13 + swells[0][(clock >> 5) & 7] + swells[1][modu(clock >> 4, 7)];
+    const u16 falling = divu(homeFor, SECONDS(10)); // the lake falls asleep, too
+    const u16 lapping = 13 + falling + swells[0][(clock >> 5) & 7] + swells[1][modu(clock >> 4, 7)];
     splashAge = min(splashAge + 1, 255);
     const u16 rushing = splashAge < 6 ? splashVolume + 6 - splashAge : splashVolume + ((splashAge - 6) >> 3);
     PSG_setEnvelope(NOISE, min(min(lapping, rushing), SILENCE));
@@ -278,6 +281,7 @@ static void makeWaterSounds(void) {
 #define FAR_SHORE 138
 #define NEAR_SHORE 198
 #define START_X 84
+#define START_X_BY_THE_JETTY 84 // how far from the shore the boat lies, at both ends
 #define START_Y 158
 #define YOUR_PLACE 104 // on the screen
 
@@ -325,6 +329,8 @@ u16 probeSpeed;
 u16 probeHarmony;
 u16 probeGlow;
 u16 probeAwake;
+u16 probeGlidingIn;
+u16 probeHome;
 u16 probeLateFrames;
 
 static inline s16 pixel(s32 position) {
@@ -333,10 +339,11 @@ static inline s16 pixel(s32 position) {
 
 // ---- Strokes ----
 
+static u16 newestSwirl;
+
 static void addSwirl(void) {
-    static u16 next;
-    swirls[next] = (Swirl){pixel(you.x) + 12, pixel(you.y) + 6, 0, TRUE};
-    next = next + 1 < SWIRLS ? next + 1 : 0;
+    newestSwirl = newestSwirl + 1 < SWIRLS ? newestSwirl + 1 : 0;
+    swirls[newestSwirl] = (Swirl){pixel(you.x) + 12, pixel(you.y) + 6, 0, TRUE};
 }
 
 static u16 sinceYouRowed;
@@ -421,8 +428,10 @@ static void rowYourBoat(bool leansLeft, bool leansRight) {
 #define WAITS_FOR SECONDS(3)
 #define RINGS_FOR SECONDS(6) // before the notes get so weak that the chip draws them as a faint buzz
 
+static u16 stillFor;
+
 static void listenForAPause(void) {
-    static u16 oarsBefore, stillFor;
+    static u16 oarsBefore;
     const u16 before = stillFor;
     stillFor = you.oars == oarsBefore ? min(stillFor + tick, WAITS_FOR + RINGS_FOR) : 0;
     oarsBefore = you.oars;
@@ -431,8 +440,39 @@ static void listenForAPause(void) {
         for (Voice voice = TUNE; voice < SPARKLE; voice++) letGo(voice);
 }
 
+// The boat bumps softly into the jetty, and the music comes home once more.
+static void moor(void) {
+    splash(11);
+    comeToRest();
+    stillFor = WAITS_FOR;
+}
+
+// You row all the way home. Only the last few metres, the boat finds its way to the jetty by itself, a little
+// slower the closer it gets.
+#define MOORING (SHORE_AT_HOME - START_X_BY_THE_JETTY)
+#define GLIDES_IN_FROM 90 // pixels
+#define SLOWEST_GLIDE 120
+#define SPEED_CHANGE 60
+
+static bool isGlidingIn;
+
+static void glideIn(void) {
+    const s32 left = PIXELS(MOORING) - you.x;
+    if (left < PIXELS(1) / 4) {
+        if (!homeFor) moor();
+        homeFor = min(homeFor + tick, SECONDS(200));
+        yourSpeed = 0;
+        return;
+    }
+    const s16 wanted = (left >> 6) + SLOWEST_GLIDE;
+    yourSpeed += clamp(wanted - (s16)yourSpeed, -SPEED_CHANGE, SPEED_CHANGE);
+    you.y += (PIXELS(START_Y) - you.y) >> 6;
+}
+
 static void glide(void) {
-    yourSpeed -= min((u16)(times(yourSpeed, tick) >> WATER_BITS) + tick, yourSpeed);
+    isGlidingIn = you.x >= PIXELS(MOORING - GLIDES_IN_FROM);
+    if (isGlidingIn) glideIn();
+    else yourSpeed -= min((u16)(times(yourSpeed, tick) >> WATER_BITS) + tick, yourSpeed);
     you.x += times(yourSpeed >> PUSH_BITS, tick);
 }
 
@@ -461,7 +501,7 @@ static void helpWhoeverOnlyWaits(void) {
 
 static void listenToThePad(void) {
     static u16 previous;
-    const u16 pad = JOY_readJoypad(JOY_1);
+    const u16 pad = isGlidingIn ? 0 : JOY_readJoypad(JOY_1);
     const u16 pressed = pad & ~previous;
     previous = pad;
     if (pressed) {
@@ -472,28 +512,6 @@ static void listenToThePad(void) {
     helping = min(helping + tick, HELP);
     rowYourBoat(pad & BUTTON_LEFT || (isHelping && !helpPulls), pad & BUTTON_RIGHT || (isHelping && helpPulls));
     lean(pad & BUTTON_UP ? -DRIFT : pad & BUTTON_DOWN ? DRIFT : 0);
-}
-
-// ---- Round the lake ----
-
-// The lake is round, so the shore you row along is a loop. The layers of the picture move at different
-// speeds, and a lap this long takes each of them a whole number of turns.
-#define LAP (NEAR_WATER_COLUMNS * 8)
-
-static bool hasComeRound;
-
-static void comeRound(void) {
-    if (you.x < PIXELS(LAP)) return;
-    hasComeRound = TRUE;
-    you.x -= PIXELS(LAP);
-    for (u16 i = 0; i < SWIRLS; i++) swirls[i].x -= LAP;
-    firstNearColumn -= LAP / 8;
-    firstBankColumn -= LAP / 16;
-}
-
-static s16 onScreen(s16 x) {
-    const s16 distance = x - camera;
-    return distance < -LAP / 2 ? distance + LAP : distance;
 }
 
 // ---- What sleeps by the lake ----
@@ -550,6 +568,22 @@ static void wakeWhatIsNear(void) {
         if (!isAwake[which] && isNear(places[which]) && areYouCalm()) beginToWake(which);
 }
 
+// ---- Good night ----
+
+// When you have come home, one light goes out after the other, and the window last of all.
+#define STARS_GO_OUT SECONDS(3)
+#define LAKE_GOES_DARK SECONDS(7)
+#define ALL_GOES_BLACK SECONDS(13)
+#define WINDOW_GOES_OUT SECONDS(35)
+#define WORDS_COME SECONDS(41)
+#define WORDS_GO SECONDS(58)
+
+#define GOES_OUT_EVERY SECONDS(0.15)
+
+static bool isItTimeTo(u16 moment) {
+    return homeFor > moment;
+}
+
 // ---- Water ----
 
 #define GENTLE 2 // how restless the water is behind the oars
@@ -588,9 +622,10 @@ static void approachSlowly(u16 *level, u16 wanted, u16 *waited, u16 every) {
 static void lightTheLake(void) {
     static u16 glowWaited, starsWaited;
     loseThePace();
-    const u16 wanted = isAlone ? 0 : min(FIRST_GLOW + harmony * GLOW_PER_HARMONY, FULL_GLOW);
-    approachSlowly(&glow, wanted, &glowWaited, glow < wanted ? BRIGHTENS_EVERY : DIMS_EVERY);
-    approachSlowly(&starlight, min(harmony > 1 ? (harmony - 1) * 4 : 0, ALL_STARS), &starsWaited, STARS_COME_OUT_EVERY);
+    const u16 wanted = isAlone || isItTimeTo(LAKE_GOES_DARK) ? 0 : min(FIRST_GLOW + harmony * GLOW_PER_HARMONY, FULL_GLOW);
+    approachSlowly(&glow, wanted, &glowWaited, glow < wanted ? BRIGHTENS_EVERY : homeFor ? GOES_OUT_EVERY : DIMS_EVERY);
+    const u16 wantedStars = isItTimeTo(STARS_GO_OUT) || harmony < 2 ? 0 : min((harmony - 1) * 4, ALL_STARS);
+    approachSlowly(&starlight, wantedStars, &starsWaited, homeFor ? GOES_OUT_EVERY : STARS_COME_OUT_EVERY);
     if (probeFrame % 3 == 0) spreadRipples(you.rest < SECONDS(2.5) ? GENTLE : 0);
 }
 
@@ -672,7 +707,25 @@ static u16 glowOf(u16 number) {
     return glow > FULL_GLOW / 2 ? FULL_GLOW : 0;
 }
 
+#define WORDS (THINGS * 16 + 15) // the console's own letters are drawn in the last colour of a palette
+#define WORDS_COLOUR RGB3_3_3_TO_VDPCOLOR(4, 4, 5)
+
+// How far each part of the night has gone out, 0-32. Fading in proportion keeps a colour's hue to the end.
+static u16 blackness, windowBlackness;
+
+static void putOutTheLights(void) {
+    static u16 waited, windowWaited;
+    approachSlowly(&blackness, isItTimeTo(ALL_GOES_BLACK) ? 32 : 0, &waited, SECONDS(0.4));
+    approachSlowly(&windowBlackness, isItTimeTo(WINDOW_GOES_OUT) ? 32 : 0, &windowWaited, SECONDS(0.08));
+}
+
+static u16 blacknessOf(u16 number) {
+    return number == LIT_WINDOW_COLOUR ? windowBlackness : blackness;
+}
+
 static u16 mixColour(u16 number) {
+    if (number == WORDS && isItTimeTo(WORDS_COME)) return isItTimeTo(WORDS_GO) ? 0 : WORDS_COLOUR;
+    const u16 black = blacknessOf(number);
     const u16 shine = glowOf(number);
     const u16 stars = starsIn(number);
     const u16 at = (isAWindowAsleep(number) ? number + DARK_COLOUR - WINDOW_COLOUR : number) * 3;
@@ -682,18 +735,26 @@ static u16 mixColour(u16 number) {
         const u16 night = mix(LAKE_NIGHT_DARK[at + i], LAKE_NIGHT_GLOWING[at + i], shine, 5);
         u16 part = mix(dusk, night, nightfall, 5);
         if (stars < STAR_COLOURS) part = mix(part, STARLIGHT[stars * 3 + i], shineOf(stars), 5);
-        parts[i] = (part + 16) >> 5;
+        parts[i] = (mix(part, 0, black, 5) + 16) >> 5;
     }
     return RGB3_3_3_TO_VDPCOLOR(parts[0], parts[1], parts[2]);
 }
 
 // A colour is three numbers from 0 to 7 in one word: 0000 BBB0 GGG0 RRR0.
-// Red goes first and comes last, or a grey-blue would turn violet on the way.
+// The strongest primary comes first and goes last. Otherwise, a grey-blue would turn violet on the way, and the
+// yellow of a window would go out in green.
 static u16 oneShadeCloser(u16 colour, u16 wanted) {
-    for (u16 one = 0x002; one <= 0x200; one <<= 4)
+    static const u16 cool[] = {0x002, 0x020, 0x200}, warm[] = {0x200, 0x020, 0x002};
+    const u16 brightest = max(colour, wanted);
+    const u16 *weakestFirst = (brightest & 0x00E) > brightest >> 8 ? warm : cool;
+    for (u16 i = 0; i < 3; i++) {
+        const u16 one = weakestFirst[i];
         if ((colour & (one * 7)) > (wanted & (one * 7))) return colour - one;
-    for (u16 one = 0x200; one; one >>= 4)
+    }
+    for (u16 i = 3; i; i--) {
+        const u16 one = weakestFirst[i - 1];
         if ((colour & (one * 7)) < (wanted & (one * 7))) return colour + one;
+    }
     return colour;
 }
 
@@ -706,6 +767,7 @@ static void hideTheOtherStars(void) {
 // One shade is a big step when it colours a fifth of the picture, and several at once look like a flash.
 // So only one shade of one colour changes at a time.
 #define FRAMES_PER_SHADE 7
+#define FRAMES_PER_SHADE_IN_THE_DARK 3 // where there are few bright colours left
 
 static void mixAllColours(void) {
     for (u16 i = 0; i < COLOURS; i++) colours[i] = mixColour(i);
@@ -717,7 +779,7 @@ static void mixSomeColours(u16 count) {
     while (count--) {
         const u16 wanted = mixColour(next);
         if (colours[next] != wanted) {
-            if (sinceAShade < FRAMES_PER_SHADE) break;
+            if (sinceAShade < (isItTimeTo(ALL_GOES_BLACK) ? FRAMES_PER_SHADE_IN_THE_DARK : FRAMES_PER_SHADE)) break;
             sinceAShade = 0;
             colours[next] = oneShadeCloser(colours[next], wanted);
         }
@@ -747,10 +809,31 @@ static void drawBankColumn(s16 column) {
     }
 }
 
+// The cabin at home is made of sprites, but its reflection is part of the near water. There it follows every
+// ripple by itself, and doesn't use up any of the 320 pixels of sprites that fit on a line.
+#define CABIN_X (SHORE_AT_HOME + 16)
+#define CABIN_Y (NEAR_ROW * 8 - 48)
+#define CABIN_ROW (NEAR_ROW + LAND_HEIGHT / 8) // where the reflection begins, with the cabin's lowest tiles
+#define CABIN_TILES_HIGH 6
+#define CABIN_TILES_WIDE 8
+
+static void drawMirroredCabin(s16 column) {
+    const s16 inCabin = column - CABIN_X / 8;
+    if (inCabin < 0 || inCabin >= CABIN_TILES_WIDE) return;
+    const bool isRight = inCabin >= 4;
+    const u16 down = inCabin & 3; // a sprite's tiles are numbered downwards, one column after the other
+    const u16 low = (isRight ? CABIN_LOW_RIGHT_TILE : CABIN_LOW_TILE) + down * 2, high = (isRight ? CABIN_RIGHT_TILE : CABIN_TILE) + down * 4;
+    for (u16 up = 0; up < CABIN_TILES_HIGH; up++) {
+        const u16 tile = up < 2 ? low + 1 - up : high + 5 - up;
+        VDP_setTileMapXY(BG_A, TILE_ATTR_FULL(MIST, FALSE, TRUE, FALSE, TILE_USER_INDEX) + tile, column & (PLANE_COLUMNS - 1), CABIN_ROW + up);
+    }
+}
+
 static void drawNearColumn(s16 column) {
     const u16 *tile = &NEAR_WATER[onMap(column, NEAR_WATER_COLUMNS)];
     for (u16 row = NEAR_ROW; row < ROWS; row++, tile += NEAR_WATER_COLUMNS)
         VDP_setTileMapXY(BG_A, *tile + TILE_ATTR_FULL(WATER, FALSE, FALSE, FALSE, TILE_USER_INDEX), column & (PLANE_COLUMNS - 1), row);
+    drawMirroredCabin(column);
 }
 
 static void drawColumnsUpTo(s16 *first, s16 wanted, void (*draw)(s16)) {
@@ -852,7 +935,7 @@ static void drawSwirls(void) {
         const s16 x = swirl->x - camera;
         const u16 picture = swirl->age < SECONDS(0.2) ? 0 : swirl->age < SECONDS(0.7) ? 1 : swirl->age < SECONDS(2.2) ? 2 : 3;
         addSprite(x - 16, swirl->y - 8, SPRITE_SIZE(4, 2), TILE_ATTR(THINGS, FALSE, FALSE, FALSE) + pictures[picture]);
-        drawRipple(x, swirl->y, swirl->age);
+        if (swirl == &swirls[newestSwirl]) drawRipple(x, swirl->y, swirl->age);
         swirl->age += tick;
         if (swirl->age >= SWIRL_LIFE) swirl->visible = FALSE;
     }
@@ -868,7 +951,7 @@ static void drawLilies(void) {
             const u16 time = WAKING - waking, begins = (i + 1) * ONE_BY_ONE;
             opened = time < begins ? 0 : time < begins + SECONDS(0.4) ? 1 : 2;
         }
-        addSprite(onScreen(LILY_POND + pond[i][0]) - 8, pond[i][1] - 5, SPRITE_SIZE(2, 1), TILE_ATTR(THINGS, FALSE, FALSE, FALSE) + pictures[opened]);
+        addSprite(LILY_POND + pond[i][0] - 8 - camera, pond[i][1] - 5, SPRITE_SIZE(2, 1), TILE_ATTR(THINGS, FALSE, FALSE, FALSE) + pictures[opened]);
     }
 }
 
@@ -880,7 +963,7 @@ static void drawFireflies(void) {
     const u16 out = waking && wakingPlace == FIREFLIES ? divu(WAKING - waking, ONE_BY_ONE) : IN_A_GROUP;
     for (u16 i = 0; i < min(out, IN_A_GROUP); i++) {
         const u16 time = (probeFrame >> 4) + i * 5;
-        const s16 x = onScreen(DEER_BY_THE_WATER + homes[i][0]) + around[(time >> 1) & 15], y = homes[i][1] + (around[time & 15] >> 1);
+        const s16 x = DEER_BY_THE_WATER + homes[i][0] - camera + around[(time >> 1) & 15], y = homes[i][1] + (around[time & 15] >> 1);
         addSprite(x, y, SPRITE_SIZE(1, 1), TILE_ATTR(THINGS, FALSE, FALSE, FALSE) + (time & 4 ? FIREFLY_1_TILE : FIREFLY_0_TILE));
     }
 }
@@ -908,15 +991,27 @@ static void drawSwans(void) {
         const bool isResting = swan->paddles && !(probeFrame & swan->paddles);
         if (swims && !isResting && modu(probeFrame, swan->framesPerPixel) == 0) swum[i]++;
         const u16 tile = swims ? swan->awake : swan->asleep, size = SPRITE_SIZE(swan->size, swan->size);
-        const s16 x = onScreen(SWANS_ON_THE_LAKE + swan->x + swum[i]);
+        const s16 x = SWANS_ON_THE_LAKE + swan->x + swum[i] - camera;
         addSprite(x, swan->y - swan->size * 8, size, TILE_ATTR(THINGS, FALSE, FALSE, FALSE) + tile);
         addSprite(x + waveAt(swan->y + 8), swan->y, size, TILE_ATTR(REFLECTIONS, FALSE, TRUE, FALSE) + tile);
     }
 }
 
-static void drawJetty(void) {
-    for (u16 part = 0; part < 2; part++)
-        addSprite(onScreen(part * 32), 128, SPRITE_SIZE(4, 3), TILE_ATTR(THINGS, FALSE, FALSE, FALSE) + JETTY_TILE + part * 12);
+// Jetties at both ends of the lake, from the land to where the boat lies. They lie just lower than the cabin,
+// because a line doesn't have room for the sprites of both, the boat and its rings.
+static void drawJetties(void) {
+    static const s16 halves[] = {0, 32, SHORE_AT_HOME - 32, SHORE_AT_HOME - 64};
+    for (u16 i = 0; i < 4; i++)
+        addSprite(halves[i] - camera, NEAR_ROW * 8, SPRITE_SIZE(4, 3), TILE_ATTR(THINGS, FALSE, FALSE, i > 1) + JETTY_TILE);
+}
+
+static void drawCabin(void) {
+    const s16 x = CABIN_X - camera, y = CABIN_Y;
+    const u16 attributes = TILE_ATTR(MIST, FALSE, FALSE, FALSE);
+    addSprite(x, y, SPRITE_SIZE(4, 4), attributes + CABIN_TILE);
+    addSprite(x + 32, y, SPRITE_SIZE(4, 4), attributes + CABIN_RIGHT_TILE);
+    addSprite(x, y + 32, SPRITE_SIZE(4, 2), attributes + CABIN_LOW_TILE);
+    addSprite(x + 32, y + 32, SPRITE_SIZE(4, 2), attributes + CABIN_LOW_RIGHT_TILE);
 }
 
 // The first sprites are in front.
@@ -924,7 +1019,8 @@ static void drawSprites(void) {
     spriteCount = 0;
     const s16 x = pixel(you.x) - camera, y = pixel(you.y);
     drawBoat(x, y);
-    drawJetty();
+    drawJetties();
+    drawCabin();
     drawLilies();
     drawFireflies();
     drawSwans();
@@ -932,6 +1028,28 @@ static void drawSprites(void) {
     drawReflection(x, y);
     vdpSpriteCache[spriteCount - 1].link = 0;
     VDP_updateSprites(spriteCount, DMA_QUEUE);
+}
+
+// ---- The only words ----
+
+static void clearThePicture(void) {
+    static const s16 straight[LINES][2];
+    VDP_clearPlane(BG_A, TRUE);
+    VDP_clearPlane(BG_B, TRUE);
+    VDP_resetSprites();
+    VDP_updateSprites(1, DMA_QUEUE);
+    DMA_queueDma(DMA_VRAM, (void *)straight, VDP_HSCROLL_TABLE, LINES * 2, 2);
+}
+
+// The screen is black by now, so nobody sees that the lake is taken away.
+static void sayGoodNight(void) {
+    static bool isSaid;
+    if (isSaid) return;
+    isSaid = TRUE;
+    clearThePicture();
+    VDP_setTextPalette(THINGS);
+    VDP_drawText("Now turn off the TV", 10, 13);
+    VDP_drawText("and go to bed.", 13, 15);
 }
 
 // ---- Putting it together ----
@@ -956,7 +1074,7 @@ static void setUp(void) {
 #define NIGHT_HAS_FALLEN 1900 // pixels from the jetty
 
 static void letTheNightFall(void) {
-    if (!hasComeRound) nightfall = clamp((pixel(you.x) - START_X) / ((NIGHT_HAS_FALLEN - START_X) / NIGHTFALL), 0, NIGHTFALL);
+    nightfall = clamp((pixel(you.x) - START_X) / ((NIGHT_HAS_FALLEN - START_X) / NIGHTFALL), 0, NIGHTFALL);
 }
 
 int main(bool hard) {
@@ -968,16 +1086,20 @@ int main(bool hard) {
         listenToThePad();
         glide();
         listenForAPause();
-        comeRound();
         wakeWhatIsNear();
         letTheNightFall();
         followYou();
         lightTheLake();
+        putOutTheLights();
         makeWaterSounds();
         makeWaves();
-        scrollEverything();
         mixSomeColours(5);
-        drawSprites();
+        if (isItTimeTo(WORDS_COME)) {
+            sayGoodNight();
+        } else {
+            scrollEverything();
+            drawSprites();
+        }
         SYS_doVBlankProcess();
 
         probeFrame++;
@@ -989,6 +1111,8 @@ int main(bool hard) {
         probeHarmony = harmony;
         probeGlow = glow;
         probeAwake = awake;
+        probeGlidingIn = isGlidingIn;
+        probeHome = homeFor > 0;
         probeLateFrames += vtimer - lastFrame - 1;
         lastFrame = vtimer;
     }

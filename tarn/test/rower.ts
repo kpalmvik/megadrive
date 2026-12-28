@@ -43,6 +43,16 @@ export class Rower {
     return this.console.u16("probeY");
   }
 
+  /** The boat finds its way to the jetty by itself. */
+  get isGlidingIn() {
+    return this.console.u16("probeGlidingIn") === 1;
+  }
+
+  /** The boat has stopped at the jetty by the cabin. */
+  get isHome() {
+    return this.console.u16("probeHome") === 1;
+  }
+
   /** How brightly the lake glows, 0-32. */
   get glow() {
     return this.console.u16("probeGlow");

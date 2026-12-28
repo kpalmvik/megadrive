@@ -90,12 +90,12 @@ def rowing():
 
 
 def jetty():
-    canvas = Canvas(64, 24)
-    canvas.box(0, 4, 60, 5, HULL)
-    for x in range(0, 60, 6):
+    """One of two equal halves. The posts stand on the bottom, so only the planks are seen from the shore to the end."""
+    canvas = Canvas(32, 24)
+    canvas.box(0, 4, 32, 5, HULL)
+    for x in range(0, 32, 8):
         canvas.box(x, 4, 1, 4, HULL_DARK)
-    canvas.box(0, 8, 60, 2, HULL_DARK)
-    for x in (6, 30, 54):
-        canvas.box(x, 0, 3, 21, HULL_DARK)
-        canvas.box(x, 0, 1, 18, HULL)
+    canvas.box(0, 8, 32, 2, HULL_DARK)
+    canvas.box(22, 0, 3, 21, HULL_DARK)
+    canvas.box(22, 0, 1, 18, HULL)
     return canvas.rows

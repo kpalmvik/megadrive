@@ -16,6 +16,8 @@ PLANE_WIDTH = 512
 SKY = [1, 2, 3, 4, 5]
 HILL, HILL_HAZE, TREE_BACK, TREE_FRONT, TREE_EDGE, HOUSE, WINDOW, STAR, MOON, PAD = range(6, 16)
 MIST_THICK, MIST_THIN = 1, 2
+# The mist needs no stars, moon or lily pads, so the cabin has their places in its palette.
+WALL, LIT_WINDOW, TRIM = STAR, MOON, PAD
 
 BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
 
@@ -197,7 +199,49 @@ POND = [(42, 138), (66, 84), (4, 146), (96, 122), (22, 78), (124, 92), (150, 140
 PADS = [(LILY_POND + x, y + 3) for x, y in POND] + [(20, 146), (420, 90), (436, 134), (500, 142), (622, 92), (668, 138), (742, 84), (770, 142), (884, 94), (960, 136), (1052, 88), (1090, 140), (1196, 128), (1262, 86), (1350, 142), (1420, 96), (1530, 132), (1640, 90), (1730, 140), (1816, 94)]
 # The far side of the lake has the same pads once more. Whole tiles apart, so that they cost none.
 PADS += [(x + 247 * 8, y) for x, y in PADS if 420 <= x]
-NEAR_COLUMNS = 512  # a lap, in tiles. Every layer has to fit it, see comeRound() in main.c
+NEAR_COLUMNS = 512
+# The land at both ends. The picture is a loop, so what lies to the left of the first jetty is at the end of it.
+SHORE_AT_HOME = 489 * 8
+SHORE_WIDTH = 24
+
+
+LAND_HEIGHT = 16
+
+
+def draw_land(canvas):
+    """A low tongue of land with grass on top and water in front. The two shores are each other's mirror images,
+    so they share their tiles."""
+    rng = random.Random(8)
+    grass = [rng.choice((0, 0, 1, 1, 2, 3)) for _ in range(8)]
+    rough = [rng.choice((-1, 0, 0, 1)) for _ in range(8)]
+    for inland in range(canvas.width - SHORE_AT_HOME + SHORE_WIDTH + 1):
+        x = SHORE_WIDTH - inland
+        height = LAND_HEIGHT * (1 - math.exp(-inland / 9)) + rough[x % 8]
+        for y in range(grass[x % 8], round(height)):
+            is_lit = y < 5 and dither(x % 8, y) > 0.7
+            for column in (x, SHORE_AT_HOME - 1 - x):
+                if 0 <= column < canvas.width:
+                    canvas.dot(column, y, PAD if is_lit else TREE_FRONT)
+
+
+def cabin():
+    """Home. It stands on the land, so unlike everything else on the shore, it's seen the right way up."""
+    canvas = Canvas(64, 48)
+    canvas.box(44, 2, 6, 14, WALL)
+    canvas.box(43, 1, 8, 2, TRIM)
+    canvas.box(8, 22, 48, 26, WALL)
+    for y in range(25, 48, 4):
+        canvas.box(8, y, 48, 1, TREE_FRONT)
+    canvas.polygon([(2, 24), (14, 7), (50, 7), (62, 24)], TREE_FRONT)
+    canvas.line(3, 23, 60, 23, TRIM)
+    canvas.box(14, 28, 13, 12, TRIM)
+    canvas.box(15, 29, 11, 10, LIT_WINDOW)
+    canvas.box(20, 29, 1, 10, TRIM)
+    canvas.box(15, 33, 11, 1, TRIM)
+    canvas.box(37, 29, 10, 19, TRIM)
+    canvas.box(38, 30, 8, 18, TREE_FRONT)
+    canvas.dot(44, 39, TRIM)
+    return canvas.rows
 
 
 def near_water():
@@ -208,4 +252,5 @@ def near_water():
             left, top = x + dx, y + dy - NEAR_ROW * 8
             canvas.ellipse(left, top, size, 2, PAD)
             canvas.line(left, top - 1, left + size, top - 2, 0)
+    draw_land(canvas)
     return canvas.rows

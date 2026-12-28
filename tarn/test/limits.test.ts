@@ -34,3 +34,7 @@ test.each([
   expect(rower.console.u16("probeAwake")).toBe(1);
   expectRoomForSplashing(rower);
 });
+
+test("nor does it by the cabin and its reflection", async () => {
+  expectRoomForSplashing(await rowerIn((source) => source.replace("#define START_X 84", "#define START_X 3700")));
+});

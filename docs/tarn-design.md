@@ -137,7 +137,7 @@ Build the first lake and the last scene before anything in between. If either fa
 
 ## What is built
 
-A round forest lake. You row along the shore and come back to the jetty after about three minutes, and can go on for another lap. The last scene was built too, with the old rower, the tune and the sunrise, but it is taken out until there is an idea of what it should be. It still had the first rule, where strokes break up the reflection. Everything is in commit `c9520ea`: `git show c9520ea:tarn/main.c`.
+A forest lake between two jetties. You row from one to the other, home, in a few minutes. Another last scene was built first, with the old rower, the tune and the sunrise, and then taken out. It still had the first rule, where strokes break up the reflection. Everything is in commit `c9520ea`: `git show c9520ea:tarn/main.c`.
 
 ### How the design became rules
 

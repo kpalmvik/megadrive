@@ -12,7 +12,7 @@ There is one game, the beginning and end of another, and one tech demo.
 
 [Mondrava's gameplay](docs/mondrava-gameplay.md) describes the game it's meant to become, which is quite different from what you can play today.
 
-**[Tarn](tarn/)** is a quiet journey by rowing boat. The lake is dark when you set out. The water glows as you find your pace, things wake up where you rest, and an even pace brings out music and stars. The lake is round, and a lap takes about three minutes.
+**[Tarn](tarn/)** is a quiet journey by rowing boat. The lake is dark when you set out. The water glows as you find your pace, an even pace brings out music and stars, and what sleeps by the lake wakes up as you pass. Home is on the other side, a few minutes away.
 
 ![A rowing boat with a hooded rower by a jetty at night. The forest and the moon are upside down in the dark water](tarn/title.png)
 
@@ -109,7 +109,7 @@ Tarn has the same `build.ts`, `page.html` and `test/` too, but no sound files, b
 
 | File in `tarn/` | What it is |
 |---|---|
-| [main.c](tarn/main.c) | The whole game: strokes, water, light, notes and the way round the lake |
+| [main.c](tarn/main.c) | The whole game: strokes, water, light, notes and the way home |
 | [res/lake.py](tarn/res/lake.py), [res/boat.py](tarn/res/boat.py), [res/light.py](tarn/res/light.py) | Draw the lake, the boat and what glows |
 | [res/colours.py](tarn/res/colours.py) | The lake's colours at dusk and at night, dark and glowing |
 | [res/water.py](tarn/res/water.py) | How far each line of water is pushed, at eight levels of unrest |
@@ -202,7 +202,7 @@ Keep the core and the recordings outside the repo, or delete them afterwards.
 - All three have only run in one emulator, Genesis Plus GX. They're untested in others and on real hardware.
 - Sprillora runs a sixth slower on 50 Hz European consoles, and it has no music.
 - The build can't import images yet, only music and WAV files. It also compiles only `main.c`.
-- Tarn has no title, only its first screen, and no real ending. Only its owner has playtested it so far.
+- Tarn has no title, only its first screen. Only its owner has playtested it so far.
 - The rope doesn't affect how the ship flies, only how high up the screen it is.
 - The song is still titled "Catch the Coins", from when you caught coins.
 

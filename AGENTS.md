@@ -108,7 +108,10 @@ The same ROM, frames and buttons give the same files, byte for byte. If neither 
 
 - **Time is counted in 300ths of a second**, not frames, so that 50 Hz consoles row equally fast. Add `tick` per frame and write durations with `SECONDS()`.
 - **About 1,425 tiles fit in video memory,** and `npm run art` prints how many are used.
-- **The lake is a loop.** Every layer has to move a whole number of 512-pixel planes per lap, so `LAP` must be a multiple of 2,048. Draw things on the lake with `onScreen(x)`, or they vanish near the jetty.
+- **The near water is a loop, but the lake isn't.** The land to the left of the first jetty is at the end of `NEAR_WATER`, after the land at home. The tests play `START_X` further along the lake, so keep that line as it is.
+- **The lines by the cabin are almost full.** 304 of 320 pixels of sprites are used. That's why the cabin's reflection is tiles in the near water, and only the latest stroke has a ring.
+- **The cabin borrows three colours from the mist's palette,** those of the stars, the moon and the lily pads, which the mist never uses.
+- **The strongest primary goes last when a colour fades.** `oneShadeCloser` decides the order. Otherwise greys turn violet and yellow light turns green.
 - **Nothing may change the whole picture's brightness quickly.** `mixSomeColours` changes one shade at a time, so a new colour takes seconds to arrive, and `glowing.test.ts` measures it.
 - **The stars are hidden in the picture from the start.** Three colours in the water palette repeat the sky's darkest ones until `starlight` changes them. Keep the pairs equal in `colours.py`, or the stars show too early.
 - **Don't load a sound driver.** The 68000 keeps the sound processor's bus so that it can play the FM chip itself.
