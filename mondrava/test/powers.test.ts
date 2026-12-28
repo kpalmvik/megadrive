@@ -18,7 +18,9 @@ describe("three parcels of the same colour in a row", () => {
     let framesUnchanged = 0;
     let had = COLOURS.map(() => false);
     playUntil(game, () => isFieldOver(game), () => {
+      const frame = game.u32("probeFrame");
       collect(game);
+      if (game.u32("probeFrame") === frame) return;
       const kinds = towedKinds(game);
       const has = COLOURS.map((colour) => hasPower(game, colour));
       framesUnchanged = kinds.join() === before.join() ? framesUnchanged + 1 : 0;

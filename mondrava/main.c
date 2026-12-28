@@ -3519,7 +3519,8 @@ static void showProudPile(Stars* stars, const Pile* pile)
 // ---- The game ----
 
 // The journey. The rules stay the same while the rocks get denser, customs comes along and the
-// hatch of the last platform gets narrower.
+// hatch of the last platform gets narrower. The parcels, one every "parcelInterval" frames, get
+// scarcer: at first the rope is soon full again, but on the last level a full one is rare.
 #define GATES_MAX 2
 typedef struct
 {
@@ -3532,17 +3533,18 @@ typedef struct
     bool canSaveCargo;
     bool hasPowers;
     u8 hatchColumns;
+    u8 parcelInterval;
     u8 goal;
 } FlightPlan;
 
 static const FlightPlan flightPlans[] = {
-    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 28, .extraRocks = 0, .gateCount = 0, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowers = TRUE, .hatchColumns = 8, .goal = 10 },
-    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 26, .extraRocks = 0, .gateCount = 0, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowers = TRUE, .hatchColumns = 8, .goal = 15 },
-    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 24, .extraRocks = 0, .gateCount = 1, .gateSpeed = SUBPIXELS / 2, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowers = TRUE, .hatchColumns = 8, .goal = 20 },
-    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 22, .extraRocks = 0, .gateCount = 1, .gateSpeed = SUBPIXELS * 3 / 4, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowers = TRUE, .hatchColumns = 8, .goal = 25 },
-    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 20, .extraRocks = 0, .gateCount = 1, .gateSpeed = SUBPIXELS * 3 / 4, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowers = TRUE, .hatchColumns = 6, .goal = 30 },
-    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 18, .extraRocks = 0, .gateCount = 2, .gateSpeed = SUBPIXELS, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowers = TRUE, .hatchColumns = 6, .goal = 35 },
-    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 16, .extraRocks = 0, .gateCount = 2, .gateSpeed = SUBPIXELS, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowers = TRUE, .hatchColumns = 6, .goal = 40 }
+    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 28, .extraRocks = 0, .gateCount = 0, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowers = TRUE, .hatchColumns = 8, .parcelInterval = 40, .goal = 10 },
+    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 26, .extraRocks = 0, .gateCount = 0, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowers = TRUE, .hatchColumns = 8, .parcelInterval = 50, .goal = 12 },
+    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 24, .extraRocks = 0, .gateCount = 1, .gateSpeed = SUBPIXELS / 2, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowers = TRUE, .hatchColumns = 8, .parcelInterval = 60, .goal = 15 },
+    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 22, .extraRocks = 0, .gateCount = 1, .gateSpeed = SUBPIXELS * 3 / 4, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowers = TRUE, .hatchColumns = 8, .parcelInterval = 70, .goal = 18 },
+    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 20, .extraRocks = 0, .gateCount = 1, .gateSpeed = SUBPIXELS * 3 / 4, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowers = TRUE, .hatchColumns = 6, .parcelInterval = 80, .goal = 20 },
+    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 18, .extraRocks = 0, .gateCount = 2, .gateSpeed = SUBPIXELS, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowers = TRUE, .hatchColumns = 6, .parcelInterval = 90, .goal = 22 },
+    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 16, .extraRocks = 0, .gateCount = 2, .gateSpeed = SUBPIXELS, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowers = TRUE, .hatchColumns = 6, .parcelInterval = 100, .goal = 25 }
 };
 _Static_assert(sizeof(flightPlans) / sizeof(flightPlans[0]) >= JOURNEY_FLIGHTS, "Every flight needs a plan");
 
@@ -3608,11 +3610,8 @@ static void placeShipAndCargo(const Flight* flight)
     placeRope(&flight->rope, flight->shipX, flight->shipY);
 }
 
-// How often something nobody ordered falls past. Without an order it's all there is, so then
-// there's more of it.
-#define STRAY_INTERVAL_FRAMES 150
-#define SHORT_STRAY_INTERVAL_FRAMES 40
-
+// The rope is seldom empty after the tunnel, so there's time to look around first.
+#define FRAMES_BEFORE_FIRST_PARCEL 150
 static void setUpFlight(Flight* flight, u16 number, u32 titleFrame, bool isAfterTitle)
 {
     memset(flight, 0, sizeof(*flight));
@@ -3628,7 +3627,7 @@ static void setUpFlight(Flight* flight, u16 number, u32 titleFrame, bool isAfter
     flight->missingKind = findMissing(&flight->order, &flight->rope);
     for (u16 i = 0; i < FALLING_COUNT; i++) flight->falling[i] = (Parcel) { .y = SCREEN_HEIGHT };
     if (hasOrder(&flight->order)) flight->falling[ORDERED_PARCEL] = (Parcel) { .x = 240, .y = JUST_ABOVE_SCREEN, .kind = flight->missingKind };
-    flight->strayFramesLeft = STRAY_INTERVAL_FRAMES;
+    flight->strayFramesLeft = FRAMES_BEFORE_FIRST_PARCEL;
     flight->isTunnelShowing = TRUE;
     setUpTunnel(&flight->tunnel, titleFrame, isAfterTitle, !hasOrder(&flight->order));
     hideSprites(MAGNET_WAVE_SPRITES, MAGNET_WAVES);
@@ -3730,7 +3729,7 @@ static void sendParcels(Flight* flight)
         return;
     }
     flight->falling[stray].x = randomBelow(RIGHTMOST_X);
-    flight->strayFramesLeft = areStraysMany ? SHORT_STRAY_INTERVAL_FRAMES : STRAY_INTERVAL_FRAMES;
+    flight->strayFramesLeft = flight->plan->parcelInterval;
     sendParcel(flight, stray, chooseStray(flight));
 }
 

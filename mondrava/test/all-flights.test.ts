@@ -8,7 +8,7 @@ const isDockShown = (game: Console) => game.s16("probeHatchY") > -24 && game.s16
 
 describe("every flight", () => {
   test.each([1, 2, 3, 4, 5, 6, LAST_FLIGHT])("has docks, powers and points, like flight %i", async (flight) => {
-    const game = await startWith(103, startingWithFlight(flight), withoutRocks);
+    const game = await startWith(103, startingWithFlight(flight), withoutRocks, withRopeOf([RED, RED, RED, GREEN, BLUE, YELLOW, GREEN, BLUE]));
     playUntil(game, () => hatchIsNear(game), () => collect(game));
     playUntil(game, () => !hatchIsNear(game), () => collect(game));
     expect(game.u16("probeOrderCount")).toBe(0);

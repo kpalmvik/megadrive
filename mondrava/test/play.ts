@@ -18,7 +18,7 @@ function change(source: string, from: RegExp, to: string) {
 
 export const withoutRocks = (source: string) => change(source, /isGateDue \? NO_MORE_ROCKS : flight->musicTime/, "NO_MORE_ROCKS");
 
-export const withFewParcels = (source: string) => change(source, /#define SHORT_STRAY_INTERVAL_FRAMES \d+/, "#define SHORT_STRAY_INTERVAL_FRAMES 150");
+export const withFewParcels = (source: string) => change(source, /\.parcelInterval = \d+/g, ".parcelInterval = 150");
 
 export const withoutPowers = (source: string) => change(source, /\.hasPowers = TRUE/g, ".hasPowers = FALSE");
 

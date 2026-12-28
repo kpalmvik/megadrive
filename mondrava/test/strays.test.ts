@@ -1,11 +1,30 @@
 import { beforeAll, describe, expect, test } from "vitest";
 import { buildRom } from "../build.ts";
 import { Console } from "./console.ts";
-import { fallingParcels, hatchIsNear, playUntil, steer, towed, towedKinds, whereToCollect, withJourneyOf, withoutRocks } from "./play.ts";
+import { fallingParcels, hatchIsNear, playUntil, startingWithFlight, startWith, steer, towed, towedKinds, whereToCollect, withJourneyOf, withoutPowers, withoutRocks } from "./play.ts";
 
 const THEME_INTRO_FRAMES = 384;
 
 const inSpace = (game: Console) => game.u16("probeMusicTime") > THEME_INTRO_FRAMES;
+
+async function parcelsOnLevel(level: number) {
+  const game = await startWith(103, startingWithFlight(level), withoutRocks, withoutPowers);
+  let [count, shownBefore] = [0, 0];
+  playUntil(game, () => hatchIsNear(game), () => {
+    game.play(1);
+    const shown = fallingParcels(game).length;
+    count += Math.max(0, shown - shownBefore);
+    shownBefore = shown;
+  });
+  return count;
+}
+
+test("parcels get much scarcer towards the last level", async () => {
+  const [first, middle, last] = [await parcelsOnLevel(1), await parcelsOnLevel(4), await parcelsOnLevel(7)];
+  expect(middle).toBeLessThan(first);
+  expect(last).toBeLessThan(middle);
+  expect(last).toBeLessThan(first * 0.6);
+});
 
 describe("the parcels in space", () => {
   let game: Console;
