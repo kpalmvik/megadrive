@@ -101,3 +101,23 @@ test("the stars sway from side to side in the water, and shine steadily", async 
   expect(Math.max(...levels) - Math.min(...levels)).toBeLessThan(2);
   expect(Math.max(...places) - Math.min(...places)).toBeGreaterThan(3);
 });
+
+test("no reflection turns redder on the way than it was or will be", async () => {
+  const REFLECTIONS = 48;
+  const rower = await rowerWith(game);
+  const redness = () => {
+    const colours = rower.console.videoMemory("genesis_cram", REFLECTIONS * 2, 32);
+    return Array.from({ length: 16 }, (_, i) => (colours.readUInt16LE(i * 2) & 7) - ((colours.readUInt16LE(i * 2) >> 3) & 7));
+  };
+  const seen = [redness()];
+  for (let i = 0; i < 16; i++) {
+    for (const buttons of [right, { left: true }]) {
+      rower.console.play(50, buttons);
+      seen.push(redness());
+      rower.console.play(50, buttons);
+      seen.push(redness());
+    }
+  }
+  const [first, last] = [seen[0], seen[seen.length - 1]];
+  for (const now of seen) now.forEach((red, i) => expect(red).toBeLessThanOrEqual(Math.max(first[i], last[i])));
+});

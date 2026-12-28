@@ -665,13 +665,21 @@ static u16 shineOf(u16 which) {
     return clamp(shine, 0, 32);
 }
 
+// Halfway between two greys, red and green round off at different levels, and a reflection would turn violet.
+// So reflections are either dark or glowing, and only pass what is in between.
+static u16 glowOf(u16 number) {
+    if (number < REFLECTIONS * 16) return glow;
+    return glow > FULL_GLOW / 2 ? FULL_GLOW : 0;
+}
+
 static u16 mixColour(u16 number) {
+    const u16 shine = glowOf(number);
     const u16 stars = starsIn(number);
     const u16 at = (isAWindowAsleep(number) ? number + DARK_COLOUR - WINDOW_COLOUR : number) * 3;
     u16 parts[3];
     for (u16 i = 0; i < 3; i++) {
-        const u16 dusk = mix(LAKE_DUSK_DARK[at + i], LAKE_DUSK_GLOWING[at + i], glow, 5);
-        const u16 night = mix(LAKE_NIGHT_DARK[at + i], LAKE_NIGHT_GLOWING[at + i], glow, 5);
+        const u16 dusk = mix(LAKE_DUSK_DARK[at + i], LAKE_DUSK_GLOWING[at + i], shine, 5);
+        const u16 night = mix(LAKE_NIGHT_DARK[at + i], LAKE_NIGHT_GLOWING[at + i], shine, 5);
         u16 part = mix(dusk, night, nightfall, 5);
         if (stars < STAR_COLOURS) part = mix(part, STARLIGHT[stars * 3 + i], shineOf(stars), 5);
         parts[i] = (part + 16) >> 5;
@@ -680,11 +688,12 @@ static u16 mixColour(u16 number) {
 }
 
 // A colour is three numbers from 0 to 7 in one word: 0000 BBB0 GGG0 RRR0.
+// Red goes first and comes last, or a grey-blue would turn violet on the way.
 static u16 oneShadeCloser(u16 colour, u16 wanted) {
-    for (u16 one = 0x002; one <= 0x200; one <<= 4) {
-        const u16 primary = one * 7;
-        if ((colour ^ wanted) & primary) return (colour & primary) < (wanted & primary) ? colour + one : colour - one;
-    }
+    for (u16 one = 0x002; one <= 0x200; one <<= 4)
+        if ((colour & (one * 7)) > (wanted & (one * 7))) return colour - one;
+    for (u16 one = 0x200; one; one >>= 4)
+        if ((colour & (one * 7)) < (wanted & (one * 7))) return colour + one;
     return colour;
 }
 
