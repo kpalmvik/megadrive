@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, test } from "vitest";
 import { buildRom } from "../build.ts";
 import { Console } from "./console.ts";
 import { rocksInField } from "./pilot.ts";
-import { BLUE, CLIMAX_STARTS, fallingParcels, GREEN, hasPower, hatchIsNear, looseParcels, playUntil, RED, steer, towed, towedKinds, whereToCollect, whereToGo, withoutHatches, withoutRocks, withRopeOf, YELLOW } from "./play.ts";
+import { BLUE, CLIMAX_STARTS, fallingParcels, GREEN, hasPower, hatchIsNear, looseParcels, lost, playUntil, powerEnd, RED, steer, towed, towedKinds, whereToCollect, whereToGo, withoutHatches, withoutRocks, withRopeOf, YELLOW } from "./play.ts";
 
 const [LEFT, MIDDLE, RIGHT] = [44, 160, 268];
 const COLOURS = [RED, BLUE, YELLOW, GREEN];
@@ -76,13 +76,13 @@ describe("three blue", () => {
 
 describe("three red", () => {
   async function sweepOnFire(wait: number, kinds: number[]) {
-    const kept: number[] = [];
+    const kept: { count: number; burning: number }[] = [];
     const game = await start(wait, withoutHatches, withRopeOf(kinds));
     playUntil(game, () => isFieldOver(game), () => {
-      const [wasBurning, hits] = [hasPower(game, RED), game.u16("probeHitCount")];
-      if (wasBurning) sweep(game);
+      const [burning, hits] = [powerEnd(game, RED), game.u16("probeHitCount")];
+      if (burning > 0) sweep(game);
       else collect(game);
-      if (wasBurning && game.u16("probeHitCount") > hits) kept.push(towed(game));
+      if (burning > 0 && game.u16("probeHitCount") > hits) kept.push({ count: towed(game), burning });
     });
     expect(game.u16("probeBounceCount")).toBeGreaterThan(0);
     return kept;
@@ -90,14 +90,14 @@ describe("three red", () => {
 
   test("burn from the ship to the last of them, and only what hangs below can be cut off", async () => {
     const kept = await sweepOnFire(107, [BLUE, RED, RED, RED, GREEN, YELLOW, GREEN, YELLOW]);
-    expect(kept.filter((count) => count > 0 && count < 4)).toEqual([]);
-    expect(kept.filter((count) => count >= 4).length).toBeGreaterThan(0);
+    expect(kept.filter(({ count, burning }) => count > 0 && count < burning)).toEqual([]);
+    expect(kept.filter(({ count, burning }) => count >= burning).length).toBeGreaterThan(0);
   });
 
   test.each([101, 107])("don't protect the ship, after %i frames on the title screen", async (wait) => {
     const kept = await sweepOnFire(wait, [RED, RED, RED, RED, RED, RED, RED, RED]);
     expect(kept.length).toBeGreaterThan(0);
-    expect(kept.every((count) => count === 0)).toBe(true);
+    expect(kept.every(({ count }) => count === 0)).toBe(true);
   });
 });
 
@@ -134,23 +134,24 @@ describe("three green", () => {
   test("pull loose cargo closer, but only when there's room for it", async () => {
     const pulls = { withRoom: [] as number[], full: [] as number[] };
     game = await start(103, withoutHatches, withRopeOf([GREEN, GREEN, GREEN, RED, YELLOW, BLUE, RED, YELLOW]));
-    let before = looseParcels(game);
+    const keepAway = ({ x }: { x: number }) => flyTo(game, x > MIDDLE ? x - 50 : x + 50);
     playUntil(game, () => isFieldOver(game), () => {
-      const [wasPulling, wasFull, wasHit] = [hasPower(game, GREEN), towed(game) === FULL, game.u16("probeHitCount")];
-      if (wasPulling) sweep(game);
+      const before = looseParcels(game);
+      const [wasPulling, wasFull, lostBefore, frame] = [hasPower(game, GREEN), towed(game) === FULL, lost(game), game.u32("probeFrame")];
+      if (wasPulling && before.length > 0) keepAway(before[0]);
       else collect(game);
       const now = looseParcels(game);
-      if (wasPulling && hasPower(game, GREEN) && wasFull === (towed(game) === FULL) && game.u16("probeHitCount") === wasHit && now.length === before.length) {
-        now.forEach(({ x, speedX }, i) => {
-          const towardsShip = Math.sign(game.s16("probePlayerX") - x);
-          pulls[wasFull ? "full" : "withRoom"].push((x - before[i].x - speedX) * towardsShip);
-        });
-      }
-      before = now;
+      const isSamePlace = game.u32("probeFrame") > frame && lost(game) === lostBefore && now.length === before.length;
+      if (!wasPulling || !hasPower(game, GREEN) || wasFull !== (towed(game) === FULL) || !isSamePlace) return;
+      now.forEach(({ x, speedX }, i) => {
+        const distance = game.s16("probePlayerX") - before[i].x;
+        if (Math.abs(distance) > 25 && Math.abs(distance) < MAGNET_RANGE - 5) pulls[wasFull ? "full" : "withRoom"].push((x - before[i].x - speedX) * Math.sign(distance));
+      });
     });
-    expect(Math.max(...pulls.withRoom)).toBeCloseTo(1, 1);
-    expect(pulls.full.length).toBeGreaterThan(0);
-    expect(Math.max(...pulls.full)).toBeLessThan(0.9);
+    const median = (numbers: number[]) => numbers.sort((a, b) => a - b)[numbers.length >> 1];
+    expect(Math.min(pulls.withRoom.length, pulls.full.length)).toBeGreaterThan(20);
+    expect(median(pulls.withRoom)).toBeCloseTo(1, 1);
+    expect(median(pulls.full)).toBeCloseTo(0, 1);
   });
 });
 

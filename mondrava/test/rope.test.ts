@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, test } from "vitest";
 import { buildRom } from "../build.ts";
 import { Console } from "./console.ts";
-import { lost, playUntil, steer, towed, withFewParcels, withoutHatches, withoutPowers, withoutRocks } from "./play.ts";
+import { chaseParcel, lost, playUntil, steer, towed, towedKinds, withFewParcels, withoutHatches, withoutPowers, withoutRocks } from "./play.ts";
 
 const ROPE_LINK_LENGTH = 11;
 const SHIP_START_Y = 200;
@@ -57,11 +57,18 @@ describe("the rope", () => {
     expect(swingsThatCatch).not.toEqual([]);
   });
 
-  test("holds eight, and a ninth parcel knocks off the last one", () => {
+  test("holds eight, and a ninth parcel pushes out the oldest one, so the rest move up", () => {
     playUntil(game, () => towed(game) === 8);
-    const before = lost(game);
-    playUntil(game, () => lost(game) > before);
-    expect(lost(game)).toBe(before + 1);
-    expect(towed(game)).toBe(8);
+    for (let ninth = 0; ninth < 3; ninth++) {
+      const lostBefore = lost(game);
+      let before: number[] = [];
+      playUntil(game, () => lost(game) > lostBefore, () => {
+        before = towedKinds(game);
+        chaseParcel(game);
+      });
+      expect(lost(game)).toBe(lostBefore + 1);
+      expect(towed(game)).toBe(8);
+      expect(towedKinds(game).slice(0, 7)).toEqual(before.slice(1));
+    }
   });
 });

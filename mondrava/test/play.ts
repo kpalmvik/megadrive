@@ -24,7 +24,15 @@ export const withoutPowers = (source: string) => change(source, /\.hasPowers = T
 export const [RED, BLUE, YELLOW, GREEN] = [0, 1, 2, 3];
 
 export const withRopeOf = (kinds: number[]) => (source: string) =>
-  change(source, /tieToEnd\(rope, kind, catcher == SHIP\);/, `static const u16 kinds[TOWED_MAX] = { ${kinds} };\n    tieToEnd(rope, kinds[rope->count], catcher == SHIP);`);
+  change(
+    change(
+      change(source, /static void makeRoomForNinth\(/, `static const u16 kinds[TOWED_MAX] = { ${kinds} };\nstatic u16 rolledBy;\nstatic void makeRoomForNinth(`),
+      /takeOffRope\(rope, 0\);/,
+      "takeOffRope(rope, 0);\n    rolledBy++;",
+    ),
+    /tieToEnd\(rope, kind, catcher == SHIP\);/,
+    "if (rope->count == 0) rolledBy = 0;\n    tieToEnd(rope, kinds[(rolledBy + rope->count) % TOWED_MAX], catcher == SHIP);",
+  );
 
 export const catchingNothing = (source: string) =>
   change(source, /if \(isWithinReach\(ship, x, y, SHIP_REACH \+ extraReach\)\) return SHIP;/, "return NOBODY;");
@@ -125,7 +133,8 @@ export function whereToCollect(game: Console) {
   return closest?.x ?? shipX;
 }
 
-export function hasPower(game: Console, kind: number) {
+export function powerEnd(game: Console, kind: number) {
   const [powerBytes, endOffset] = [4, 2];
-  return game.behindPointer("probePowers", 4 * powerBytes).readUInt16BE(kind * powerBytes + endOffset) > 0;
+  return game.behindPointer("probePowers", 4 * powerBytes).readUInt16BE(kind * powerBytes + endOffset);
 }
+export const hasPower = (game: Console, kind: number) => powerEnd(game, kind) > 0;

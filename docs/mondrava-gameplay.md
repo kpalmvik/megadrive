@@ -99,7 +99,7 @@ If saving is too easy, lower `POP_SPEED`. If too much comes back by itself, rais
 
 ### Powers
 
-*New.* Three parcels of the same colour in a row, anywhere on the rope, give the ship a power. You have it from the moment you catch the third one, and for as long as three of them hang together. A cut, a hatch or a ninth parcel can take it away. A gleam runs down the ones that give it.
+*New.* Three parcels of the same colour in a row, anywhere on the rope, give the ship a power. You have it from the moment you catch the third one, and for as long as three of them hang together. A cut, a hatch or a ninth parcel can take it away. A gleam runs down the ones that give it. On a full rope, a new three lasts for about five more catches, until the first of them is pushed out.
 
 **Built on the first flight, all four at once, and not playtested yet.** The ground rules are the owner's:
 
@@ -126,14 +126,14 @@ This replaces two power-ups in bubbles, a shield and a chain, that fell past now
 These are suggestions until we've tried them:
 
 - Only the ship and the last parcel on the rope catch things, not the ones in between.
-- A ninth parcel knocks off the last one, where you can see it.
+- A ninth parcel pushes out the oldest one, next to the ship, and the rest move up. It used to knock off the last one, and then nothing else on a full rope ever changed. A new three in a row was only possible if parcels six and seven already matched, so most full ropes were stuck until a rock or a hatch made room. The owner noticed: "you either have to cut or lose everything", and cutting is hard.
 - Each flight starts with an empty rope, before the hangar falls apart.
 
 ## What players discover
 
 Nothing in the game explains these. They follow from the rules.
 
-- What you catch first hangs closest to the ship, where it's safest.
+- What you catch first hangs closest to the ship, where it's safest from rocks. But when the rope is full, it's also the first to go.
 - A long rope is hit more often. It also pushes the ship up the screen, so you see 0.9 seconds ahead instead of 1.7.
 - The end of the rope catches things too, so you can swing it at something you just missed.
 - Rocks are also scissors. You can swing junk into one to get rid of it.
@@ -239,7 +239,7 @@ The owner decides whether a step passes. It also helps to hand the controller to
 This is what the first playtest was about. Of the new ideas, [shifting asteroids](#shifting-asteroids), [drop-offs along the way](#drop-offs-along-the-way) and [powers](#powers) have been added since, and only on the first flight. That flight has no order either: up to three parcels fall at a time, and the hangar throws fewer than before, so that the rope isn't full before you reach space.
 
 - **The launch,** in time with the drums and different each time. Whatever you touch in the tunnel sticks to the rope.
-- **The rope,** with up to eight parcels, heavy and slow to swing. The ship and the end of the rope catch. What the ship catches slides down the rope and bumps the others. A ninth parcel knocks off the last one.
+- **The rope,** with up to eight parcels, heavy and slow to swing. The ship and the end of the rope catch. What the ship catches slides down the rope and bumps the others. A ninth parcel pushes out the oldest one.
 - **The ship,** a worn-out freighter mended with whatever was lying around. It looks 16 pixels wide, but only the 8x8 in the middle can be hit.
 - **The band.** The arpeggios and hi-hats get louder with every parcel on the rope.
 - **The parcels,** in all four colours. A stray one falls past now and then.

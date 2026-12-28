@@ -2257,24 +2257,27 @@ static void removeLost(LostCargo* lost, u16 number)
 #define SHOVE_SPEED FIX32(1.5)
 #define POP_SPEED FIX32(1.5)
 
+static void loseParcel(LostCargo* lost, const TowedParcel* parcel, bool isTiedToPrevious, fix32 knockSpeed)
+{
+    if (lost->count == LOST_MAX) removeLost(lost, 0);
+    TowedParcel* loose = &lost->parcels[lost->count];
+    *loose = *parcel;
+    loose->slideFramesLeft = 0;
+    if (lost->canBeSaved)
+    {
+        loose->speedX += knockSpeed > 0 ? SHOVE_SPEED : -SHOVE_SPEED;
+        loose->speedY -= POP_SPEED;
+    }
+    lost->isTiedToPrevious[lost->count] = isTiedToPrevious;
+    lost->count++;
+    lost->framesUntilCatch = FRAMES_BEFORE_SAVING;
+}
+
 static void loseCargo(Rope* rope, LostCargo* lost, u16 parcelsLeft, fix32 knockSpeed)
 {
     if (parcelsLeft == rope->count) return;
     rope->parcels[parcelsLeft].speedX += knockSpeed;
-    lost->framesUntilCatch = FRAMES_BEFORE_SAVING;
-    for (u16 i = parcelsLeft; i < rope->count; i++)
-    {
-        if (lost->count == LOST_MAX) removeLost(lost, 0);
-        lost->parcels[lost->count] = rope->parcels[i];
-        lost->parcels[lost->count].slideFramesLeft = 0;
-        if (lost->canBeSaved)
-        {
-            lost->parcels[lost->count].speedX += knockSpeed > 0 ? SHOVE_SPEED : -SHOVE_SPEED;
-            lost->parcels[lost->count].speedY -= POP_SPEED;
-        }
-        lost->isTiedToPrevious[lost->count] = i > parcelsLeft;
-        lost->count++;
-    }
+    for (u16 i = parcelsLeft; i < rope->count; i++) loseParcel(lost, &rope->parcels[i], i > parcelsLeft, knockSpeed);
     rope->count = parcelsLeft;
 }
 
@@ -2284,14 +2287,26 @@ static void cutRope(Rope* rope, LostCargo* lost, const Hit* hit)
     loseCargo(rope, lost, hit->parcelsLeft, isHitFromTheLeft ? KNOCK_SPEED : -KNOCK_SPEED);
 }
 
-// There's only room for eight, so a ninth parcel knocks off the last one.
+// There's only room for eight, so a ninth parcel pushes out the oldest one, next to the ship. If it
+// pushed out the newest one instead, the rest of a full rope would never change.
+static void makeRoomForNinth(Rope* rope, LostCargo* lost)
+{
+    if (countCargo(rope, 0) < rope->count)
+    {
+        closeOneGap(rope);
+        return;
+    }
+    fix32 knockSpeed = randomBelow(2) ? KNOCK_SPEED : -KNOCK_SPEED;
+    TowedParcel oldest = rope->parcels[0];
+    oldest.speedX += knockSpeed;
+    loseParcel(lost, &oldest, FALSE, knockSpeed);
+    takeOffRope(rope, 0);
+    probeLostCount++;
+}
+
 static void collect(Rope* rope, LostCargo* lost, u16 kind, Catcher catcher)
 {
-    if (rope->count == TOWED_MAX)
-    {
-        probeLostCount += countCargo(rope, TOWED_MAX - 1);
-        loseCargo(rope, lost, TOWED_MAX - 1, randomBelow(2) ? KNOCK_SPEED : -KNOCK_SPEED);
-    }
+    if (rope->count == TOWED_MAX) makeRoomForNinth(rope, lost);
     tieToEnd(rope, kind, catcher == SHIP);
     playCatchSound();
 }
