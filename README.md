@@ -14,7 +14,7 @@ There is one game, the beginning and end of another, and one tech demo.
 
 **[Tarn](tarn/)** is a quiet journey by rowing boat. The lake is dark when you set out. The water glows as you find your pace, an even pace brings out music and stars, and what sleeps by the lake wakes up as you pass. Home is on the other side, a few minutes away.
 
-![A rowing boat with a hooded rower by a jetty at night. The forest and the moon are upside down in the dark water, and far away is a tiny lit window](tarn/title.png)
+![A rowing boat with a hooded rower by a jetty at night. The forest and the moon are upside down in the dark water](tarn/title.png)
 
 ![The same lake further on, now a deep blue and full of stars. A swirl glows behind the boat, and the windows of a house by the shore are lit](tarn/screenshot.png)
 

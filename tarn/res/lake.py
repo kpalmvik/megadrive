@@ -245,17 +245,6 @@ def cabin():
     return canvas.rows
 
 
-FAR_WINDOWS = ((2, 2), (4, 4), (7, 7))
-
-
-def far_window(size):
-    """The same window from far away, in the corner of its tile."""
-    canvas = Canvas(8, 8)
-    width, height = FAR_WINDOWS[size]
-    canvas.box(0, 0, width, height, LIT_WINDOW)
-    return canvas.rows
-
-
 def near_water():
     """What floats close to the boat. Sparse, so most of it is empty tiles."""
     canvas = Canvas(NEAR_COLUMNS * 8, (WATER_ROWS - NEAR_ROW) * 8)

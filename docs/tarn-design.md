@@ -262,6 +262,10 @@ So **the first half gives, and the second half takes away:**
 
 Kristofer turned down a current that would carry a tired rower home. If you stop on the way, the boat waits.
 
+### What the eleventh playtest changed
+
+- **The window at home isn't visible from the start any more.** “A yellow pixel was stuck at the far end of the screen.” The lake is seen from the side, so what lies ahead of the boat is outside the picture, and there is no natural place to show it. The cabin now slides into view like everything else.
+
 ### Trying it on people
 
 Build with `npm run build` in `tarn/`, hand over `tarn.html` and say nothing. Watch whether they row on after the first stroke, and whether they stop at the pond or only happen to rest there.
