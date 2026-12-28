@@ -498,13 +498,14 @@ static s16 onScreen(s16 x) {
 
 // ---- What sleeps by the lake ----
 
-// When you come near and rest your oars, it wakes up.
+// When you come near at an even pace, or rest your oars there, it wakes up. If you hurry, it sleeps on.
 typedef enum { LILIES, HOUSE, FIREFLIES, SWANS, PLACES } Place;
 static const s16 places[] = {LILY_POND, HOUSE_BY_THE_WATER, DEER_BY_THE_WATER, SWANS_ON_THE_LAKE};
 #define ONE_BY_ONE SECONDS(0.5)
 #define IN_A_GROUP 7
 #define NEARBY 45
 #define ARRIVED SECONDS(1.3)
+#define IS_CALM 2 // harmony
 #define WAKING SECONDS(5)
 
 static u16 waking; // time left
@@ -536,13 +537,17 @@ static bool isNear(s16 place) {
     return abs(place - pixel(you.x)) < NEARBY;
 }
 
+static bool areYouCalm(void) {
+    return harmony >= IS_CALM || you.rest > ARRIVED;
+}
+
 static void wakeWhatIsNear(void) {
     if (waking) {
         wakeUp(wakingPlace);
         return;
     }
     for (u16 which = 0; which < PLACES; which++)
-        if (!isAwake[which] && isNear(places[which]) && you.rest > ARRIVED) beginToWake(which);
+        if (!isAwake[which] && isNear(places[which]) && areYouCalm()) beginToWake(which);
 }
 
 // ---- Water ----

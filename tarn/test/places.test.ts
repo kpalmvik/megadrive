@@ -48,3 +48,13 @@ test("two swans sleep until you rest beside them, and then they swim along for a
   rower.wait(5);
   expect(Math.abs(feathers(rower).middle - resting)).toBeLessThan(4);
 });
+
+async function wokenBy(stroke: number) {
+  const rower = await rowerAt(84);
+  while (rower.x < 1000) rower.stroke(right, stroke);
+  return awake(rower);
+}
+
+test("what you pass at an even pace wakes up without a rest, and sleeps on if you hurry", async () => {
+  expect(await Promise.all([wokenBy(2), wokenBy(2.7), wokenBy(1)])).toEqual([2, 2, 0]);
+});
