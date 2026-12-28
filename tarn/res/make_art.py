@@ -58,6 +58,7 @@ picture(tiles, "BANK", lake.bank())
 picture(tiles, "NEAR_WATER", lake.near_water())
 picture(tiles, "LAKE_SKY", lake.reflected_sky())
 CABIN = lake.cabin()
+sprites(tiles, numbered("FAR_WINDOW", [lake.far_window(size) for size in range(3)]))
 sprites(tiles, {"JETTY": boat.jetty(), "CABIN": [row[:32] for row in CABIN[:32]], "CABIN_RIGHT": [row[32:] for row in CABIN[:32]],
                 "CABIN_LOW": [row[:32] for row in CABIN[32:]], "CABIN_LOW_RIGHT": [row[32:] for row in CABIN[32:]]}
         | numbered("SWIRL", [light.swirl(i) for i in range(4)]) | numbered("RIPPLE", [light.ripple(i) for i in range(3)])

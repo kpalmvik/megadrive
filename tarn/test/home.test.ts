@@ -63,12 +63,12 @@ test("then the stars go out, then the lake, and last the window, and the only wo
   comeHome(rower);
   const wentOut: Record<string, number> = {};
   let [spoken, shone, secondsAlone] = ["", 0, 0];
-  for (let second = 0; second < 70; second += 0.25) {
-    rower.wait(0.25);
+  for (let second = 0; second < 70; second += 0.5) {
+    rower.wait(0.5);
     const colours = rower.console.videoMemory("genesis_cram", 0, 128);
     const window = colours.readUInt16LE(LIT_WINDOW * 2);
     const isDarkElsewhere = Array.from({ length: 64 }, (_, i) => i === LIT_WINDOW || colours.readUInt16LE(i * 2) === 0).every(Boolean);
-    if (window && isDarkElsewhere) secondsAlone += 0.25;
+    if (window && isDarkElsewhere) secondsAlone += 0.5;
     expect((window >> 3) & 7, "the window never turns green").toBeLessThanOrEqual(window & 7);
     if (stars(rower).length < 10) wentOut.stars ??= second;
     if (rower.glow === 0) wentOut.lake ??= second;

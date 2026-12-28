@@ -1014,6 +1014,25 @@ static void drawCabin(void) {
     addSprite(x + 32, y + 32, SPRITE_SIZE(4, 2), attributes + CABIN_LOW_RIGHT_TILE);
 }
 
+// From the first jetty you can see a lit window far ahead. It follows the rule of perspective: how far below the
+// horizon something lies is one divided by the distance. So it stays by the horizon almost all the way, and only
+// comes closer at the end, when the cabin slides into the picture and takes over.
+#define FAR_WINDOW_X 300 // on the screen
+#define WINDOW_X (CABIN_X + 15)
+#define WINDOW_Y (CABIN_Y + 29)
+#define MEETS_AT (WINDOW_X - FAR_WINDOW_X + YOUR_PLACE) // where you are when it reaches the cabin's window
+#define FAR_WINDOW_Y (WATERLINE + 3)
+#define PERSPECTIVE 120 // the distance where it's halfway down
+
+static void drawTheWindowFarAhead(void) {
+    static const u16 pictures[] = {FAR_WINDOW_0_TILE, FAR_WINDOW_1_TILE, FAR_WINDOW_2_TILE};
+    const s16 distance = MEETS_AT - pixel(you.x);
+    if (distance <= 0) return;
+    const u16 nearness = divu(PERSPECTIVE * 64, distance + PERSPECTIVE); // 0-64
+    const s16 y = FAR_WINDOW_Y + ((s16)nearness * (WINDOW_Y - FAR_WINDOW_Y) >> 6);
+    addSprite(FAR_WINDOW_X, y, SPRITE_SIZE(1, 1), TILE_ATTR(MIST, FALSE, FALSE, FALSE) + pictures[nearness < 12 ? 0 : nearness < 32 ? 1 : 2]);
+}
+
 // The first sprites are in front.
 static void drawSprites(void) {
     spriteCount = 0;
@@ -1021,6 +1040,7 @@ static void drawSprites(void) {
     drawBoat(x, y);
     drawJetties();
     drawCabin();
+    drawTheWindowFarAhead();
     drawLilies();
     drawFireflies();
     drawSwans();
