@@ -5,9 +5,9 @@ const D = 2;
 const FILL = 0x80;
 const source = readFileSync(new URL("../main.c", import.meta.url), "utf8");
 const table = source.match(/static const Bar song\[.*?\] = \{\n(.*?)\n\};/s)?.[1] ?? "";
-const bars = [...table.matchAll(/^\s*\{(\d+), \{(\d+), (\d+)\}, \{(.*?)\}, (\d+)\}/gm)].map(([, bass, low, high, notes, call]) => {
+const bars = [...table.matchAll(/^\s*\{(\d+), \{(\d+), (\d+)\}, \{(.*?)\}\}/gm)].map(([, bass, low, high, notes]) => {
   const all = notes.split(",").map((note) => ({ pitch: Number.parseInt(note, 10), isFill: note.includes("FILL") }));
-  return { bass: Number(bass), pad: [Number(low), Number(high)], call: Number(call), all, tune: all.filter(({ pitch, isFill }) => pitch && !isFill).map(({ pitch }) => pitch) };
+  return { bass: Number(bass), pad: [Number(low), Number(high)], all, tune: all.filter(({ pitch, isFill }) => pitch && !isFill).map(({ pitch }) => pitch) };
 });
 const pulls = bars.map(({ all }) => all[0].pitch);
 const leaps = (notes: number[]) => notes.slice(1).map((note, i) => Math.abs(note - notes[i]));
@@ -33,7 +33,7 @@ const isATriad = (notes: number[]) =>
     [3, 4].some((third) => notes.every((note) => [0, third, 7].includes((note - root + 12) % 12))),
   );
 
-test("the deep note, the chord, the note you pull, the accompaniment and the light's call always make one chord", () => {
-  for (const { bass, pad, all, call } of bars)
-    expect(isATriad([bass, ...pad, all[0].pitch, call, ...all.filter(({ isFill }) => isFill).map(({ pitch }) => pitch)])).toBe(true);
+test("the deep note, the chord, the note you pull, and the accompaniment always make one chord", () => {
+  for (const { bass, pad, all } of bars)
+    expect(isATriad([bass, ...pad, all[0].pitch, ...all.filter(({ isFill }) => isFill).map(({ pitch }) => pitch)])).toBe(true);
 });

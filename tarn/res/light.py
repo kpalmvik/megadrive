@@ -1,22 +1,9 @@
-"""What glows or wakes up on the lake: the light, the swirls behind the oars, the lilies, the fireflies and the swans."""
+"""What glows or wakes up on the lake: the swirls behind the oars, the lilies, the fireflies and the swans."""
 
 import math
 
 from boat import COAT_BAND, FEATHER, FEATHER_SHADE, FLAME, GLOW, HOOD, OUTLINE, RING, RING_FAINT, SKIN
 from canvas import Canvas
-from lake import dither
-
-
-def wisp(size):
-    canvas = Canvas(16, 16)
-    for y in range(16):
-        for x in range(16):
-            distance = math.hypot(x - 7.5, y - 7.5) / size
-            if distance < 0.42:
-                canvas.dot(x, y, FLAME)
-            elif distance < 0.62 or 1.25 * (1 - distance) > dither(x, y):
-                canvas.dot(x, y, GLOW)
-    return canvas.rows
 
 
 def swirl(age):

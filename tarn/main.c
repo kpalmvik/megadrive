@@ -160,24 +160,22 @@ typedef struct {
     u8 deep;
     u8 chord[2];
     u8 notes[4]; // when you pull, on the way, when you reach forward, and on the way
-    u8 call;     // the light's note
 } Bar;
 #define BARS 8
 static const Bar song[BARS] = {
-    {41, {53, 57}, {69, 70, 72, 69}, 77},               // F
-    {45, {53, 57}, {72, 65 | FILL, 72, 65 | FILL}, 77}, // F, over its third
-    {46, {53, 62}, {74, 76, 77, 74}, 77},               // B flat, and the highest note
-    {48, {52, 64}, {72, 67 | FILL, 72, 70}, 76},        // C
-    {41, {53, 60}, {69, 69, 72, 69}, 77},               // F
-    {46, {50, 58}, {67, 58 | FILL, 62, 58 | FILL}, 74}, // G minor, over its third
-    {45, {52, 61}, {64, 64, 57, 61}, 76},               // A, which wants to go home
-    {38, {53, 57}, {62, 57 | FILL, 62, SILENT}, 74},    // D minor, which is home
+    {41, {53, 57}, {69, 70, 72, 69}},               // F
+    {45, {53, 57}, {72, 65 | FILL, 72, 65 | FILL}}, // F, over its third
+    {46, {53, 62}, {74, 76, 77, 74}},               // B flat, and the highest note
+    {48, {52, 64}, {72, 67 | FILL, 72, 70}},        // C
+    {41, {53, 60}, {69, 69, 72, 69}},               // F
+    {46, {50, 58}, {67, 58 | FILL, 62, 58 | FILL}}, // G minor, over its third
+    {45, {52, 61}, {64, 64, 57, 61}},               // A, which wants to go home
+    {38, {53, 57}, {62, 57 | FILL, 62, SILENT}},    // D minor, which is home
 };
 #define HOME (&song[BARS - 1])
 static const Bar *bar = HOME;
 static bool isAtRest = TRUE; // the song has come home, and starts over with the next stroke
 static u16 lastNote;
-static bool lightWantsToCall;
 
 typedef enum { PULL_BEGINS, ON_THE_WAY_BACK, REACH_BEGINS, ON_THE_WAY_FORWARD } Moment;
 #define FILLS_FROM 5
@@ -190,7 +188,6 @@ typedef enum { PULL_BEGINS, ON_THE_WAY_BACK, REACH_BEGINS, ON_THE_WAY_FORWARD } 
 #define CHORD_VOLUME 24
 #define FILL_VOLUME 16
 #define OCTAVE_VOLUME 24
-#define CALL_VOLUME 12
 
 static void playTune(u16 note, u16 quieter) {
     static Voice voice;
@@ -234,9 +231,6 @@ static void playMusicBox(Moment moment) {
         playNote(DEEP, bar->deep, DEEP_VOLUME);
         if (harmony >= CHORDS_FROM) playChord(CHORD_VOLUME);
     }
-    const bool callsNow = moment == REACH_BEGINS && lightWantsToCall;
-    if (callsNow) playNote(SPARKLE, bar->call, CALL_VOLUME);
-    lightWantsToCall = lightWantsToCall && !callsNow;
     if (note == SILENT || harmony < (isFill ? FILLS_FROM : heardFrom[moment])) return;
     if (isFill) {
         playNote(SPARKLE, note, FILL_VOLUME);
@@ -244,7 +238,7 @@ static void playMusicBox(Moment moment) {
     }
     playTune(note, volumes[moment]);
     const bool isOnTheBeat = moment == PULL_BEGINS || moment == REACH_BEGINS;
-    if (isOnTheBeat && !callsNow && harmony >= OCTAVE_FROM && note <= HIGHEST_WITH_OCTAVE) playNote(SPARKLE, note + 12, OCTAVE_VOLUME);
+    if (isOnTheBeat && harmony >= OCTAVE_FROM && note <= HIGHEST_WITH_OCTAVE) playNote(SPARKLE, note + 12, OCTAVE_VOLUME);
 }
 
 // The other sound chip makes noise, which is what water sounds like. 15 is silent.
@@ -296,12 +290,6 @@ typedef struct {
 } Boat;
 
 typedef struct {
-    s32 x;
-    s32 y;
-    u16 sinceItCalled;
-} Light;
-
-typedef struct {
     s16 x;
     s16 y;
     u16 age;
@@ -317,7 +305,6 @@ typedef struct {
 
 static u16 tick;
 static Boat you;
-static Light light;
 static s16 yourDrift;
 static u16 yourSpeed;
 static u16 glow;
@@ -338,8 +325,6 @@ u16 probeSpeed;
 u16 probeHarmony;
 u16 probeGlow;
 u16 probeAwake;
-u16 probeLead;
-u16 probeLightX;
 u16 probeLateFrames;
 
 static inline s16 pixel(s32 position) {
@@ -465,6 +450,14 @@ static bool hasRowed;
 #define HELP_PULLS_FROM SECONDS(0.7)
 #define HELP_PULLS_TO SECONDS(1.95)
 static u16 helping = HELP;
+#define SHOWS_HOW SECONDS(5)
+
+static void helpWhoeverOnlyWaits(void) {
+    static u16 waited;
+    if (hasRowed || waited >= SHOWS_HOW) return;
+    waited += tick;
+    if (waited >= SHOWS_HOW) helping = 0;
+}
 
 static void listenToThePad(void) {
     static u16 previous;
@@ -493,7 +486,6 @@ static void comeRound(void) {
     if (you.x < PIXELS(LAP)) return;
     hasComeRound = TRUE;
     you.x -= PIXELS(LAP);
-    light.x -= PIXELS(LAP);
     for (u16 i = 0; i < SWIRLS; i++) swirls[i].x -= LAP;
     firstNearColumn -= LAP / 8;
     firstBankColumn -= LAP / 16;
@@ -504,42 +496,20 @@ static s16 onScreen(s16 x) {
     return distance < -LAP / 2 ? distance + LAP : distance;
 }
 
-// ---- The light ----
+// ---- What sleeps by the lake ----
 
-// It waits at places where something sleeps. When you come and rest your oars there, it wakes up.
+// When you come near and rest your oars, it wakes up.
 typedef enum { LILIES, HOUSE, FIREFLIES, SWANS, PLACES } Place;
 static const s16 places[] = {LILY_POND, HOUSE_BY_THE_WATER, DEER_BY_THE_WATER, SWANS_ON_THE_LAKE};
 #define ONE_BY_ONE SECONDS(0.5)
 #define IN_A_GROUP 7
 #define NEARBY 45
-#define TOO_FAR_PAST 80
 #define ARRIVED SECONDS(1.3)
 #define WAKING SECONDS(5)
-#define FARTHEST_LEAD 150 // or it would leave the picture
-#define LIGHT_START_LEAD 60
-#define LIGHT_Y 142
-
-#define COMES_CLOSE 36
-#define TURNS_BACK 112
-#define INVITATION SECONDS(7)
-#define SHOWS_HOW SECONDS(9)
 
 static u16 waking; // time left
 static u16 wakingPlace;
 static bool isAwake[PLACES];
-
-// Before the first stroke, it comes up to you, turns back and waits. If that isn't enough, the oars show you.
-static s16 invite(void) {
-    static u16 waited, step;
-    const bool wasClose = step < INVITATION / 2;
-    step = step + tick >= INVITATION ? 0 : step + tick;
-    const bool isClose = step < INVITATION / 2;
-    if (isClose != wasClose) playNote(SPARKLE, isClose ? 69 : 74, SOFTLY);
-    const bool hadShown = waited >= SHOWS_HOW;
-    waited = min(waited + tick, SHOWS_HOW);
-    if (waited == SHOWS_HOW && !hadShown) helping = 0;
-    return isClose ? COMES_CLOSE : TURNS_BACK;
-}
 
 static void wakeUp(u16 which) {
     // Each lily and each firefly has a note.
@@ -559,57 +529,20 @@ static void beginToWake(u16 which) {
     awake++;
     if (which != HOUSE && which != SWANS) return;
     playChord(SOFTLY);
-    playNote(SPARKLE, bar->call, SOFTLY);
+    playNote(SPARKLE, noteOfTheChord(4), SOFTLY);
 }
 
-// A place you have rowed past is a whole lap away.
-static s16 distanceTo(s16 place) {
-    const s16 distance = place - pixel(you.x);
-    return distance < -TOO_FAR_PAST ? distance + LAP : distance;
+static bool isNear(s16 place) {
+    return abs(place - pixel(you.x)) < NEARBY;
 }
 
-static u16 nextPlace(void) {
-    u16 nearest = PLACES;
-    for (u16 i = 0; i < PLACES; i++)
-        if (!isAwake[i] && (nearest == PLACES || distanceTo(places[i]) < distanceTo(places[nearest]))) nearest = i;
-    return nearest;
-}
-
-#define ON_THE_JETTY 30
-
-static bool isHome(void) {
-    return hasComeRound && you.rest > ARRIVED && abs(pixel(you.x) - ON_THE_JETTY) < 110;
-}
-
-static s16 howFarAheadTheLightWantsToBe(void) {
-    if (!hasRowed) return invite();
-    if (isHome()) return ON_THE_JETTY - pixel(you.x);
+static void wakeWhatIsNear(void) {
     if (waking) {
         wakeUp(wakingPlace);
-        return max(distanceTo(places[wakingPlace]), 0) + 40;
+        return;
     }
-    const u16 next = nextPlace();
-    if (next == PLACES) return FARTHEST_LEAD;
-    const s16 distance = distanceTo(places[next]);
-    if (abs(distance) < NEARBY && you.rest > ARRIVED) beginToWake(next);
-    return min(distance + 20, FARTHEST_LEAD);
-}
-
-static void moveTheLight(void) {
-    static const s8 bob[16] = {0, 1, 2, 3, 3, 3, 2, 1, 0, -1, -2, -3, -3, -3, -2, -1};
-    light.x += (you.x + PIXELS(howFarAheadTheLightWantsToBe()) - light.x) >> 5;
-    light.y = PIXELS(LIGHT_Y + bob[(probeFrame >> 3) & 15]);
-    light.sinceItCalled = min(light.sinceItCalled + tick, SECONDS(5));
-    const bool isCalling = hasRowed && !waking && nextPlace() < PLACES;
-    if (!isCalling || light.sinceItCalled < SECONDS(5)) return;
-    light.sinceItCalled = 0;
-    // While you row, it waits for the song to make room.
-    if (isAtRest) playNote(SPARKLE, bar->call, CALL_VOLUME);
-    else lightWantsToCall = TRUE;
-}
-
-static s16 lightX(void) {
-    return pixel(light.x) - camera;
+    for (u16 which = 0; which < PLACES; which++)
+        if (!isAwake[which] && isNear(places[which]) && you.rest > ARRIVED) beginToWake(which);
 }
 
 // ---- Water ----
@@ -911,14 +844,6 @@ static void drawSwirls(void) {
     }
 }
 
-static void drawTheLight(void) {
-    static const u16 streaks[] = {STREAK_0_TILE, STREAK_1_TILE};
-    const s16 x = lightX() - 8, y = pixel(light.y);
-    const u16 flicker = (probeFrame >> 4) & 1;
-    addSprite(x, y - 8, SPRITE_SIZE(2, 2), TILE_ATTR(THINGS, FALSE, FALSE, FALSE) + (flicker || waking ? WISP_1_TILE : WISP_0_TILE));
-    addSprite(x, LIGHT_Y + 12, SPRITE_SIZE(2, 4), TILE_ATTR(REFLECTIONS, FALSE, FALSE, FALSE) + streaks[flicker]);
-}
-
 // They open one after the other, from the middle of the pond and outwards.
 static void drawLilies(void) {
     static const u16 pictures[] = {LILY_0_TILE, LILY_1_TILE, LILY_2_TILE};
@@ -970,7 +895,6 @@ static void drawJetty(void) {
 static void drawSprites(void) {
     spriteCount = 0;
     const s16 x = pixel(you.x) - camera, y = pixel(you.y);
-    drawTheLight();
     drawBoat(x, y);
     drawJetty();
     drawLilies();
@@ -994,7 +918,6 @@ static void setUp(void) {
     tuneInstruments();
     you = (Boat){PIXELS(START_X), PIXELS(START_Y), GLIDE, FULL_SWEEP / 2, FALSE};
     pullEnded = FULL_SWEEP;
-    light = (Light){you.x + PIXELS(LIGHT_START_LEAD), PIXELS(LIGHT_Y), 0};
     drawLake();
     followYou();
     mixAllColours();
@@ -1013,11 +936,12 @@ int main(bool hard) {
     SYS_doVBlankProcess();
     u32 lastFrame = vtimer;
     while (TRUE) {
+        helpWhoeverOnlyWaits();
         listenToThePad();
         glide();
         listenForAPause();
         comeRound();
-        moveTheLight();
+        wakeWhatIsNear();
         letTheNightFall();
         followYou();
         lightTheLake();
@@ -1037,8 +961,6 @@ int main(bool hard) {
         probeHarmony = harmony;
         probeGlow = glow;
         probeAwake = awake;
-        probeLead = pixel(light.x) - pixel(you.x);
-        probeLightX = lightX();
         probeLateFrames += vtimer - lastFrame - 1;
         lastFrame = vtimer;
     }

@@ -47,9 +47,4 @@ export class Rower {
   get glow() {
     return this.console.u16("probeGlow");
   }
-
-  /** How far ahead of the boat the light is. */
-  get lead() {
-    return (this.console.u16("probeLead") << 16) >> 16; // it can be behind you
-  }
 }

@@ -10,20 +10,10 @@ beforeAll(async () => {
   game = await buildRom();
 });
 
-test("when you do nothing, the light comes close and turns back, again and again", async () => {
-  const rower = await newRower();
-  const leads = Array.from({ length: 70 }, () => {
-    rower.wait(0.1);
-    return rower.lead;
-  });
-  expect(Math.min(...leads)).toBeLessThan(50);
-  expect(Math.max(...leads)).toBeGreaterThan(90);
-});
-
-test("if nobody presses anything, the oars show how it's done, once", async () => {
+test("if nobody presses anything, the oars soon show how it's done, once", async () => {
   const rower = await newRower();
   const start = rower.x;
-  rower.wait(7);
+  rower.wait(4);
   expect(rower.x).toBe(start);
   rower.wait(10);
   const shown = rower.x;

@@ -4,7 +4,6 @@ import { Console } from "./console.ts";
 import { right, Rower } from "./rower.ts";
 import { fullestLine } from "./sprites.ts";
 
-const LAP = 4096;
 const FIREFLIES = 7;
 const FEATHER = "6,6,7";
 const rowerAt = async (x: number) =>
@@ -48,16 +47,4 @@ test("two swans sleep until you rest beside them, and then they swim along for a
   const resting = feathers(rower).middle;
   rower.wait(5);
   expect(Math.abs(feathers(rower).middle - resting)).toBeLessThan(4);
-});
-
-test("when you have come round, the light settles by the jetty for as long as you rest there", async () => {
-  const rower = await rowerAt(LAP - 60);
-  while (rower.x > LAP / 2) rower.stroke(right, 3);
-  rower.wait(12);
-  expect(rower.x).toBeLessThan(140);
-  const settled = rower.x + rower.lead;
-  expect(settled).toBeGreaterThan(0);
-  expect(settled).toBeLessThan(64);
-  for (let i = 0; i < 4; i++) rower.stroke(right, 3);
-  expect(rower.x + rower.lead).toBeGreaterThan(200);
 });

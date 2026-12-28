@@ -53,12 +53,11 @@ constant("BOAT_TILES", rowing[1] - rowing[0])
 for name, oars in zip(("NEAR_OAR", "FAR_OAR"), boat.oars()):
     constant(f"{name}_TILE", [tiles.add_sprite(rows) for rows in oars][0])
 constant("OAR_POSITIONS", len(boat.SWEEP))
-sprites(tiles, numbered("STREAK", [boat.lantern_streak(i) for i in range(3)]))
 
 picture(tiles, "BANK", lake.bank())
 picture(tiles, "NEAR_WATER", lake.near_water())
 picture(tiles, "LAKE_SKY", lake.reflected_sky())
-sprites(tiles, {"JETTY": boat.jetty()} | numbered("WISP", [light.wisp(size) for size in (6.5, 8)])
+sprites(tiles, {"JETTY": boat.jetty()}
         | numbered("SWIRL", [light.swirl(i) for i in range(4)]) | numbered("RIPPLE", [light.ripple(i) for i in range(3)])
         | numbered("LILY", light.lilies())
         | numbered("FIREFLY", [light.firefly(i) for i in range(2)]) | {"SWAN_ASLEEP": light.swan(False), "SWAN_AWAKE": light.swan(True)})

@@ -44,7 +44,6 @@ test("the oars play a note over a bass at first, and a whole arrangement when yo
     rower.console.play(130, left);
     return rower.console.u16("probeNotes") - before;
   };
-  // The waiting light may call once in the meantime.
-  expect(await notesDuringAStroke(game)).toBeLessThanOrEqual(3);
+  expect(await notesDuringAStroke(game)).toBeLessThanOrEqual(2);
   expect(await notesDuringAStroke(harmonious)).toBeGreaterThanOrEqual(8);
 });

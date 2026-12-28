@@ -34,7 +34,6 @@ test("the lake is round: row on, and you come back to the jetty without a seam",
   expect(farthest).toBeLessThan(8);
   expect(rower.x).toBeLessThan(80);
   expect(shore(rower)).toBe(shore(await rowerFrom(rower.x)));
-  expect(rower.console.u16("probeLightX")).toBeLessThan(320);
   expect(rower.console.u16("probeLateFrames")).toBe(0);
 });
 

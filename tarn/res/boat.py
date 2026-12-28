@@ -3,7 +3,6 @@
 import math
 
 from canvas import Canvas
-from lake import dither
 
 # Colour numbers. The reflections use the same tiles with a palette of their own.
 OUTLINE, HULL_DARK, HULL, COAT_DARK, COAT, COAT_BAND, SKIN, HOOD, OAR = range(1, 10)
@@ -88,23 +87,6 @@ def boat(lean):
 
 def rowing():
     return [boat(lean) for lean in LEANS]
-
-
-def lantern_streak(broken, size=1):
-    """A lantern in still water is a long streak of light. Ripples cut it into pieces."""
-    canvas = Canvas(16, 32)
-    for y in range(32):
-        half = (2.4 - y * 0.05) * size
-        middle = 8 + broken * 2.2 * math.sin(y * 1.3)
-        if broken and y % (6 - broken) < broken:
-            continue
-        for x in range(16):
-            distance = abs(x + 0.5 - middle)
-            if distance < half * 0.5 and y < 22:
-                canvas.dot(x, y, FLAME)
-            elif distance < half and (y < 14 or (x + y) % 2):
-                canvas.dot(x, y, GLOW)
-    return canvas.rows
 
 
 def jetty():
