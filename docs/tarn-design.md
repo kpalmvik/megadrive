@@ -265,6 +265,7 @@ Kristofer turned down a current that would carry a tired rower home. If you stop
 ### What the eleventh playtest changed
 
 - **The window at home isn't visible from the start any more.** “A yellow pixel was stuck at the far end of the screen.” The lake is seen from the side, so what lies ahead of the boat is outside the picture, and there is no natural place to show it. The cabin now slides into view like everything else.
+- **The swans are a family of three.** The tenth playtest left one adult with one young, which says that the other parent is dead, since swans pair for life. It also swam away from its young. Now both parents sleep facing the young one, wait for it when they swim, and go back to sleep when it's tired. They still don't look like twins, because each has its own pace and its own pauses.
 
 ### Trying it on people
 

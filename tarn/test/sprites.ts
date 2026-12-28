@@ -28,11 +28,13 @@ export function spritesOf(console: Console): Sprite[] {
   return sprites;
 }
 
-/** Finds something that is drawn the right way up by the name of its picture in art.h. */
-export function find(console: Console, picture: string) {
+/** Finds everything that is drawn the right way up with a picture's name in art.h. */
+export function findAll(console: Console, picture: string) {
   const tile = Number(art.match(new RegExp(`#define ${picture}_TILE (\\d+)`))?.[1]);
-  return spritesOf(console).find((sprite) => sprite.tile === tile && !sprite.isUpsideDown);
+  return spritesOf(console).filter((sprite) => sprite.tile === tile && !sprite.isUpsideDown);
 }
+
+export const find = (console: Console, picture: string) => findAll(console, picture)[0];
 
 /** How full the fullest line of the picture is. The console drops what doesn't fit. */
 export function fullestLine(console: Console) {

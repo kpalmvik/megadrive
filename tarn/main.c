@@ -1045,28 +1045,44 @@ typedef struct {
     s16 x, y; // from the place where they sleep
     u16 size;
     u16 asleep, awake; // tiles
+    bool sleepsFacingLeft;
     u16 sleepsOnFor;
     u16 framesPerPixel;
     u16 paddles; // a mask. It rests its feet in between when some bits of the time are zero.
-    u16 tiresAfter; // pixels
 } Swan;
 
+#define FAMILY 3
+#define YOUNG 0
+#define SWIMS_ALONG 100 // pixels
+#define KEEPS_CLOSE 10 // how far ahead of the young one its parents swim before they wait
+
+static u16 swum[FAMILY];
+
+static u16 asFarAsItGoes(u16 which) {
+    return which == YOUNG ? SWIMS_ALONG : min(swum[YOUNG] + KEEPS_CLOSE, SWIMS_ALONG);
+}
+
+// The young one sleeps between its parents. They swim at their own pace, but wait for it, and when it's tired
+// they all go back to sleep.
 static void drawSwans(void) {
-    static const Swan family[2] = {
-        {22, 129, 2, CYGNET_ASLEEP_TILE, CYGNET_AWAKE_TILE, SECONDS(3), 6, 0x60, 90}, // nearest, so it's drawn in front
-        {-26, 116, 3, SWAN_ASLEEP_TILE, SWAN_AWAKE_TILE, 0, 5, 0, 200},
+    static const Swan family[FAMILY] = {
+        {4, 129, 2, CYGNET_ASLEEP_TILE, CYGNET_AWAKE_TILE, FALSE, SECONDS(3), 6, 0x60}, // nearest, so it's drawn in front
+        {-34, 118, 3, SWAN_ASLEEP_TILE, SWAN_AWAKE_TILE, FALSE, SECONDS(1.6), 6, 0xC0},
+        {34, 113, 3, SWAN_ASLEEP_TILE, SWAN_AWAKE_TILE, TRUE, 0, 5, 0},
     };
-    static u16 swum[2], since;
+    static u16 since;
     if (isAwake[SWANS]) since = min(since + tick, SECONDS(4));
-    for (u16 i = 0; i < 2; i++) {
+    const bool areTired = swum[YOUNG] == SWIMS_ALONG;
+    for (u16 i = 0; i < FAMILY; i++) {
         const Swan *swan = &family[i];
-        const bool swims = isAwake[SWANS] && since >= swan->sleepsOnFor && swum[i] < swan->tiresAfter;
+        const bool isUp = isAwake[SWANS] && since >= swan->sleepsOnFor && !areTired;
         const bool isResting = swan->paddles && !(probeFrame & swan->paddles);
-        if (swims && !isResting && modu(probeFrame, swan->framesPerPixel) == 0) swum[i]++;
-        const u16 tile = swims ? swan->awake : swan->asleep, size = SPRITE_SIZE(swan->size, swan->size);
+        if (isUp && !isResting && swum[i] < asFarAsItGoes(i) && modu(probeFrame, swan->framesPerPixel) == 0) swum[i]++;
+        const u16 tile = isUp ? swan->awake : swan->asleep, size = SPRITE_SIZE(swan->size, swan->size);
+        const bool facesLeft = !isUp && swan->sleepsFacingLeft;
         const s16 x = SWANS_ON_THE_LAKE + swan->x + swum[i] - camera;
-        addSprite(x, swan->y - swan->size * 8, size, TILE_ATTR(THINGS, FALSE, FALSE, FALSE) + tile);
-        addSprite(x + waveAt(swan->y + 8), swan->y, size, TILE_ATTR(REFLECTIONS, FALSE, TRUE, FALSE) + tile);
+        addSprite(x, swan->y - swan->size * 8, size, TILE_ATTR(THINGS, FALSE, FALSE, facesLeft) + tile);
+        addSprite(x + waveAt(swan->y + 8), swan->y, size, TILE_ATTR(REFLECTIONS, FALSE, TRUE, facesLeft) + tile);
     }
 }
 
