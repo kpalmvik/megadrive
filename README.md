@@ -8,7 +8,7 @@ There is one game, the beginning and end of another, and one tech demo.
 
 ![The title MONDRAVA in large pink, orange and yellow letters on a starry night sky, with PRESS START below](mondrava/title.png)
 
-![A small patched-up freighter inside a round shield, flying between grey rocks in space. Eight coloured parcels hang on a rope that swings out behind it, with three blue ones closest to the ship. More parcels fall past](mondrava/screenshot.png)
+![A small patched-up freighter inside a round shield, flying between grey rocks in space. The score in the corner says 300. Eight coloured parcels hang on a rope that swings out behind it, with three blue ones closest to the ship. More parcels fall past](mondrava/screenshot.png)
 
 [Mondrava's gameplay](docs/mondrava-gameplay.md) describes the game it's meant to become, which is quite different from what you can play today.
 
@@ -58,6 +58,8 @@ From the third flight on, you also have to get through customs: a wall across th
 A rock cuts the rope where it hits. The game stops for a moment and shows the rock and everything it takes in white. Then the lost parcels tumble away, still tied together, and the ship sinks back down. If a rock hits the ship, the whole rope is lost, but you fly on. On the first flight, what you lose pops up and aside before it falls, so you have a couple of seconds to go after it and catch it again. If your rope is full, it bounces off instead, and you can keep it in the air until there's room.
 
 On the first flight, two small docks slide past along the way, always at the edge farthest from you, and some of the rocks are on their way there too. Each dock takes whatever touches its hatch. You can also skip it and keep your rope. This is part of the same experiment as the shifting rocks.
+
+Each parcel you deliver on the first flight gives points, and each one is worth more than the one before in the same delivery: 100, 200, 300 and so on. So eight at once give 3,600 points, and four twice only 2,000. Your score is in the corner.
 
 Three parcels of the same colour in a row give the ship a power, also only on the first flight. It doesn't matter where on the rope they are, but you lose it when fewer than three are left:
 

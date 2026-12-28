@@ -1,0 +1,93 @@
+import { beforeAll, describe, expect, test } from "vitest";
+import type { Console } from "./console.ts";
+import { BLUE, collect, flyTo, FULL, GREEN, hatchIsNear, MIDDLE, playUntil, RED, startWith, towed, whereToGo, withoutPowers, withoutRocks, withRopeOf, YELLOW } from "./play.ts";
+
+const score = (game: Console) => game.u16("probeScore");
+const pointsFor = (parcels: number) => (parcels * (parcels + 1)) / 2;
+const SCREEN_WIDTH = 320;
+
+function pointsShown(game: Console) {
+  const [spriteCount, spriteBytes, threeTilesWide, bottomOfScreen] = [80, 8, 0b1000, 128 + 224];
+  const sprites = game.read("vdpSpriteCache", spriteCount * spriteBytes);
+  return Array.from({ length: spriteCount }, (_, i) => i * spriteBytes).filter((at) => sprites.readUInt8(at + 2) === threeTilesWide && sprites.readUInt16BE(at) < bottomOfScreen).length;
+}
+
+describe("the score", () => {
+  let game: Console;
+  let hatchComes: Uint8Array;
+  beforeAll(async () => {
+    game = await startWith(103, withoutRocks, withoutPowers, withRopeOf([RED, BLUE, YELLOW, GREEN, RED, BLUE, YELLOW, GREEN]));
+    playUntil(game, () => hatchIsNear(game), () => collect(game));
+    expect(towed(game)).toBe(FULL);
+    hatchComes = game.saveState();
+  });
+
+  function deliver(goal: () => number) {
+    let delivered = 0;
+    playUntil(game, () => !hatchIsNear(game), () => {
+      flyTo(game, goal());
+      delivered = Math.max(delivered, game.u16("probeDeliveredCount"));
+    });
+    return delivered;
+  }
+
+  const isScoreShown = () => {
+    const pixels = game.pixels();
+    return Array.from({ length: 8 * 8 }, (_, i) => ((12 + (i >> 3)) * SCREEN_WIDTH + 12 + (i & 7)) * 4).some((at) => pixels[at] > 200);
+  };
+
+  test("is only there once you've delivered something", () => {
+    game.loadState(hatchComes);
+    expect(isScoreShown()).toBe(false);
+    expect(deliver(() => MIDDLE)).toBe(0);
+    expect(score(game)).toBe(0);
+    expect(isScoreShown()).toBe(false);
+  });
+
+  test("counts each parcel in a delivery as worth more than the one before", () => {
+    game.loadState(hatchComes);
+    const delivered = deliver(() => whereToGo(game));
+    expect(delivered).toBeGreaterThanOrEqual(FULL);
+    expect(score(game)).toBe(pointsFor(delivered));
+    expect(isScoreShown()).toBe(true);
+  });
+
+  test("shows the points of each parcel as they rise from the hatch, and then takes them away", () => {
+    game.loadState(hatchComes);
+    let mostShown = 0;
+    playUntil(game, () => !hatchIsNear(game), () => {
+      flyTo(game, whereToGo(game));
+      mostShown = Math.max(mostShown, pointsShown(game));
+    });
+    expect(mostShown).toBeGreaterThan(1);
+    game.play(90);
+    expect(pointsShown(game)).toBe(0);
+  });
+
+  test("starts over with the smallest points at the next hatch, and keeps what you have", () => {
+    game.loadState(hatchComes);
+    const first = deliver(() => (game.u16("probeDeliveredCount") < 3 ? whereToGo(game) : MIDDLE));
+    expect(first).toBeLessThan(FULL);
+    expect(score(game)).toBe(pointsFor(first));
+    playUntil(game, () => hatchIsNear(game), () => collect(game));
+    const second = deliver(() => whereToGo(game));
+    expect(second).toBeGreaterThan(0);
+    expect(score(game)).toBe(pointsFor(first) + pointsFor(second));
+  });
+
+  test("goes up at the platform too", () => {
+    game.loadState(hatchComes);
+    deliver(() => MIDDLE);
+    playUntil(game, () => hatchIsNear(game), () => collect(game));
+    deliver(() => MIDDLE);
+    playUntil(game, () => game.u16("probeIsHandover") === 1, () => collect(game));
+    expect(score(game)).toBe(0);
+    let delivered = 0;
+    playUntil(game, () => game.s16("probeHatchY") > 216, () => {
+      flyTo(game, whereToGo(game));
+      delivered = Math.max(delivered, game.u16("probeDeliveredCount"));
+    });
+    expect(delivered).toBeGreaterThan(5);
+    expect(score(game)).toBe(pointsFor(delivered));
+  });
+});

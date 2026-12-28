@@ -93,6 +93,10 @@
 #define TILES_PER_FIRE (FIRE_SIDE_TILES * FIRE_SIDE_TILES)
 #define FIRE_PICTURES 3
 #define MAGNET_WAVES 2
+#define SCORE_DIGITS 5
+// Everyone likes big numbers, so what counts as 1 is shown as 100.
+#define SCORE_ZEROS 2
+#define TILES_PER_POINTS (1 + SCORE_ZEROS)
 #define MAGNET_WAVE_TILES 2
 
 // Old TVs hide the edges of the picture.
@@ -184,7 +188,8 @@ enum
     PLATE_SPRITES = TUNNEL_PARCEL_SPRITES + TUNNEL_PARCELS,
     LOOSE_LETTER_SPRITES = PLATE_SPRITES + FLYING_PLATES,
     MAGNET_WAVE_SPRITES = LOOSE_LETTER_SPRITES + TITLE_LENGTH,
-    SPRITE_COUNT = MAGNET_WAVE_SPRITES + MAGNET_WAVES,
+    SCORE_SPRITES = MAGNET_WAVE_SPRITES + MAGNET_WAVES,
+    SPRITE_COUNT = SCORE_SPRITES + SCORE_DIGITS,
 
     // Only flights without an order have powers, and they have no parcel in the corner.
     BUBBLE_SPRITE = CORNER_FRAME_SPRITE,
@@ -228,7 +233,8 @@ enum
     FIRE_TILES = BUBBLE_TILES + TILES_PER_BUBBLE,
     MAGNET_WAVE_TILE = FIRE_TILES + FIRE_PICTURES * TILES_PER_FIRE,
     SPLINTER_TILE = MAGNET_WAVE_TILE + MAGNET_WAVE_TILES,
-    LETTER_TILES = SPLINTER_TILE + 1,
+    POINTS_TILES = SPLINTER_TILE + 1,
+    LETTER_TILES = POINTS_TILES + TOWED_MAX * TILES_PER_POINTS,
     FLOOR_TILES = LETTER_TILES + LETTER_COUNT * TILES_PER_LETTER,
     PLATE_TILES = FLOOR_TILES + FLOOR_TILE_COUNT,
     GATE_POST_TILES = PLATE_TILES + PLATE_TURNS * TILES_PER_PLATE,
@@ -310,6 +316,7 @@ volatile u16 probeBounceCount;
 volatile u16 probeSplitCount;
 volatile u16 probeCalledHatchCount;
 volatile u16 probeNewPowerCount;
+volatile u16 probeScore;
 volatile u32 probeFrame;
 // Where the order, the rope and the rocks are, for a simulated pilot.
 const void* volatile probeOrder;
@@ -1018,19 +1025,59 @@ static void loadGatePostTiles(void)
     for (u16 i = 0; i < TILES_PER_GATE_POST; i++) VDP_loadTileData(floorTiles[FLOOR_BARRIER], GATE_POST_TILES + i, 1, DMA);
 }
 
-// SGDK's letters in ink on paper. They are packed in the ROM, and their pixels are either 0
-// or F.
+// SGDK's letters are packed in the ROM, and their pixels are either 0 or F.
 extern const TileSet font_default;
-static void loadPaperLetterTiles(void)
+static const u32* letterPicture(const TileSet* font, char letter)
 {
-    TileSet* font = unpackTileSet(&font_default, NULL);
+    return &font->tiles[(letter - ' ') * 8];
+}
+
+static u32 fillWith(u32 pixels, u16 color)
+{
+    return pixels & (color * 0x11111111u);
+}
+
+static void loadPaperLetterTiles(const TileSet* font)
+{
     for (u16 letter = 0; letter < ALPHABET_LENGTH; letter++)
     {
-        const u32* original = &font->tiles[('A' - ' ' + letter) * 8];
+        const u32* original = letterPicture(font, 'A' + letter);
         u32 tile[8];
-        for (u16 y = 0; y < 8; y++) tile[y] = (original[y] & (INK_COLOR * 0x11111111u)) | (~original[y] & (PAPER_COLOR * 0x11111111u));
+        for (u16 y = 0; y < 8; y++) tile[y] = fillWith(original[y], INK_COLOR) | fillWith(~original[y], PAPER_COLOR);
         VDP_loadTileData(tile, PAPER_LETTER_TILES + letter, 1, DMA);
     }
+}
+
+// The points fly past stripes, floor and stars, so they have a shadow: the same digit again, one
+// pixel to the right and one down.
+static void loadShadedDigit(const TileSet* font, char digit, u16 tile)
+{
+    const u32* original = letterPicture(font, digit);
+    u32 shaded[8];
+    for (u16 y = 0; y < 8; y++)
+    {
+        u32 shadow = (original[y] >> 4) | (y == 0 ? 0 : original[y - 1] >> 4);
+        shaded[y] = fillWith(original[y], COLOR_WHITE) | fillWith(shadow & ~original[y], COLOR_DARK_BLUE);
+    }
+    VDP_loadTileData(shaded, tile, 1, DMA);
+}
+
+// 100, 200 and so on up to 800.
+static void loadPointsTiles(const TileSet* font)
+{
+    for (u16 i = 0; i < TOWED_MAX; i++)
+    {
+        u16 tile = POINTS_TILES + i * TILES_PER_POINTS;
+        loadShadedDigit(font, '1' + i, tile);
+        for (u16 zero = 1; zero <= SCORE_ZEROS; zero++) loadShadedDigit(font, '0', tile + zero);
+    }
+}
+
+static void loadTextTiles(void)
+{
+    TileSet* font = unpackTileSet(&font_default, NULL);
+    loadPaperLetterTiles(font);
+    loadPointsTiles(font);
     MEM_free(font);
 }
 
@@ -1053,7 +1100,7 @@ static void loadTiles(void)
     loadPlateTiles();
     VDP_loadTileData(paperTiles[0], PAPER_TILES, PAPER_TILE_COUNT, DMA);
     loadGatePostTiles();
-    loadPaperLetterTiles();
+    loadTextTiles();
     VDP_loadTileData(deliveredStamp[0][0], DELIVERED_STAMP_TILES, DELIVERED_STAMP_BLOCKS * TILES_PER_STAMP_BLOCK, DMA);
     VDP_loadTileData(elsewhereStamp[0][0], ELSEWHERE_STAMP_TILES, ELSEWHERE_STAMP_BLOCKS * TILES_PER_STAMP_BLOCK, DMA);
 }
@@ -3129,6 +3176,11 @@ static bool hasHatchPassed(const Handover* handover)
 
 static void slidePlatform(Handover* handover)
 {
+    for (u16 i = 0; i < handover->droppedCount; i++)
+    {
+        handover->dropped[i].y += PLATFORM_SPEED;
+        handover->dropped[i].age++;
+    }
     if (isPlatformGone(handover)) return;
     handover->scroll += PLATFORM_SPEED;
     if (isRowDue(handover->rowsDrawn, handover->scroll))
@@ -3137,11 +3189,6 @@ static void slidePlatform(Handover* handover)
         handover->rowsDrawn++;
     }
     scrollFloor(handover->scroll);
-    for (u16 i = 0; i < handover->droppedCount; i++)
-    {
-        handover->dropped[i].y += PLATFORM_SPEED;
-        handover->dropped[i].age++;
-    }
 }
 
 static bool isInHatch(const Handover* handover, Vect2D_s16 parcel)
@@ -3179,17 +3226,56 @@ static void dropParcels(Handover* handover, const Order* order, Rope* rope)
     }
 }
 
-static void placeDroppedParcels(const Handover* handover)
+// Each parcel in a delivery is worth one more than the one before. So a full rope is worth almost
+// twice as much as two half ones, and it pays to wait.
+static u16 pointsFor(u16 parcels)
+{
+    return parcels * (parcels + 1) / 2;
+}
+
+// The points rise from the hatch, while everything else on the dock slides down.
+#define POINTS_FRAMES 40
+#define POINTS_SPEED 1
+static void placePoints(u16 sprite, const DroppedParcel* parcel, u16 number, u16 age)
+{
+    s16 width = TILES_PER_POINTS * BLOCK_SIZE;
+    s16 x = clamp(parcel->x - (width - BLOCK_SIZE) / 2, 0, SCREEN_WIDTH - width);
+    s16 y = parcel->y - age * (PLATFORM_SPEED + POINTS_SPEED);
+    VDP_setSprite(sprite, x, y, SPRITE_SIZE(TILES_PER_POINTS, 1), TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, POINTS_TILES + number * TILES_PER_POINTS));
+}
+
+// When a parcel has shrunk away, its sprite is free to show what it was worth.
+#define GONE_FRAMES ((SMALL_PARCEL_SIZES + 1) * SHRINK_FRAMES)
+static void placeDroppedParcels(const Handover* handover, bool hasPoints)
 {
     for (u16 i = 0; i < handover->droppedCount; i++)
     {
         const DroppedParcel* parcel = &handover->dropped[i];
         u16 shrunk = parcel->age / SHRINK_FRAMES;
         u16 tile = shrunk == 0 ? PARCEL_TILES + parcel->kind : SMALL_PARCEL_TILES + parcel->kind * SMALL_PARCEL_SIZES + shrunk - 1;
-        if (shrunk > SMALL_PARCEL_SIZES) hideSprites(DROPPED_SPRITES + i, 1);
-        else placeSprite(DROPPED_SPRITES + i, parcel->x, parcel->y, tile);
+        if (parcel->age < GONE_FRAMES) placeSprite(DROPPED_SPRITES + i, parcel->x, parcel->y, tile);
+        else if (hasPoints && parcel->age < GONE_FRAMES + POINTS_FRAMES) placePoints(DROPPED_SPRITES + i, parcel, i, parcel->age - GONE_FRAMES);
+        else hideSprites(DROPPED_SPRITES + i, 1);
     }
 }
+
+static bool arePointsRising(const Handover* handover)
+{
+    return handover->droppedCount > 0 && handover->dropped[handover->droppedCount - 1].age <= GONE_FRAMES + POINTS_FRAMES;
+}
+
+// Every digit is a sprite with a tile from SGDK's font, which is always in the VDP's memory.
+static void placeScore(u16 score)
+{
+    u16 digits[SCORE_DIGITS] = { 0 };
+    u16 count = SCORE_ZEROS;
+    for (u16 left = score; left > 0; left /= 10) digits[count++] = left % 10;
+    if (score == 0) count = 0;
+    hideSprites(SCORE_SPRITES + count, SCORE_DIGITS - count);
+    for (u16 i = 0; i < count; i++) placeSprite(SCORE_SPRITES + i, CORNER_X + i * BLOCK_SIZE, CORNER_Y, TILE_FONT_INDEX + '0' - ' ' + digits[count - 1 - i]);
+}
+#define HIGHEST_SCORE (HANDOVERS_MAX * TOWED_MAX * (TOWED_MAX + 1) / 2)
+_Static_assert(HIGHEST_SCORE < 1000, "There must be room for all the digits");
 
 // The whole order, instead of only what is missing.
 #define LIST_SPACING 13
@@ -3628,6 +3714,7 @@ typedef struct
     bool isDropOffShowing, isHatchNear;
     Handover handover;
     Delivery delivery;
+    u16 score;
     u16 framesSinceDeparture;
     u16 parcelsHeard;
     u16 number;
@@ -3689,6 +3776,7 @@ static void setUpFlight(Flight* flight, u16 number, u32 titleFrame)
     flight->isTunnelShowing = TRUE;
     setUpTunnel(&flight->tunnel, titleFrame, number == 0, !hasOrder(&flight->order));
     hideSprites(MAGNET_WAVE_SPRITES, MAGNET_WAVES);
+    hideSprites(SCORE_SPRITES, SCORE_DIGITS);
 
     placeShipAndCargo(flight);
     placeLostCargo(&flight->lost);
@@ -3836,6 +3924,7 @@ static void updateProbes(const Flight* flight)
     probeLooseCount = flight->lost.count;
     probeGate = &flight->gate;
     probePowers = &flight->powers;
+    probeScore = flight->score;
     probeFrame++;
 }
 
@@ -3889,6 +3978,17 @@ static void removeDropOff(Flight* flight)
     scrollFloor(0);
 }
 
+// Without an order, there's a score instead.
+static void deliver(Flight* flight)
+{
+    Handover* handover = &flight->handover;
+    u16 before = pointsFor(handover->droppedCount);
+    dropParcels(handover, &flight->order, &flight->rope);
+    if (hasOrder(&flight->order)) return;
+    flight->score += pointsFor(handover->droppedCount) - before;
+    placeScore(flight->score);
+}
+
 static void openDropOff(Flight* flight)
 {
     flight->isDropOffShowing = TRUE;
@@ -3934,12 +4034,12 @@ static void visitDropOff(Flight* flight)
     slidePlatform(handover);
     if (flight->isHatchNear)
     {
-        dropParcels(handover, &flight->order, &flight->rope);
+        deliver(flight);
         cutOffEmptyEnd(&flight->rope);
         if (hasHatchPassed(handover)) finishDropOff(flight);
     }
-    placeDroppedParcels(handover);
-    if (isPlatformGone(handover)) removeDropOff(flight);
+    placeDroppedParcels(handover, !hasOrder(&flight->order));
+    if (isPlatformGone(handover) && !arePointsRising(handover)) removeDropOff(flight);
 }
 
 static void flyThroughRocks(Flight* flight)
@@ -3962,8 +4062,8 @@ static void flyThroughRocks(Flight* flight)
 static void handOver(Flight* flight)
 {
     slidePlatform(&flight->handover);
-    dropParcels(&flight->handover, &flight->order, &flight->rope);
-    placeDroppedParcels(&flight->handover);
+    deliver(flight);
+    placeDroppedParcels(&flight->handover, !hasOrder(&flight->order));
     placeList(&flight->handover, &flight->order);
 }
 

@@ -65,7 +65,7 @@ export class Console {
     writeFileSync(file, Buffer.from(this.host.screenshot().pngBase64, "base64"));
   }
 
-  private read(variable: string, bytes: number) {
+  read(variable: string, bytes: number) {
     return Buffer.from(this.host.readMemory("system_ram", this.address(variable) & 0xffff, bytes));
   }
 

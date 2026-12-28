@@ -193,7 +193,7 @@ Today the launch, the rocks, customs and the handover are all timed to the theme
 
 *New.* Decided on 28 December 2026, after the playtest of the powers. Without a score, delivering parcels means nothing, and the delivery note says nothing worth stopping for. So:
 
-- **Every delivered parcel gives points,** and each one in the same delivery is worth more than the one before: 1, 2, 3 and so on. A full rope gives 36 points and two half ropes 20, so waiting pays off, if you dare. It also makes three alike a question: cash them in or keep the power? The points pop up at the hatch.
+- **Every delivered parcel gives points,** and each one in the same delivery is worth more than the one before: 1, 2, 3 and so on. A full rope gives 36 points and two half ropes 20, so waiting pays off, if you dare. It also makes three alike a question: cash them in or keep the power? The points rise from the hatch, one parcel at a time, and the total is in the corner. *Built on the first flight*, shown with two extra zeros: 100, 200 and up to 800. The big platform at the end counts as one more delivery.
 - **The game is split into levels,** and each one asks for a certain score before the next one opens. The owner chose this over one unbroken journey and over an endless game.
 - **The delivery note goes.** The stamp is one of the jokes, so it should live on somewhere.
 
@@ -229,8 +229,8 @@ Next, on a single flight, with the journey, customs, music and ending left alone
 
 Next, still on the first flight:
 
-11. **Better powers.** The oldest parcel gives way on a full rope. Getting a power is as clear as getting cut. The third yellow one calls the hatch by itself. *Someone new can tell which power they have, and why.*
-12. **Score,** where each parcel in a delivery is worth more than the one before. *You wait for a longer rope, and regret it now and then.*
+11. **Better powers.** Built, not playtested. The oldest parcel gives way on a full rope. Getting a power is as clear as getting cut. The third yellow one calls the hatch by itself. *Someone new can tell which power they have, and why.*
+12. **Score,** where each parcel in a delivery is worth more than the one before. Built, not playtested. *You wait for a longer rope, and regret it now and then.*
 13. **Levels with a goal,** and no delivery note.
 
 After that, in the order that seems most needed:
