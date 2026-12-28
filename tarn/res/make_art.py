@@ -60,7 +60,8 @@ picture(tiles, "LAKE_SKY", lake.reflected_sky())
 sprites(tiles, {"JETTY": boat.jetty()}
         | numbered("SWIRL", [light.swirl(i) for i in range(4)]) | numbered("RIPPLE", [light.ripple(i) for i in range(3)])
         | numbered("LILY", light.lilies())
-        | numbered("FIREFLY", [light.firefly(i) for i in range(2)]) | {"SWAN_ASLEEP": light.swan(False), "SWAN_AWAKE": light.swan(True)})
+        | numbered("FIREFLY", [light.firefly(i) for i in range(2)]) | {"SWAN_ASLEEP": light.swan(False), "SWAN_AWAKE": light.swan(True),
+           "CYGNET_ASLEEP": light.cygnet(False), "CYGNET_AWAKE": light.cygnet(True)})
 
 array("s8", "WAVES", water.waves(lake.WATER_LINES), 24, None)
 constant("WAVE_LEVELS", water.LEVELS)

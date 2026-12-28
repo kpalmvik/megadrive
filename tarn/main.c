@@ -876,18 +876,32 @@ static void drawFireflies(void) {
     }
 }
 
-#define SWIMS 220 // pixels, before they rest again
+typedef struct {
+    s16 x, y; // from the place where they sleep
+    u16 size;
+    u16 asleep, awake; // tiles
+    u16 sleepsOnFor;
+    u16 framesPerPixel;
+    u16 paddles; // a mask. It rests its feet in between when some bits of the time are zero.
+    u16 tiresAfter; // pixels
+} Swan;
 
 static void drawSwans(void) {
-    static const s16 swans[2][2] = {{-26, 116}, {18, 124}};
-    static u16 swum;
-    const bool areAwake = isAwake[SWANS];
-    if (areAwake && !(waking && wakingPlace == SWANS) && swum < SWIMS && probeFrame % 5 == 0) swum++;
-    const u16 tile = areAwake ? SWAN_AWAKE_TILE : SWAN_ASLEEP_TILE;
+    static const Swan family[2] = {
+        {22, 129, 2, CYGNET_ASLEEP_TILE, CYGNET_AWAKE_TILE, SECONDS(3), 6, 0x60, 90}, // nearest, so it's drawn in front
+        {-26, 116, 3, SWAN_ASLEEP_TILE, SWAN_AWAKE_TILE, 0, 5, 0, 200},
+    };
+    static u16 swum[2], since;
+    if (isAwake[SWANS]) since = min(since + tick, SECONDS(4));
     for (u16 i = 0; i < 2; i++) {
-        const s16 x = onScreen(SWANS_ON_THE_LAKE + swans[i][0] + swum), y = swans[i][1];
-        addSprite(x, y - 24, SPRITE_SIZE(3, 3), TILE_ATTR(THINGS, FALSE, FALSE, FALSE) + tile);
-        addSprite(x + waveAt(y + 8), y, SPRITE_SIZE(3, 3), TILE_ATTR(REFLECTIONS, FALSE, TRUE, FALSE) + tile);
+        const Swan *swan = &family[i];
+        const bool swims = isAwake[SWANS] && since >= swan->sleepsOnFor && swum[i] < swan->tiresAfter;
+        const bool isResting = swan->paddles && !(probeFrame & swan->paddles);
+        if (swims && !isResting && modu(probeFrame, swan->framesPerPixel) == 0) swum[i]++;
+        const u16 tile = swims ? swan->awake : swan->asleep, size = SPRITE_SIZE(swan->size, swan->size);
+        const s16 x = onScreen(SWANS_ON_THE_LAKE + swan->x + swum[i]);
+        addSprite(x, swan->y - swan->size * 8, size, TILE_ATTR(THINGS, FALSE, FALSE, FALSE) + tile);
+        addSprite(x + waveAt(swan->y + 8), swan->y, size, TILE_ATTR(REFLECTIONS, FALSE, TRUE, FALSE) + tile);
     }
 }
 

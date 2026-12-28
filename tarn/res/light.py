@@ -112,3 +112,20 @@ def swan(is_awake):
         canvas.line(9, 15, 13, 16, FEATHER_SHADE)
         canvas.box(10, 14, 2, 1, GLOW)
     return canvas.rows
+
+
+def cygnet(is_awake):
+    """A young swan is grey and has a shorter neck."""
+    canvas = Canvas(16, 16)
+    canvas.ellipse(7, 12.5, 6.5, 3.6, FEATHER_SHADE)
+    canvas.polygon([(0, 9), (4, 10), (2, 13)], FEATHER_SHADE)
+    canvas.line(4, 12, 9, 13, OUTLINE)
+    if is_awake:
+        canvas.line(11, 11, 12, 6, FEATHER_SHADE, 2)
+        canvas.ellipse(12.5, 5, 2.2, 1.9, FEATHER_SHADE)
+        canvas.dot(13, 4, OUTLINE)
+        canvas.box(15, 5, 1, 1, HOOD)
+    else:
+        canvas.ellipse(9.5, 9, 2.6, 1.7, FEATHER_SHADE)
+        canvas.line(6, 10, 8, 10, OUTLINE)
+    return canvas.rows
