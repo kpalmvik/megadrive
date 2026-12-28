@@ -45,11 +45,9 @@ export const catchingNothing = (source: string) =>
 export const withoutHatches = (source: string) => change(source, /\.dropOffCount = DROP_OFFS_MAX/g, ".dropOffCount = 0");
 
 export const withShortField = (source: string) =>
-  change(
-    change(source, /#define HANDOVER_TIME .*/, "#define HANDOVER_TIME (THEME_INTRO_FRAMES + 400)"),
-    /#define THEME_END .*/,
-    "#define THEME_END HANDOVER_TIME",
-  );
+  change(source, /#define HANDOVER_TIME .*/, "#define HANDOVER_TIME (THEME_INTRO_FRAMES + 400)");
+
+export const withGoalsOf = (points: number) => (source: string) => change(source, /\.goal = \d+/g, `.goal = ${points}`);
 
 export const startingWithFlight = (number: number) => (source: string) =>
   change(source, /u16 number = 0;/, `u16 number = ${number} - 1;`);

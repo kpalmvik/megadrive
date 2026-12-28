@@ -31,17 +31,28 @@ describe("the score", () => {
     return delivered;
   }
 
-  const isScoreShown = () => {
+  const cornerPixels = () => {
     const pixels = game.pixels();
-    return Array.from({ length: 8 * 8 }, (_, i) => ((12 + (i >> 3)) * SCREEN_WIDTH + 12 + (i & 7)) * 4).some((at) => pixels[at] > 200);
+    return Array.from({ length: 8 * 12 * 8 }, (_, i) => ((12 + Math.floor(i / 96)) * SCREEN_WIDTH + 12 + (i % 96)) * 4).map((at) => [...pixels.slice(at, at + 3)]);
   };
+  const isShownIn = (matches: (color: number[]) => boolean) => cornerPixels().filter(matches).length > 20;
+  const isWhite = () => isShownIn(([red, green, blue]) => red > 200 && green > 200 && blue > 200);
+  const isYellow = () => isShownIn(([red, green, blue]) => red > 200 && green > 150 && blue < 100);
 
-  test("is only there once you've delivered something", () => {
+  test("is in the corner with the goal from the start, and turns yellow when you reach it", () => {
     game.loadState(hatchComes);
-    expect(isScoreShown()).toBe(false);
+    expect([isWhite(), isYellow()]).toEqual([true, false]);
+    deliver(() => whereToGo(game));
+    expect(score(game)).toBeGreaterThanOrEqual(game.u16("probeGoal"));
+    playUntil(game, () => game.s16("probeHatchY") > 230, () => flyTo(game, MIDDLE));
+    game.play(90);
+    expect([isWhite(), isYellow()]).toEqual([false, true]);
+  });
+
+  test("stays at nothing when you fly past the hatch", () => {
+    game.loadState(hatchComes);
     expect(deliver(() => MIDDLE)).toBe(0);
     expect(score(game)).toBe(0);
-    expect(isScoreShown()).toBe(false);
   });
 
   test("counts each parcel in a delivery as worth more than the one before", () => {
@@ -49,7 +60,6 @@ describe("the score", () => {
     const delivered = deliver(() => whereToGo(game));
     expect(delivered).toBeGreaterThanOrEqual(FULL);
     expect(score(game)).toBe(pointsFor(delivered));
-    expect(isScoreShown()).toBe(true);
   });
 
   test("shows the points of each parcel as they rise from the hatch, and then takes them away", () => {

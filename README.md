@@ -8,7 +8,7 @@ There is one game, the beginning and end of another, and one tech demo.
 
 ![The title MONDRAVA in large pink, orange and yellow letters on a starry night sky, with PRESS START below](mondrava/title.png)
 
-![A small patched-up freighter inside a round shield, flying between grey rocks in space. The score in the corner says 300. Eight coloured parcels hang on a rope that swings out behind it, with three blue ones closest to the ship. More parcels fall past](mondrava/screenshot.png)
+![A small patched-up freighter inside a round shield, flying between grey rocks in space. The corner says 300/1000. Eight coloured parcels hang on a rope that swings out behind it, with three blue ones closest to the ship. More parcels fall past](mondrava/screenshot.png)
 
 [Mondrava's gameplay](docs/mondrava-gameplay.md) describes the game it's meant to become, which is quite different from what you can play today.
 
@@ -59,7 +59,7 @@ A rock cuts the rope where it hits. The game stops for a moment and shows the ro
 
 Two small docks slide past along the way, always at the edge farthest from you, and some of the rocks are on their way there too. Each dock takes whatever touches its hatch. You can also skip it and keep your rope.
 
-Each parcel you deliver gives points, and each one is worth more than the one before in the same delivery: 100, 200, 300 and so on. So eight at once give 3,600 points, and four twice only 2,000. Your score is in the corner.
+Each parcel you deliver gives points, and each one is worth more than the one before in the same delivery: 100, 200, 300 and so on. So eight at once give 3,600 points, and four twice only 2,000. Your score is in the corner, next to the goal for the level, and turns yellow when you reach it.
 
 Three parcels of the same colour in a row give the ship a power. It doesn't matter where on the rope they are, but you lose it when fewer than three are left:
 
@@ -70,9 +70,9 @@ Three parcels of the same colour in a row give the ship a power. It doesn't matt
 
 When you get one, the game stops for a moment and the three parcels swell, so that you see where the power comes from.
 
-At the music's climax, after a little more than a minute, the company's platform slides past below you. Steer so that your parcels pass over its hatch. Each one that touches it falls in. Then the ship flies off, and you get to see how the company thinks it went.
+At the music's climax, after a little more than a minute, the company's platform slides past below you. Steer so that your parcels pass over its hatch. Each one that touches it falls in. Then the ship flies off, and you see your score next to the goal. Reach it, and the next level begins. Miss it, and you get the same level again, with no points.
 
-A journey is seven flights and takes ten minutes. It ends with everything you delivered in one pile. Press Start to go again.
+A journey is seven levels, and takes ten minutes if you never miss a goal. It ends with everything you delivered in one pile, and your total score. Press Start to go again.
 
 ## How it fits together
 
@@ -81,7 +81,6 @@ A journey is seven flights and takes ten minutes. It ends with everything you de
 | [main.c](mondrava/main.c) | The whole game, with all graphics except the title's letters. It's annotated, so start here |
 | [letters.h](mondrava/letters.h) | The title's letters as hex digits, 32x32 pixels each |
 | [res/make_letters.py](mondrava/res/make_letters.py) | Draws those letters from a list of corners |
-| [stamp.h](mondrava/stamp.h), [res/make_stamp.py](mondrava/res/make_stamp.py) | The delivery stamps, and the script that draws them |
 | [res/title.mml](mondrava/res/title.mml), [res/theme.mml](mondrava/res/theme.mml) | The music for the title screen and the game as text: notes, instruments and drum patterns |
 | [res/title.vgm](mondrava/res/title.vgm), [res/theme.vgm](mondrava/res/theme.vgm) | The same music compiled to sound chip commands |
 | [res/make_samples.py](mondrava/res/make_samples.py) | Generates the drum and catch sounds as WAV files |
@@ -160,8 +159,7 @@ Keep the core and the recordings outside the repo, or delete them afterwards.
 - **A small background can be endless.** The platform and the empty space after it are 50 rows high, but the background only has 32. So each row is drawn just before it slides in at the top, over one that has just left at the bottom. Big scrolling levels work the same way.
 - **A sprite can't rotate.** The floor plates that tumble through the air are three drawings, squashed more and more, and one of them mirrored.
 - **A flash is only another palette.** When a rock hits, the rock and the lost parcels turn white. Their tiles don't change. The sprites switch to a palette where every colour is white, which takes two bits each.
-- **Dimming a pile takes 16 numbers.** At the end, the pile of parcels darkens so that the red stamp stands out. It has a copy of the parcels' colours in a palette of its own, and halving each of them changes the whole pile at once.
-- **Only what moves has to be a sprite.** The pile at the end can be 11 big parcels wide, more than half of what the VDP can show on a line. So each parcel is a sprite while it falls, and is drawn on the background when it lands.
+- **Only what moves has to be a sprite.** The pile at the end can be more than 300 parcels, and the VDP has 80 sprites. So each parcel is a sprite while it falls, and is drawn on the background when it lands.
 - **A firework can be 15 colour changes.** Sprillora's bursts are drawn once, fully expanded. Each pixel's colour number says when a spark passes it, so changing the colours in turn makes thousands of pixels fly outwards. Nothing moves. The title is written the same way, with numbers that follow the pen.
 - **Light is a colour that several things share.** The roofs, the crowd's shoulders and the smoke in Sprillora each have a colour of their own in the town's palette. Setting them from the brightest burst lights up the whole town.
 - **Tiles without priority can be water.** In shadow mode, the console halves the brightness where neither background has priority. Sprillora's reflections are the same tiles upside down, dimmed for free. The crowd stands there too, so its light had to be stronger.
@@ -173,7 +171,7 @@ Keep the core and the recordings outside the repo, or delete them afterwards.
 - **There are two processors.** The 68000 runs the game, while the Z80 plays the music almost for free.
 - **A wall is cheaper as a background.** Customs would need at least ten sprites side by side, half of what the VDP can show on a line. Drawn on a background, it's free. But a background moves as one piece, and the opening has to slide sideways while the wall comes down. So the game redraws the wall's three rows whenever the opening has moved eight pixels, and two sprites hide the jumps.
 - **The music can be the clock.** The Z80 counts the frames it has played, so the first parcel in space falls on the tune's first beat, at 50 Hz too. But starting a tune only leaves the Z80 a message, and until it's read, the clock still shows the previous tune's time.
-- **Wide sprites run out before many ones do.** Each line shows at most 20 sprites, but also at most 320 sprite pixels. The two stamps are 224 and 160 pixels wide, so when they shared a few lines, the end of one was cut off.
+- **Wide sprites run out before many ones do.** Each line shows at most 20 sprites, but also at most 320 sprite pixels. Mondrava once had two stamps that were 224 and 160 pixels wide, and when they shared a few lines, the end of one was cut off.
 - **The FM chip can be played by hand.** Tarn has no sound driver, because its tune follows the oars. The 68000 borrows the sound chip and writes each note itself, eight numbers at a time. The rest is the chip's own envelope, which rings for seconds without any help.
 - **Silence has a last step.** The FM chip's output has only nine bits. A note that fades too slowly gets stuck on the smallest steps and turns into a faint buzz. Fading faster at the end hides it.
 - **The processor can only multiply 16-bit numbers.** One innocent `u32` in Tarn's ripples called a helper routine for every strip of every boat. That and the colour mixing took a quarter of each frame until both were kept to 16 bits.

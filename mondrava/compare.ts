@@ -18,7 +18,7 @@ const PROBES = [
   "probeHitCount",
   "probeLostCount",
   "probeDeliveredCount",
-  "probeStampCount",
+  "probeResultCount",
   "probeFlightNumber",
 ];
 

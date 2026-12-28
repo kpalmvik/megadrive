@@ -45,10 +45,11 @@ describe("the handover", () => {
     expect(game.u16("probeDeliveredCount")).toBeLessThan(towed.length);
   });
 
-  test("is followed by a stamp and a new flight, with an empty rope", () => {
+  test("is followed by the score and a new launch, with an empty rope", () => {
     game.loadState(platformComes);
-    playUntil(game, () => game.u16("probeFlightNumber") === 2, () => game.play(1));
-    expect(game.u16("probeStampCount")).toBe(1);
+    playUntil(game, () => game.u16("probeResultCount") === 1, () => game.play(1));
+    const frameBefore = game.u32("probeFrame");
+    playUntil(game, () => game.u32("probeFrame") > frameBefore, () => game.play(1));
     expect(towedKinds(game)).toEqual([]);
     expect(game.u16("probeIsHandover")).toBe(0);
     playUntil(game, () => towedKinds(game).length > 0, () => game.play(1));

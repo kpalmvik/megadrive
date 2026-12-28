@@ -50,7 +50,6 @@ export async function buildRom(change = (source: string) => source) {
     headers: {
       "resources.h": header,
       "letters.h": await readFile(path("letters.h"), "utf8"),
-      "stamp.h": await readFile(path("stamp.h"), "utf8"),
     },
   });
   if (!result.ok || !result.binary) {

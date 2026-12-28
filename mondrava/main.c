@@ -10,7 +10,6 @@
 #include <genesis.h>
 #include "resources.h"
 #include "letters.h"
-#include "stamp.h"
 
 // Vect2D_s16 positions start in the top left corner, and y grows downwards.
 #define SCREEN_WIDTH 320
@@ -80,11 +79,6 @@
 #define CORNER_FRAME_SIDE_TILES (CORNER_FRAME_SIZE / BLOCK_SIZE)
 #define TILES_PER_CORNER_FRAME (CORNER_FRAME_SIDE_TILES * CORNER_FRAME_SIDE_TILES)
 
-#define STAMP_BLOCK_SIZE 32
-#define TILES_PER_STAMP_BLOCK 16
-#define DELIVERED_STAMP_BLOCKS (DELIVERED_STAMP_COLUMNS * DELIVERED_STAMP_ROWS)
-#define ELSEWHERE_STAMP_BLOCKS (ELSEWHERE_STAMP_COLUMNS * ELSEWHERE_STAMP_ROWS)
-
 #define BUBBLE_SIZE 24
 #define BUBBLE_SIDE_TILES (BUBBLE_SIZE / BLOCK_SIZE)
 #define TILES_PER_BUBBLE (BUBBLE_SIDE_TILES * BUBBLE_SIDE_TILES)
@@ -93,7 +87,11 @@
 #define TILES_PER_FIRE (FIRE_SIDE_TILES * FIRE_SIDE_TILES)
 #define FIRE_PICTURES 3
 #define MAGNET_WAVES 2
-#define SCORE_DIGITS 5
+// Your score and the goal, such as 1200/2000. A sprite can be four tiles wide, so this takes three
+// of them instead of one for each digit.
+#define SCORE_LETTERS 12
+#define LETTERS_PER_SPRITE 4
+#define SCORE_SPRITE_COUNT (SCORE_LETTERS / LETTERS_PER_SPRITE)
 // Everyone likes big numbers, so what counts as 1 is shown as 100.
 #define SCORE_ZEROS 2
 #define TILES_PER_POINTS (1 + SCORE_ZEROS)
@@ -189,7 +187,7 @@ enum
     LOOSE_LETTER_SPRITES = PLATE_SPRITES + FLYING_PLATES,
     MAGNET_WAVE_SPRITES = LOOSE_LETTER_SPRITES + TITLE_LENGTH,
     SCORE_SPRITES = MAGNET_WAVE_SPRITES + MAGNET_WAVES,
-    SPRITE_COUNT = SCORE_SPRITES + SCORE_DIGITS,
+    SPRITE_COUNT = SCORE_SPRITES + SCORE_SPRITE_COUNT,
 
     // Only flights without an order have powers, and they have no parcel in the corner.
     BUBBLE_SPRITE = CORNER_FRAME_SPRITE,
@@ -202,10 +200,8 @@ enum
     DROPPED_SPRITES = LIST_SPRITES + ORDER_MAX,
     GATE_POST_SPRITES = ROCK_SPRITES + ROCK_COUNT,
 
-    // The pile and the stamp come when the flight is over, so they can use any of them.
-    RAIN_SPRITES = 0,
-    DELIVERED_SPRITES = 0,
-    ELSEWHERE_SPRITES = DELIVERED_SPRITES + DELIVERED_STAMP_BLOCKS
+    // The pile comes when the journey is over, so it can use any of them.
+    RAIN_SPRITES = 0
 };
 _Static_assert(DROPPED_SPRITES + TOWED_MAX <= SPRITE_COUNT, "The handover must fit among the tunnel's sprites");
 _Static_assert(DROPPED_SPRITES >= ROCK_SPRITES + ROCK_COUNT, "Rocks and dropped parcels are on screen together");
@@ -240,9 +236,8 @@ enum
     GATE_POST_TILES = PLATE_TILES + PLATE_TURNS * TILES_PER_PLATE,
     PAPER_TILES = GATE_POST_TILES + TILES_PER_GATE_POST,
     PAPER_LETTER_TILES = PAPER_TILES + PAPER_TILE_COUNT,
-    DELIVERED_STAMP_TILES = PAPER_LETTER_TILES + ALPHABET_LENGTH,
-    ELSEWHERE_STAMP_TILES = DELIVERED_STAMP_TILES + DELIVERED_STAMP_BLOCKS * TILES_PER_STAMP_BLOCK,
-    FIRST_FREE_TILE = ELSEWHERE_STAMP_TILES + ELSEWHERE_STAMP_BLOCKS * TILES_PER_STAMP_BLOCK
+    SCORE_TILES = PAPER_LETTER_TILES + ALPHABET_LENGTH,
+    FIRST_FREE_TILE = SCORE_TILES + SCORE_LETTERS
 };
 
 // SGDK works out how much room there is when the game starts, so this number is measured.
@@ -300,7 +295,8 @@ volatile s16 probeHatchY;
 volatile u16 probeHatchWidth;
 volatile u16 probeDeliveredCount;
 volatile u16 probeTickedCount;
-volatile u16 probeStampCount;
+volatile u16 probeGoal;
+volatile u16 probeResultCount;
 volatile u16 probePileCount;
 volatile u16 probeJourneyCount;
 volatile u16 probeTowedCount;
@@ -1050,16 +1046,36 @@ static void loadPaperLetterTiles(const TileSet* font)
 
 // The points fly past stripes, floor and stars, so they have a shadow: the same digit again, one
 // pixel to the right and one down.
-static void loadShadedDigit(const TileSet* font, char digit, u16 tile)
+static void shadeLetter(const TileSet* font, char letter, u16 color, u32* tile)
 {
-    const u32* original = letterPicture(font, digit);
-    u32 shaded[8];
+    const u32* original = letterPicture(font, letter);
     for (u16 y = 0; y < 8; y++)
     {
         u32 shadow = (original[y] >> 4) | (y == 0 ? 0 : original[y - 1] >> 4);
-        shaded[y] = fillWith(original[y], COLOR_WHITE) | fillWith(shadow & ~original[y], COLOR_DARK_BLUE);
+        tile[y] = fillWith(original[y], color) | fillWith(shadow & ~original[y], COLOR_DARK_BLUE);
     }
+}
+
+static void loadShadedDigit(const TileSet* font, char digit, u16 tile)
+{
+    u32 shaded[8];
+    shadeLetter(font, digit, COLOR_WHITE, shaded);
     VDP_loadTileData(shaded, tile, 1, DMA);
+}
+
+// The score is written while you fly, so its letters wait in the 68000's own memory. ASCII has the
+// slash just before the digits.
+#define FIRST_SCORE_LETTER '/'
+#define SCORE_ALPHABET_LENGTH ('9' - FIRST_SCORE_LETTER + 1)
+enum { BELOW_GOAL, GOAL_REACHED, SCORE_COLORS };
+static u32 scoreAlphabet[SCORE_COLORS][SCORE_ALPHABET_LENGTH][8];
+static void prepareScoreAlphabet(const TileSet* font)
+{
+    for (u16 i = 0; i < SCORE_ALPHABET_LENGTH; i++)
+    {
+        shadeLetter(font, FIRST_SCORE_LETTER + i, COLOR_WHITE, scoreAlphabet[BELOW_GOAL][i]);
+        shadeLetter(font, FIRST_SCORE_LETTER + i, COLOR_YELLOW, scoreAlphabet[GOAL_REACHED][i]);
+    }
 }
 
 // 100, 200 and so on up to 800.
@@ -1078,6 +1094,7 @@ static void loadTextTiles(void)
     TileSet* font = unpackTileSet(&font_default, NULL);
     loadPaperLetterTiles(font);
     loadPointsTiles(font);
+    prepareScoreAlphabet(font);
     MEM_free(font);
 }
 
@@ -1101,8 +1118,6 @@ static void loadTiles(void)
     VDP_loadTileData(paperTiles[0], PAPER_TILES, PAPER_TILE_COUNT, DMA);
     loadGatePostTiles();
     loadTextTiles();
-    VDP_loadTileData(deliveredStamp[0][0], DELIVERED_STAMP_TILES, DELIVERED_STAMP_BLOCKS * TILES_PER_STAMP_BLOCK, DMA);
-    VDP_loadTileData(elsewhereStamp[0][0], ELSEWHERE_STAMP_TILES, ELSEWHERE_STAMP_BLOCKS * TILES_PER_STAMP_BLOCK, DMA);
 }
 
 // Sprites are small images that can be at any pixel position. This only updates a
@@ -1179,11 +1194,6 @@ static void playBounceSound(void)
 static void playCrackSound(void)
 {
     XGM2_playPCM((const u8*) sfx_crack, sizeof(sfx_crack), BOUNCE_CHANNEL);
-}
-
-static void playStampSound(void)
-{
-    XGM2_playPCM((const u8*) sfx_stamp, sizeof(sfx_stamp), CUT_CHANNEL);
 }
 
 // The PSG chip plays the arpeggios and the hi-hats, and its volume can be set by itself.
@@ -3264,18 +3274,36 @@ static bool arePointsRising(const Handover* handover)
     return handover->droppedCount > 0 && handover->dropped[handover->droppedCount - 1].age <= GONE_FRAMES + POINTS_FRAMES;
 }
 
-// Every digit is a sprite with a tile from SGDK's font, which is always in the VDP's memory.
-static void placeScore(u16 score)
+static u16 writePoints(char* text, u16 points)
 {
-    u16 digits[SCORE_DIGITS] = { 0 };
-    u16 count = SCORE_ZEROS;
-    for (u16 left = score; left > 0; left /= 10) digits[count++] = left % 10;
-    if (score == 0) count = 0;
-    hideSprites(SCORE_SPRITES + count, SCORE_DIGITS - count);
-    for (u16 i = 0; i < count; i++) placeSprite(SCORE_SPRITES + i, CORNER_X + i * BLOCK_SIZE, CORNER_Y, TILE_FONT_INDEX + '0' - ' ' + digits[count - 1 - i]);
+    u16 length = uintToStr(points, text, 1);
+    if (points == 0) return length;
+    for (u16 zero = 0; zero < SCORE_ZEROS; zero++) text[length++] = '0';
+    text[length] = 0;
+    return length;
+}
+
+// The sprites always show the same tiles, and this changes what is in them. The VDP fetches the new
+// ones in the next vertical blank, so they can't be on the stack.
+static void placeScore(u16 score, u16 goal)
+{
+    static u32 tiles[SCORE_LETTERS][8];
+    char text[2 * SCORE_LETTERS];
+    u16 length = writePoints(text, score);
+    text[length++] = '/';
+    length += writePoints(&text[length], goal);
+
+    u16 color = score >= goal ? GOAL_REACHED : BELOW_GOAL;
+    memset(tiles, 0, sizeof(tiles));
+    for (u16 i = 0; i < length; i++) memcpy(tiles[i], scoreAlphabet[color][text[i] - FIRST_SCORE_LETTER], sizeof(tiles[i]));
+    VDP_loadTileData(tiles[0], SCORE_TILES, SCORE_LETTERS, DMA_QUEUE);
+
+    hideSprites(SCORE_SPRITES, SCORE_SPRITE_COUNT);
+    for (u16 i = 0; i * LETTERS_PER_SPRITE < length; i++)
+        VDP_setSprite(SCORE_SPRITES + i, CORNER_X + i * LETTERS_PER_SPRITE * BLOCK_SIZE, CORNER_Y, SPRITE_SIZE(LETTERS_PER_SPRITE, 1), TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, SCORE_TILES + i * LETTERS_PER_SPRITE));
 }
 #define HIGHEST_SCORE (HANDOVERS_MAX * TOWED_MAX * (TOWED_MAX + 1) / 2)
-_Static_assert(HIGHEST_SCORE < 1000, "There must be room for all the digits");
+_Static_assert(HIGHEST_SCORE < 1000 && 3 + SCORE_ZEROS + 1 + 3 + SCORE_ZEROS <= SCORE_LETTERS, "There must be room for a score, a slash and a goal");
 
 // The whole order, instead of only what is missing.
 #define LIST_SPACING 13
@@ -3289,110 +3317,7 @@ static void placeList(const Handover* handover, const Order* order)
     }
 }
 
-// ---- The delivery note ----
-
-// Everything that was ordered and everything that arrived during one flight.
-#define NOTE_SLOTS 9
-typedef struct
-{
-    u16 ordered[NOTE_SLOTS];
-    u16 orderedCount;
-    Arrival arrived[HANDOVERS_MAX * TOWED_MAX];
-    u16 arrivedCount;
-} Delivery;
-
-static void addToDelivery(Delivery* delivery, const Order* order, const Handover* handover)
-{
-    for (u16 i = 0; i < handover->arrivedCount; i++)
-    {
-        Arrival arrival = handover->arrived[i];
-        if (arrival.orderSlot != NOT_ORDERED) arrival.orderSlot += delivery->orderedCount;
-        delivery->arrived[delivery->arrivedCount++] = arrival;
-    }
-    for (u16 i = 0; i < order->count; i++) delivery->ordered[delivery->orderedCount++] = order->kinds[i];
-}
-
-// What was ordered next to what arrived. Then the stamp, which is always as proud.
-#define NOTE_COLUMNS 28
-#define NOTE_ROWS 22
-#define NOTE_LEFT_COLUMN ((SCREEN_COLUMNS - NOTE_COLUMNS) / 2)
-#define NOTE_BOTTOM_Y 200
-#define NOTE_SPEED 8
-#define NOTE_PARCELS_COLUMN 10
-#define NOTE_LABELS_COLUMN 2
-
-enum { ORDERED_ROW = 5, ARRIVED_ROW = 8, BONUS_ROW = 11 };
-
-// Without an order there's nothing to compare with, so what arrived gets the whole note.
-#define ONLY_ARRIVED_ROW ORDERED_ROW
-
-typedef enum { ALWAYS, WITH_ORDER, WITHOUT_ORDER } NoteCondition;
-static const struct { u8 column, row; NoteCondition condition; const char* text; } noteTexts[] = {
-    { 2, 2, ALWAYS, "MONDRAVA INTERPLANETARY" },
-    { NOTE_LABELS_COLUMN, ORDERED_ROW, WITH_ORDER, "ORDERED" },
-    { NOTE_LABELS_COLUMN, ARRIVED_ROW, WITH_ORDER, "ARRIVED" },
-    { NOTE_LABELS_COLUMN, BONUS_ROW, WITH_ORDER, "BONUS" },
-    { NOTE_LABELS_COLUMN, ONLY_ARRIVED_ROW, WITHOUT_ORDER, "ARRIVED" }
-};
-
-static u16 paperAttributes(u16 tile, bool isUpsideDown)
-{
-    return TILE_ATTR_FULL(FLOOR_PALETTE, FALSE, isUpsideDown, FALSE, PAPER_TILES + tile);
-}
-
-static u16 noteTile(u16 row)
-{
-    if (row == 0) return paperAttributes(PAPER_EDGE, FALSE);
-    if (row == NOTE_ROWS - 1) return paperAttributes(PAPER_EDGE, TRUE);
-    return paperAttributes(row == 3 ? PAPER_LINE : PAPER_PLAIN, FALSE);
-}
-
-static void writeTexts(u16* tiles, u16 row, bool wasOrdered)
-{
-    NoteCondition skipped = wasOrdered ? WITHOUT_ORDER : WITH_ORDER;
-    for (u16 i = 0; i < sizeof(noteTexts) / sizeof(noteTexts[0]); i++)
-    {
-        if (noteTexts[i].row != row || noteTexts[i].condition == skipped) continue;
-        u16* tile = &tiles[noteTexts[i].column];
-        for (const char* letter = noteTexts[i].text; *letter; letter++, tile++)
-            if (*letter != ' ') *tile = TILE_ATTR_FULL(FLOOR_PALETTE, FALSE, FALSE, FALSE, PAPER_LETTER_TILES + *letter - 'A');
-    }
-}
-
-// The big parcels were made for sprites, so their tiles go down each column first.
-static u16 bigParcelTile(u16 palette, u16 kind, u16 column, u16 row)
-{
-    return TILE_ATTR_FULL(palette, FALSE, FALSE, FALSE, BIG_PARCEL_TILES + kind * TILES_PER_BIG_PARCEL + column * BIG_PARCEL_SIDE_TILES + row);
-}
-
-static void drawBigParcel(u16 palette, u16 kind, u16 column, u16 row)
-{
-    for (u16 y = 0; y < BIG_PARCEL_SIDE_TILES; y++)
-        for (u16 x = 0; x < BIG_PARCEL_SIDE_TILES; x++)
-            VDP_setTileMapXY(BG_A, bigParcelTile(palette, kind, x, y), column + x, row + y);
-}
-
-static void drawOrder(u16* tiles, const Delivery* delivery, u16 row)
-{
-    if (row < ORDERED_ROW || row >= ORDERED_ROW + BIG_PARCEL_SIDE_TILES) return;
-    for (u16 i = 0; i < delivery->orderedCount * BIG_PARCEL_SIDE_TILES; i++)
-        tiles[NOTE_PARCELS_COLUMN + i] = bigParcelTile(PAL0, delivery->ordered[i / BIG_PARCEL_SIDE_TILES], i % BIG_PARCEL_SIDE_TILES, row - ORDERED_ROW);
-}
-
-// The note slides in from the top, so its last row comes first.
-static u16 noteBackgroundRow(u16 row)
-{
-    return slidingBackgroundRow(NOTE_ROWS - 1 - row);
-}
-
-static void drawNoteRow(const Delivery* delivery, u16 row)
-{
-    u16 tiles[NOTE_COLUMNS];
-    for (u16 column = 0; column < NOTE_COLUMNS; column++) tiles[column] = noteTile(row);
-    writeTexts(tiles, row, delivery->orderedCount > 0);
-    drawOrder(tiles, delivery, row);
-    VDP_setTileMapDataRow(BG_A, tiles, noteBackgroundRow(row), NOTE_LEFT_COLUMN, NOTE_COLUMNS, DMA_QUEUE_COPY);
-}
+// ---- Between two levels ----
 
 static void showNextFrame(Stars* stars)
 {
@@ -3412,148 +3337,80 @@ static u16 nextMusicTime(u16 interval)
     return (XGM2_getElapsed() / interval + 1) * interval;
 }
 
-static void slideInNote(Stars* stars, const Delivery* delivery)
+static void waitFrames(Stars* stars, u16 frames)
 {
-    u16 rowsDrawn = 0;
-    for (u16 scroll = NOTE_SPEED; scroll <= NOTE_BOTTOM_Y; scroll += NOTE_SPEED)
+    for (u16 i = 0; i < frames; i++) showNextFrame(stars);
+}
+
+#define RESULT_LEFT_COLUMN 13
+#define RESULT_RIGHT_COLUMN 27
+enum { RESULT_LEVEL_ROW = 8, RESULT_SCORE_ROW = 11, RESULT_GOAL_ROW = 13, RESULT_VERDICT_ROW = 17 };
+
+static void drawPoints(const char* label, u16 points, u16 row)
+{
+    char text[SCORE_LETTERS];
+    u16 length = writePoints(text, points);
+    VDP_drawText(label, RESULT_LEFT_COLUMN, row);
+    VDP_drawText(text, RESULT_RIGHT_COLUMN - length, row);
+}
+
+#define COUNTING_STEPS 16
+#define FRAMES_PER_COUNTING_STEP 3
+static void countScore(Stars* stars, u16 score)
+{
+    if (score == 0) return;
+    for (u16 step = 1; step <= COUNTING_STEPS; step++)
     {
-        while (rowsDrawn < NOTE_ROWS && isRowDue(rowsDrawn, scroll))
-        {
-            drawNoteRow(delivery, NOTE_ROWS - 1 - rowsDrawn);
-            rowsDrawn++;
-        }
-        scrollFloor(scroll);
-        showNextFrame(stars);
+        drawPoints("SCORE", score * step / COUNTING_STEPS, RESULT_SCORE_ROW);
+        if (step % 2 == 0) playDeliverySound(TRUE);
+        waitFrames(stars, FRAMES_PER_COUNTING_STEP);
     }
 }
 
-static void drawArrival(u16 kind, u16 slot, u16 row)
-{
-    drawBigParcel(PAL0, kind, NOTE_LEFT_COLUMN + NOTE_PARCELS_COLUMN + slot * BIG_PARCEL_SIDE_TILES, noteBackgroundRow(row));
-}
-
-// The stamp is there long enough to laugh at before the tune is over. Otherwise the tune would
-// start again, only to be cut off by the next flight.
-#define THEME_END THEME_PART_START(THEME_PART_COUNT)
+// Short enough that the next launch is never far away, whether you made it or not.
 #define FADE_FRAMES 16
-#define SHORTEST_LOOK_FRAMES 160
-#define LAST_STAMP_BAR ((THEME_END - FADE_FRAMES - SHORTEST_LOOK_FRAMES - THEME_INTRO_FRAMES) / THEME_FRAMES_PER_BAR)
-#define LAST_STAMP_TIME (THEME_INTRO_FRAMES + LAST_STAMP_BAR * THEME_FRAMES_PER_BAR)
-#define STAMP_FALL_FRAMES 8
-
-// The more you bring, the faster it's counted, but always in time with the music.
-static u16 framesPerArrival(u16 arrivals)
+#define FRAMES_BEFORE_VERDICT 20
+#define VERDICT_FRAMES 90
+static void showResult(Stars* stars, u16 level, u16 score, u16 goal)
 {
-    static const u8 paces[] = { THEME_FRAMES_PER_BEAT / 2, THEME_FRAMES_PER_BEAT / 4, THEME_FRAMES_PER_BEAT / 6 };
-    s16 framesLeft = LAST_STAMP_TIME - STAMP_FALL_FRAMES - (s16) XGM2_getElapsed();
-    for (u16 i = 0; i < sizeof(paces); i++) if (arrivals * paces[i] <= framesLeft) return paces[i];
-    return THEME_FRAMES_PER_BEAT / 8;
-}
+    static const char* const verdicts[] = { "TRY AGAIN", "GOAL REACHED" };
+    bool isReached = score >= goal;
+    char levelText[] = "LEVEL 0";
+    levelText[strlen(levelText) - 1] += level;
 
-// One at a time, in time with the music. What nobody ordered is a bonus, and there can be
-// several rows of it.
-static void showArrivals(Stars* stars, const Delivery* delivery)
-{
-    bool wasOrdered = delivery->orderedCount > 0;
-    u16 firstRow = wasOrdered ? BONUS_ROW : ONLY_ARRIVED_ROW;
-    u16 bonusCount = 0;
-    if (delivery->arrivedCount == 0) return;
-    waitForMusic(stars, nextMusicTime(THEME_FRAMES_PER_BEAT));
-    u16 pace = framesPerArrival(delivery->arrivedCount);
-    for (u16 i = 0; i < delivery->arrivedCount; i++)
-    {
-        u16 kind = delivery->arrived[i].kind;
-        s16 slot = delivery->arrived[i].orderSlot;
-        bool isOrdered = slot != NOT_ORDERED;
-        if (isOrdered) drawArrival(kind, slot, ARRIVED_ROW);
-        else
-        {
-            drawArrival(kind, bonusCount % NOTE_SLOTS, firstRow + bonusCount / NOTE_SLOTS * BIG_PARCEL_SIDE_TILES);
-            bonusCount++;
-        }
-        playDeliverySound(isOrdered || !wasOrdered);
-        waitForMusic(stars, nextMusicTime(pace));
-    }
-}
-
-static void placeStamp(u16 firstSprite, u16 firstTile, u16 columns, u16 rows, s16 x, s16 y)
-{
-    for (u16 row = 0; row < rows; row++)
-        for (u16 column = 0; column < columns; column++)
-        {
-            u16 block = row * columns + column;
-            u16 tile = TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, firstTile + block * TILES_PER_STAMP_BLOCK);
-            VDP_setSprite(firstSprite + block, x + column * STAMP_BLOCK_SIZE, y + row * STAMP_BLOCK_SIZE, SPRITE_SIZE(4, 4), tile);
-        }
-}
-
-// The stamp falls faster and faster, and then everything shakes.
-#define STAMP_SHAKE_FRAMES 12
-#define STAMP_FLASH_FRAMES 2
-static void slamStamp(Stars* stars, u16 firstSprite, u16 firstTile, u16 columns, u16 rows, s16 y)
-{
-    s16 x = (SCREEN_WIDTH - columns * STAMP_BLOCK_SIZE) / 2;
-    for (s16 frame = 0; frame < STAMP_FALL_FRAMES; frame++)
-    {
-        s16 height = 3 * (STAMP_FALL_FRAMES * STAMP_FALL_FRAMES - frame * frame);
-        placeStamp(firstSprite, firstTile, columns, rows, x, y - height);
-        showNextFrame(stars);
-    }
-    playStampSound();
-    for (s16 framesLeft = STAMP_SHAKE_FRAMES; framesLeft >= 0; framesLeft--)
-    {
-        s16 shake = framesLeft % 2 == 0 ? framesLeft / 2 : -framesLeft / 2;
-        placeStamp(firstSprite, firstTile, columns, rows, x + shake, y);
-        if (framesLeft > STAMP_SHAKE_FRAMES - STAMP_FLASH_FRAMES) whitenSprites(firstSprite, columns * rows);
-        VDP_setHorizontalScroll(BG_A, shake);
-        showNextFrame(stars);
-    }
-}
-
-// The VDP shows at most 320 sprite pixels per line, and the stamps are 224 and 160 wide.
-// So they must not share a line, or the end of the second one disappears.
-#define DELIVERED_Y 104
-#define DELIVERED_ELSEWHERE_Y 56
-#define ELSEWHERE_Y (DELIVERED_ELSEWHERE_Y + DELIVERED_STAMP_ROWS * STAMP_BLOCK_SIZE)
-static void stampDelivered(Stars* stars, bool hasArrived)
-{
-    waitForMusic(stars, nextMusicTime(THEME_FRAMES_PER_BAR) - STAMP_FALL_FRAMES);
-    slamStamp(stars, DELIVERED_SPRITES, DELIVERED_STAMP_TILES, DELIVERED_STAMP_COLUMNS, DELIVERED_STAMP_ROWS, hasArrived ? DELIVERED_Y : DELIVERED_ELSEWHERE_Y);
-    if (hasArrived) return;
-    waitForMusic(stars, nextMusicTime(THEME_FRAMES_PER_BAR) - STAMP_FALL_FRAMES);
-    slamStamp(stars, ELSEWHERE_SPRITES, ELSEWHERE_STAMP_TILES, ELSEWHERE_STAMP_COLUMNS, ELSEWHERE_STAMP_ROWS, ELSEWHERE_Y);
-}
-
-static void showDeliveryNote(Stars* stars, const Delivery* delivery)
-{
     hideSprites(0, SPRITE_COUNT);
     VDP_clearTileMapRect(BG_A, 0, 0, SCREEN_COLUMNS, BACKGROUND_ROWS);
-    slideInNote(stars, delivery);
-    showArrivals(stars, delivery);
-    stampDelivered(stars, delivery->arrivedCount > 0);
-    probeStampCount++;
-    u16 now = XGM2_getElapsed();
-    waitForMusic(stars, max(THEME_END - FADE_FRAMES, now + SHORTEST_LOOK_FRAMES));
+    scrollFloor(0);
+    VDP_drawText(levelText, (SCREEN_COLUMNS - strlen(levelText)) / 2, RESULT_LEVEL_ROW);
+    drawPoints("GOAL", goal, RESULT_GOAL_ROW);
+    drawPoints("SCORE", 0, RESULT_SCORE_ROW);
+    waitFrames(stars, FRAMES_BEFORE_VERDICT);
+    countScore(stars, score);
+    waitFrames(stars, FRAMES_BEFORE_VERDICT);
+
+    const char* verdict = verdicts[isReached];
+    VDP_drawText(verdict, (SCREEN_COLUMNS - strlen(verdict)) / 2, RESULT_VERDICT_ROW);
+    if (isReached) playPowerSound();
+    else playCutSound();
+    probeResultCount++;
+    waitFrames(stars, VERDICT_FRAMES);
 }
+_Static_assert(JOURNEY_FLIGHTS < 10, "The level is written with one digit");
 
 // ---- The end of the journey ----
 
-// Everything you delivered rains down into one pile, and gets the same stamp as always. The
-// theme just plays on, because the journey ends where it starts over.
+// Everything you delivered on the levels you made it through rains down into one pile. The theme
+// just plays on, because the journey ends where it starts over.
 typedef struct
 {
     u8 kinds[PILE_MAX];
     u16 count;
+    u16 score;
 } Pile;
 
 #define DEPOT_ROW 26
 #define DEPOT_Y (DEPOT_ROW * BLOCK_SIZE)
 #define DEPOT_ROWS 2
-
-static void addToPile(Pile* pile, const Delivery* delivery)
-{
-    for (u16 i = 0; i < delivery->arrivedCount; i++) pile->kinds[pile->count++] = delivery->arrived[i].kind;
-}
 
 static u16 pileWidth(u16 count)
 {
@@ -3627,18 +3484,9 @@ static void rainParcels(Stars* stars, const Pile* pile)
     probePileCount = pile->count;
 }
 
-// A red stamp would drown in a colourful pile. The pile has a copy of the parcels' colours to
-// itself, so halving 16 numbers dims all of it. Each colour has three bits of red, green and
-// blue, and the mask removes the bits that end up in the wrong place.
-static void dimPile(void)
-{
-    u16 dimmed[16];
-    for (u16 i = 0; i < 16; i++) dimmed[i] = (gameColors[i] >> 1) & 0x666;
-    PAL_setPalette(PILE_PALETTE, dimmed, DMA_QUEUE_COPY);
-}
-
 #define FRAMES_BEFORE_PRESS_START 240
-#define PILE_PRESS_START_ROW 3
+#define PILE_SCORE_ROW 2
+#define PILE_PRESS_START_ROW 4
 static void waitForStart(Stars* stars)
 {
     for (u32 frame = 0; !isPressed(JOY_readJoypad(JOY_1), BUTTON_START); frame++)
@@ -3649,14 +3497,21 @@ static void waitForStart(Stars* stars)
     while (isPressed(JOY_readJoypad(JOY_1), BUTTON_START)) showNextFrame(stars);
 }
 
+static void showTotal(u16 score)
+{
+    char text[] = "TOTAL SCORE            ";
+    writePoints(&text[strlen("TOTAL SCORE ")], score);
+    VDP_drawText(text, (SCREEN_COLUMNS - strlen(text)) / 2, PILE_SCORE_ROW);
+    playPowerSound();
+}
+
 static void showProudPile(Stars* stars, const Pile* pile)
 {
     openDepot(stars);
     setSparkle(0);
     rainParcels(stars, pile);
     waitForMusic(stars, nextMusicTime(THEME_FRAMES_PER_BAR));
-    dimPile();
-    stampDelivered(stars, pile->count > 0);
+    showTotal(pile->score);
     probeJourneyCount++;
     waitForStart(stars);
 }
@@ -3677,16 +3532,17 @@ typedef struct
     bool canSaveCargo;
     bool hasPowers;
     u8 hatchColumns;
+    u8 goal;
 } FlightPlan;
 
 static const FlightPlan flightPlans[] = {
-    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 28, .extraRocks = 0, .gateCount = 0, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowers = TRUE, .hatchColumns = 8 },
-    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 26, .extraRocks = 0, .gateCount = 0, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowers = TRUE, .hatchColumns = 8 },
-    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 24, .extraRocks = 0, .gateCount = 1, .gateSpeed = SUBPIXELS / 2, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowers = TRUE, .hatchColumns = 8 },
-    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 22, .extraRocks = 0, .gateCount = 1, .gateSpeed = SUBPIXELS * 3 / 4, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowers = TRUE, .hatchColumns = 8 },
-    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 20, .extraRocks = 0, .gateCount = 1, .gateSpeed = SUBPIXELS * 3 / 4, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowers = TRUE, .hatchColumns = 6 },
-    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 18, .extraRocks = 0, .gateCount = 2, .gateSpeed = SUBPIXELS, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowers = TRUE, .hatchColumns = 6 },
-    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 16, .extraRocks = 0, .gateCount = 2, .gateSpeed = SUBPIXELS, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowers = TRUE, .hatchColumns = 6 }
+    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 28, .extraRocks = 0, .gateCount = 0, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowers = TRUE, .hatchColumns = 8, .goal = 10 },
+    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 26, .extraRocks = 0, .gateCount = 0, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowers = TRUE, .hatchColumns = 8, .goal = 15 },
+    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 24, .extraRocks = 0, .gateCount = 1, .gateSpeed = SUBPIXELS / 2, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowers = TRUE, .hatchColumns = 8, .goal = 20 },
+    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 22, .extraRocks = 0, .gateCount = 1, .gateSpeed = SUBPIXELS * 3 / 4, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowers = TRUE, .hatchColumns = 8, .goal = 25 },
+    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 20, .extraRocks = 0, .gateCount = 1, .gateSpeed = SUBPIXELS * 3 / 4, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowers = TRUE, .hatchColumns = 6, .goal = 30 },
+    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 18, .extraRocks = 0, .gateCount = 2, .gateSpeed = SUBPIXELS, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowers = TRUE, .hatchColumns = 6, .goal = 35 },
+    { .orderCount = 0, .areRocksShifting = TRUE, .rockGap = 16, .extraRocks = 0, .gateCount = 2, .gateSpeed = SUBPIXELS, .dropOffCount = DROP_OFFS_MAX, .canSaveCargo = TRUE, .hasPowers = TRUE, .hatchColumns = 6, .goal = 40 }
 };
 _Static_assert(sizeof(flightPlans) / sizeof(flightPlans[0]) >= JOURNEY_FLIGHTS, "Every flight needs a plan");
 
@@ -3712,7 +3568,8 @@ typedef struct
     u16 dropOffsReached, hatchesCalled;
     bool isDropOffShowing, isHatchNear;
     Handover handover;
-    Delivery delivery;
+    u8 delivered[HANDOVERS_MAX * TOWED_MAX];
+    u16 deliveredCount;
     u16 score;
     u16 framesSinceDeparture;
     u16 parcelsHeard;
@@ -3756,7 +3613,7 @@ static void placeShipAndCargo(const Flight* flight)
 #define STRAY_INTERVAL_FRAMES 150
 #define SHORT_STRAY_INTERVAL_FRAMES 40
 
-static void setUpFlight(Flight* flight, u16 number, u32 titleFrame)
+static void setUpFlight(Flight* flight, u16 number, u32 titleFrame, bool isAfterTitle)
 {
     memset(flight, 0, sizeof(*flight));
     flight->number = number;
@@ -3773,9 +3630,9 @@ static void setUpFlight(Flight* flight, u16 number, u32 titleFrame)
     if (hasOrder(&flight->order)) flight->falling[ORDERED_PARCEL] = (Parcel) { .x = 240, .y = JUST_ABOVE_SCREEN, .kind = flight->missingKind };
     flight->strayFramesLeft = STRAY_INTERVAL_FRAMES;
     flight->isTunnelShowing = TRUE;
-    setUpTunnel(&flight->tunnel, titleFrame, number == 0, !hasOrder(&flight->order));
+    setUpTunnel(&flight->tunnel, titleFrame, isAfterTitle, !hasOrder(&flight->order));
     hideSprites(MAGNET_WAVE_SPRITES, MAGNET_WAVES);
-    hideSprites(SCORE_SPRITES, SCORE_DIGITS);
+    placeScore(0, flight->plan->goal);
 
     placeShipAndCargo(flight);
     placeLostCargo(&flight->lost);
@@ -3924,6 +3781,7 @@ static void updateProbes(const Flight* flight)
     probeGate = &flight->gate;
     probePowers = &flight->powers;
     probeScore = flight->score;
+    probeGoal = flight->plan->goal;
     probeFrame++;
 }
 
@@ -3967,9 +3825,15 @@ static const u16 dropOffTimes[DROP_OFFS_MAX] = {
     THEME_PART_START(BREAKDOWN_PART)
 };
 
+static void rememberDelivered(Flight* flight)
+{
+    const Handover* handover = &flight->handover;
+    for (u16 i = 0; i < handover->droppedCount; i++) flight->delivered[flight->deliveredCount++] = handover->dropped[i].kind;
+}
+
 static void finishDropOff(Flight* flight)
 {
-    addToDelivery(&flight->delivery, &flight->order, &flight->handover);
+    rememberDelivered(flight);
     flight->isHatchNear = FALSE;
 }
 
@@ -3983,15 +3847,15 @@ static void removeDropOff(Flight* flight)
     scrollFloor(0);
 }
 
-// Without an order, there's a score instead.
 static void deliver(Flight* flight)
 {
     Handover* handover = &flight->handover;
     u16 before = pointsFor(handover->droppedCount);
     dropParcels(handover, &flight->order, &flight->rope);
-    if (hasOrder(&flight->order)) return;
-    flight->score += pointsFor(handover->droppedCount) - before;
-    placeScore(flight->score);
+    u16 points = pointsFor(handover->droppedCount) - before;
+    if (points == 0) return;
+    flight->score += points;
+    placeScore(flight->score, flight->plan->goal);
 }
 
 static void openDropOff(Flight* flight)
@@ -4129,11 +3993,18 @@ static void updateFlight(Flight* flight, Stars* stars)
     else if (!flight->isTunnelShowing) flyThroughRocks(flight);
 }
 
-static void playFlight(Stars* stars, Pile* pile, u16 number, u32 titleFrame)
+static void addToPile(Pile* pile, const Flight* flight)
+{
+    for (u16 i = 0; i < flight->deliveredCount; i++) pile->kinds[pile->count++] = flight->delivered[i];
+    pile->score += flight->score;
+}
+
+// Tells whether you reached the goal. If you didn't, nothing from this flight counts.
+static bool playFlight(Stars* stars, Pile* pile, u16 number, u32 titleFrame, bool isAfterTitle)
 {
     // Too big for the stack, which is only 2.5 KB.
     static Flight flight;
-    setUpFlight(&flight, number, titleFrame);
+    setUpFlight(&flight, number, titleFrame, isAfterTitle);
     setSparkle(0);
     startTheme();
 
@@ -4149,9 +4020,11 @@ static void playFlight(Stars* stars, Pile* pile, u16 number, u32 titleFrame)
         // a steady speed.
         SYS_doVBlankProcess();
     }
-    addToDelivery(&flight.delivery, &flight.order, &flight.handover);
-    showDeliveryNote(stars, &flight.delivery);
-    addToPile(pile, &flight.delivery);
+    rememberDelivered(&flight);
+    showResult(stars, number + 1, flight.score, flight.plan->goal);
+    if (flight.score < flight.plan->goal) return FALSE;
+    addToPile(pile, &flight);
+    return TRUE;
 }
 
 static void fadeToBlack(void)
@@ -4170,13 +4043,17 @@ static void clearForTitle(void)
 
 static void goOnJourney(Stars* stars)
 {
-    Pile pile = { .count = 0 };
+    static Pile pile;
+    memset(&pile, 0, sizeof(pile));
     u32 titleFrame = showTitleScreen(stars);
-    for (u16 number = 0; number < JOURNEY_FLIGHTS; number++)
+    bool isAfterTitle = TRUE;
+    for (u16 number = 0; number < JOURNEY_FLIGHTS;)
     {
-        playFlight(stars, &pile, number, titleFrame);
+        bool isReached = playFlight(stars, &pile, number, titleFrame, isAfterTitle);
+        if (isReached) number++;
         fadeToBlack();
         titleFrame = TITLE_LANDED_FRAME;
+        isAfterTitle = FALSE;
     }
     showProudPile(stars, &pile);
     fadeToBlack();

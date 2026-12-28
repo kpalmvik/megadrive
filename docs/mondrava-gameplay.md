@@ -84,7 +84,7 @@ If it's still too easy to sit still, change `rockGap` in `flightPlans`. At 6 ins
 **The hatches are built on the first flight, and passed.** The owner thinks they're great, but the first ones, about three times as large, were way too big. It isn't too much to watch. Each one had an order of its own, but that didn't matter in the slightest: the owner dropped off whatever was on the rope. That makes it a game of hoarding, like Sonic's rings, not of finding the right key for the right door. So the orders are gone from this flight. How the hatches work:
 
 - **Hatches are hard to reach.** They are small docks, with a hatch of 24x24 pixels, at the edge farthest from the ship, so you have to cross the field with your whole rope. While one is near, about one rock in six is on its way to it, besides those aimed at you. You have three seconds from when it appears until it reaches a ship with a full rope.
-- Two hatches come 20 seconds apart, and the big platform at the end works as a third. The delivery note lists everything that arrived at all three.
+- Two hatches come 20 seconds apart, and the big platform at the end works as a third. All three give points.
 - When a hatch has passed, what's left on the rope moves up to close the gaps, and the ship sinks back.
 
 A simulated pilot who dodges rocks on the way got about 70% of its parcels into the hatches and was hit 0-2 times per flight. One who flies straight there lost most of its cargo first, with one or two hits per visit. When half of the rocks went for the hatch, that failed almost every time. `ROCKS_PER_ROCK_TO_HATCH` sets how many do.
@@ -150,25 +150,24 @@ A flight lasts about 80 seconds.
    - Parcels drop in one at a time. The rope itself stays, so the rest keep swinging as before.
    - The hatch takes anything, without noticing.
    - *New:* near misses count. A parcel that grazes a rock throws sparks and makes a sound, so that a tight gap feels like a feat.
-3. **The stamp.** You see how the company thinks it went, and the stamp slams down.
+3. **The score.** You see your points and the goal for a few seconds. Then comes the next launch, or the same one again.
 
 ## The comedy
 
 The ship flies beautifully, everything behind it is a disaster, and Mondrava has never been prouder. It's a 90s company: all slogan, no service. The tone is Arch Rivals meets ToeJam & Earl.
 
 - **Losing cargo is slapstick.** You got through, and then you watch the rest not make it.
-- **You're promoted for failing.** *New.* The delivery note ends with your new job title. Deliver everything and you're still COURIER, because you're far too useful to promote. Lose a few and you're REGIONAL ROPE MANAGER. Lose the lot and you're VICE PRESIDENT OF GRAVITY.
-- **The company never shuts up.** *New.* Every delivery note has another slogan. There have to be plenty, because a joke in text wears out fast:
+- **You're promoted for failing.** *New.* Needs a new home, because it was meant for the delivery note. Every flight ends with your new job title. Deliver everything and you're still COURIER, because you're far too useful to promote. Lose a few and you're REGIONAL ROPE MANAGER. Lose the lot and you're VICE PRESIDENT OF GRAVITY.
+- **The company never shuts up.** *New.* Needs a new home too. Every flight has another slogan. There have to be plenty, because a joke in text wears out fast:
   - IT DEFINITELY LEFT OUR BUILDING!
   - 30 MINUTES OR IT'S YOUR FAULT!
   - NOW WITH MORE ROPE!
   - 99% OF ASTEROIDS NOT HIT!
   - YOUR PARCEL IS IMPORTANT TO SOMEONE!
   - COMPLAINTS? CALL 1-900-MONDRAVA! ONLY $4.99 A MINUTE!
-- **The stamp is always the same.** Whatever reached the hatch, it's a huge, proud DELIVERED. If nothing did, it's DELIVERED (ELSEWHERE).
 - **The hold music.** *New.* The company shouts, but its music is polite and plays on, whatever happens. See [The music](#the-music).
 
-All the text is on the delivery note, when there's nothing to dodge. You can skip reading it and still know how to play.
+Any text belongs where there's nothing to dodge. You can skip reading it and still know how to play.
 
 ## What makes it impressive
 
@@ -194,10 +193,10 @@ Today the launch, the rocks, customs and the handover are all timed to the theme
 *New.* Decided on 28 December 2026, after the playtest of the powers. Without a score, delivering parcels means nothing, and the delivery note says nothing worth stopping for. So:
 
 - **Every delivered parcel gives points,** and each one in the same delivery is worth more than the one before: 1, 2, 3 and so on. A full rope gives 36 points and two half ropes 20, so waiting pays off, if you dare. It also makes three alike a question: cash them in or keep the power? The points rise from the hatch, one parcel at a time, and the total is in the corner. *Built on the first flight*, shown with two extra zeros: 100, 200 and up to 800. The big platform at the end counts as one more delivery.
-- **The game is split into levels,** and each one asks for a certain score before the next one opens. The owner chose this over one unbroken journey and over an endless game.
+- **The game is split into levels,** and each one asks for a certain score before the next one opens. *Built.* The owner chose this over one unbroken journey and over an endless game.
 - **All seven flights become levels,** with the same rules as the first one. *Built.* They have docks, powers, points and shifting rocks now, and no orders. Customs and the docks take turns, because they are drawn on the same background.
-- **If you miss the goal, you fly the same level again,** right away and with no points. A level takes less than a minute and a half, so it costs little.
-- **Between two levels you see your score and the goal,** and then comes the next launch. The delivery note goes, and so does the stamp, completely.
+- **If you miss the goal, you fly the same level again,** right away and with no points. *Built.* A level takes less than a minute and a half, so it costs little.
+- **Between two levels you see your score and the goal,** and then comes the next launch. *Built.* The delivery note is gone, and so is the stamp, completely. While you fly, the corner shows both numbers, and they turn yellow when you have enough.
 - **Parcels get scarcer from level to level.** In the playtest the owner always cashed in, and rightly so: an empty rope was full again after 6 seconds, while the docks came 22 seconds apart. Three simulated strategies gave about the same score, whether they delivered at every dock or waited for a longer rope. Points that rise don't make a choice as long as there's plenty.
 
 **For later: every level has its own look and its own music.** The owner's idea. They could go beyond space: over the surface of a planet, or over landscapes in the style of Micro Machines, where a kitchen table or a garden is the whole world. The game is seen from above already, so only what's underneath has to change. The rocks and docks would need to become something that belongs there. The rules should stay the same, or each level has to be learnt from the start. On the console, each level could load its own tiles and palettes while the screen is dark. The stars use one of the two backgrounds, so a landscape would replace them, and docks would still slide past on the other.
@@ -206,7 +205,7 @@ Today the launch, the rocks, customs and the handover are all timed to the theme
 
 It takes ten minutes, seven flights, and it ends. We leave it as it is until a single flight is fun, and then fit it to that flight. The flights will have to differ in what you see and do, not only in numbers. Along the way, customs is a gate that slides sideways while your rope is still passing through.
 
-**The ending is the proud pile.** Every parcel that reached a hatch rains down into one pile, large or small, and the pile gets the same stamp as always. There's nothing to steer. If nothing ever arrived, the empty floor gets DELIVERED (ELSEWHERE).
+**The ending is the proud pile.** Every parcel that reached a hatch rains down into one pile, large or small, and then you see your total score. There's nothing to steer. Only levels where you reached the goal count.
 
 ## Build order
 
@@ -255,26 +254,23 @@ The owner decides whether a step passes. It also helps to hand the controller to
 
 ## What exists today
 
-This is what the first playtest was about. Of the new ideas, [shifting asteroids](#shifting-asteroids), [drop-offs along the way](#drop-offs-along-the-way) and [powers](#powers) have been added since, and only on the first flight. That flight has no order either: up to three parcels fall at a time, and the hangar throws fewer than before, so that the rope isn't full before you reach space.
-
 - **The launch,** in time with the drums and different each time. Whatever you touch in the tunnel sticks to the rope.
 - **The rope,** with up to eight parcels, heavy and slow to swing. The ship and the end of the rope catch. What the ship catches slides down the rope and bumps the others. A ninth parcel pushes out the oldest one.
 - **The ship,** a worn-out freighter mended with whatever was lying around. It looks 16 pixels wide, but only the 8x8 in the middle can be hit.
 - **The band.** The arpeggios and hi-hats get louder with every parcel on the rope.
-- **The parcels,** in all four colours. A stray one falls past now and then.
-- **The rocks,** in seven formations in random order along a lane that is always clear. They follow the music. A simulated pilot who protects the rope got through three whole flights without a hit, and one who only protects the ship was hit 7-12 times per flight.
-- **The order.** The corner shows what is missing, and that parcel flashes and keeps falling. When nothing is missing, the corner shows the platform.
+- **The parcels,** in all four colours.
+- **The rocks,** which shift and follow the music. A simulated pilot who only dodges is hit at most about once per flight, even on the last one, so there is always a way through. One who protects the rope but also goes after parcels is hit 2-3 times, and one who only protects the ship 7-11 times.
 - **The cut.** The game freezes for a sixth of a second with the rock and everything it takes in white. Then the lost cargo tumbles away and the ship sinks back down. Each rock only hits once.
 
 - **The handover.** The platform slides past at the climax. Its hatch is 64 pixels wide, which is forgiving: only slow, wide swings make you miss. Then the ship flies off.
-- **The stamp.** A delivery note shows what was ordered next to what arrived, and calls what nobody ordered a bonus. The more that arrived, the faster it's counted, so that the stamp always slams down on the same bar line and is there for a while before the tune ends. Then the next flight starts. With three full ropes at the old pace, the tune started over and was cut off.
+- **The result.** The score counts up next to the goal, and then it says GOAL REACHED or TRY AGAIN. All of it takes about three seconds, so the tune never has time to start over.
 
-- **The journey.** Seven flights, in `flightPlans` in `main.c`. The orders grow from three to seven parcels, the rocks get denser and the hatch narrower.
+- **The journey.** Seven flights, in `flightPlans` in `main.c`. The goals rise, the rocks get denser and the hatch of the last platform gets narrower.
 - **Customs,** from the third flight. The opening is 64 pixels wide, and its speed decides how hard it is. Up to half a pixel per frame the rope usually just follows the ship through. At ¾, reaching the opening at the last moment costs 1-3 parcels, and at 1, the fastest we use, about 3. Wherever the ship is, it has a third of a second to react and still reach the opening.
 
-`npm run measure` shows how hard each flight is. In three rounds, the pilot who only protects the ship was hit 5-11 times in the first two flights and 9-14 times in the rest. The curve is flatter than the plan wants, even though the number of rocks on screen rises evenly from 5 to 8. The pilot who protects the rope was hit at most once per flight. It never tires or panics, so it shows that there is a way through, not that the last flight is easy.
+`npm run measure` shows how hard each flight is.
 
-- **The ending.** The pile builds up in time with the theme, which plays on after the last flight and gets fuller with every parcel. In two whole journeys, the pilot who protects the rope ended with 56 parcels, which is all there's room for, and the one who doesn't with 16. Pressing Start leads back to the title screen.
+- **The ending.** The pile builds up in time with the theme, which plays on after the last flight and gets fuller with every parcel. There's room for 336 parcels, which is more than anyone can deliver. Pressing Start leads back to the title screen.
 
 ## Why it looks like this
 

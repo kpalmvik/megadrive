@@ -57,10 +57,6 @@ def deliver(t):
     bell = math.sin(2 * math.pi * 1174.7 * t) + 0.4 * math.sin(2 * math.pi * 2 * 1174.7 * t)
     return thunk(t) + 0.45 * bell * math.exp(-14 * t)
 
-def stamp(t):
-    slap = rng.uniform(-1, 1) * (math.exp(-90 * t) + 0.25 * math.exp(-14 * t))
-    return 1.2 * drop(t, 46, 190, 26) * math.exp(-8 * t) + 0.8 * slap
-
 def power(t):
     notes = [587.3, 784.0, 987.8, 1174.7, 1568.0]
     step = min(int(t / 0.055), len(notes) - 1)
@@ -87,7 +83,6 @@ save("snare_big.wav", 0.26, snare_big, 1.0)
 save("cut.wav", 0.50, cut, 0.8)
 save("dump.wav", 0.17, thunk, 0.8)
 save("deliver.wav", 0.17, deliver, 0.8)
-save("stamp.wav", 0.50, stamp, 1.0)
 save("power.wav", 0.50, power, 0.55)
 save("bounce.wav", 0.35, bounce, 0.8)
 save("crack.wav", 0.18, crack, 0.8)
