@@ -31,7 +31,7 @@ When in doubt, take something away. A new idea has to make one of these better, 
 ## Not goals
 
 - **No weapons or enemies.** Rocks and your own rope are trouble enough.
-- **No losing.** There are no lives, no game over and no score. A bad flight ends with a poor delivery, not a restart. But this went too far when nothing you did mattered. The company shouldn't notice what you lose. You should.
+- **No losing.** Being rethought since [levels got a goal](#levels-with-a-goal). There are no lives, no game over and no score. A bad flight ends with a poor delivery, not a restart. But this went too far when nothing you did mattered. The company shouldn't notice what you lose. You should.
 - **No extra buttons.** The hatch that three yellow parcels call is the only exception, and any button will do. The button shows in the corner when there's something to press it for.
 - **No explaining.** There's no tutorial, and no text you have to read to play.
 - **No joke items.** The comedy comes from ordinary parcels and an oblivious company.
@@ -187,6 +187,18 @@ The rope is the special effect.
 
 Today the launch, the rocks, customs and the handover are all timed to the theme, so changing it means retiming the flight. That's why the music comes after the gameplay. A short sketch to listen to can be made at any time.
 
+## Levels with a goal
+
+*New.* Decided on 28 December 2026, after the playtest of the powers. Without a score, delivering parcels means nothing, and the delivery note says nothing worth stopping for. So:
+
+- **Every delivered parcel gives points,** and each one in the same delivery is worth more than the one before: 1, 2, 3 and so on. A full rope gives 36 points and two half ropes 20, so waiting pays off, if you dare. It also makes three alike a question: cash them in or keep the power? The points pop up at the hatch.
+- **The game is split into levels,** and each one asks for a certain score before the next one opens. The owner chose this over one unbroken journey and over an endless game.
+- **The delivery note goes.** The stamp is one of the jokes, so it should live on somewhere.
+
+Not decided yet: what happens when you don't reach the goal, how long a level is, and what's shown between two of them.
+
+**For later: every level has its own look and its own music.** The owner's idea. They could go beyond space: over the surface of a planet, or over landscapes in the style of Micro Machines, where a kitchen table or a garden is the whole world. The game is seen from above already, so only what's underneath has to change. The rocks and docks would need to become something that belongs there. The rules should stay the same, or each level has to be learnt from the start. On the console, each level could load its own tiles and palettes while the screen is dark. The stars use one of the two backgrounds, so a landscape would replace them, and docks would still slide past on the other.
+
 ## The journey
 
 It takes ten minutes, seven flights, and it ends. We leave it as it is until a single flight is fun, and then fit it to that flight. The flights will have to differ in what you see and do, not only in numbers. Along the way, customs is a gate that slides sideways while your rope is still passing through.
@@ -211,23 +223,28 @@ Next, on a single flight, with the journey, customs, music and ending left alone
 7. **Drop-offs along the way,** and saving cargo that came loose. The hatches passed on 26 December 2026, except for their orders, which are gone. The owner sometimes went after loose cargo, but found it hard to save, so it was made easier. Now it's fairly easy, but sometimes a parcel right below the ship can't be caught. *You hesitate at a hatch.*
 8. **Three alike become a crate.** Didn't pass on 26 December 2026, and is gone: collecting many is fun, matching colours isn't.
 9. **Power-ups to pick up.** Half passed on 26 December 2026: the owner took risks to get them, but the two kinds seemed very similar. Replaced by step 10.
-10. **Three alike in a row give a power,** one for each colour. Built, not playtested. *You know what you have, and you'd hate to lose it.*
+10. **Three alike in a row give a power,** one for each colour. Mostly passed on 28 December 2026: the colours make sense, and no power is clearly better than the others. But a full rope was stuck, someone new wouldn't understand which power they have, and the button in the corner sticks out. *You know what you have, and you'd hate to lose it.*
+
+Next, still on the first flight:
+
+11. **Better powers.** The oldest parcel gives way on a full rope. Getting a power is as clear as getting cut. The third yellow one calls the hatch by itself. *Someone new can tell which power they have, and why.*
+12. **Score,** where each parcel in a delivery is worth more than the one before. *You wait for a longer rope, and regret it now and then.*
+13. **Levels with a goal,** and no delivery note.
 
 After that, in the order that seems most needed:
 
 - Rocks that destroy the hangar
 - Sparks and sound for near misses
-- Job titles and slogans on the delivery note
-- The hold music
-- The new flight on flights two to seven
-- The journey, customs and the ending, refitted to the new flight
+- Job titles and slogans, which need a new home without the delivery note
+- The hold music, and later a look and a tune for each level
+- Customs and the ending, refitted to the levels
 
 The owner decides whether a step passes. It also helps to hand the controller to someone new, say nothing, and ask "What just happened?" after their first cut. If they can't answer, make the cut clearer before judging whether the game is fun.
 
 ## Open questions
 
 - **Is it too much to watch?** Not with rocks and hatches. Ask again with powers.
-- What makes it worth waiting for a longer rope, instead of handing over at every hatch? We're trying hatches that are hard to reach. If that isn't enough, a full rope has to be worth more than two half ones.
+- What happens when you don't reach a level's goal? The game had no way to lose until now.
 - Should the orders go from the other flights too? Without them, what are the job titles based on?
 - Does a flight still need a big handover at the end?
 - What does an empty rope feel like after a ship hit? It mustn't mean waiting for the flight to end.
@@ -288,7 +305,7 @@ Ideas we dropped, and why:
 - **Three alike become a crate.** Three of the same colour in a row were packed into one sturdy crate that survived a rock. It worked, and simulated pilots got twice as many crates by going for what matched. But to the owner, matching wasn't natural after the rest of the game, and the colours were pointless. What was fun was collecting many, so the extra parcels stayed. Matching is back in the [powers](#powers), where the colours have a point and the parcels stay on the rope.
 - **Power-ups in bubbles.** A shield and a chain fell past now and then. They were worth going for, but had nothing to do with the cargo, and were too alike.
 - **An order at every hatch.** Nobody cared what the hatch wanted.
-- **The score.** It would only tell players to grab everything.
+- **The score.** It would only tell players to grab everything. It's [coming back](#levels-with-a-goal), since there's no order to fill any more. Grabbing everything is the game now.
 - **A lane that is always clear.** It made the field fair, and sitting still the best way to fly.
 - **Free replacements.** An ordered parcel that kept coming until you had it meant that losing it cost nothing.
 - **The boost.** Double speed for a second. It was older than the rope, and its bar sat where the order goes. It also made the rope swing almost flat, which used 17 of the 20 sprites on a line.
