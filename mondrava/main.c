@@ -92,9 +92,6 @@
 #define FIRE_SIDE_TILES (FIRE_SIZE / BLOCK_SIZE)
 #define TILES_PER_FIRE (FIRE_SIDE_TILES * FIRE_SIDE_TILES)
 #define FIRE_PICTURES 3
-#define CALL_BUTTON_SIZE 16
-#define CALL_BUTTON_SIDE_TILES (CALL_BUTTON_SIZE / BLOCK_SIZE)
-#define TILES_PER_CALL_BUTTON (CALL_BUTTON_SIDE_TILES * CALL_BUTTON_SIDE_TILES)
 #define MAGNET_WAVES 2
 #define MAGNET_WAVE_TILES 2
 
@@ -190,7 +187,6 @@ enum
     SPRITE_COUNT = MAGNET_WAVE_SPRITES + MAGNET_WAVES,
 
     // Only flights without an order have powers, and they have no parcel in the corner.
-    CALL_BUTTON_SPRITE = CORNER_PICTURE_SPRITE,
     BUBBLE_SPRITE = CORNER_FRAME_SPRITE,
 
     // The rocks come when the tunnel is gone, and the platform when the rocks are gone, so
@@ -230,9 +226,7 @@ enum
     SMALL_PARCEL_TILES = TICK_TILE + 1,
     BUBBLE_TILES = SMALL_PARCEL_TILES + PARCEL_KIND_COUNT * SMALL_PARCEL_SIZES,
     FIRE_TILES = BUBBLE_TILES + TILES_PER_BUBBLE,
-    CALL_BUTTON_TILES = FIRE_TILES + FIRE_PICTURES * TILES_PER_FIRE,
-    WAITING_CALL_BUTTON_TILES = CALL_BUTTON_TILES + TILES_PER_CALL_BUTTON,
-    MAGNET_WAVE_TILE = WAITING_CALL_BUTTON_TILES + TILES_PER_CALL_BUTTON,
+    MAGNET_WAVE_TILE = FIRE_TILES + FIRE_PICTURES * TILES_PER_FIRE,
     SPLINTER_TILE = MAGNET_WAVE_TILE + MAGNET_WAVE_TILES,
     LETTER_TILES = SPLINTER_TILE + 1,
     FLOOR_TILES = LETTER_TILES + LETTER_COUNT * TILES_PER_LETTER,
@@ -315,6 +309,7 @@ volatile u16 probeMusicTime;
 volatile u16 probeBounceCount;
 volatile u16 probeSplitCount;
 volatile u16 probeCalledHatchCount;
+volatile u16 probeNewPowerCount;
 volatile u32 probeFrame;
 // Where the order, the rope and the rocks are, for a simulated pilot.
 const void* volatile probeOrder;
@@ -472,45 +467,6 @@ static const u32 firePictures[FIRE_PICTURES][FIRE_SIZE][FIRE_SIDE_TILES] = {
         { 0x00000900, 0x90953590 },
         { 0x00050000, 0x00093359 }
     }
-};
-
-static const u32 callButtonPicture[CALL_BUTTON_SIZE][CALL_BUTTON_SIDE_TILES] = {
-    { 0x00000888, 0x88800000 },
-    { 0x00088844, 0x44888000 },
-    { 0x00884433, 0x33338800 },
-    { 0x08843333, 0x33333880 },
-    { 0x08433311, 0x11333380 },
-    { 0x88433113, 0x31133388 },
-    { 0x84333113, 0x31133338 },
-    { 0x84333111, 0x11133338 },
-    { 0x84333113, 0x31133338 },
-    { 0x84333113, 0x31133338 },
-    { 0x88333113, 0x31133388 },
-    { 0x08333333, 0x33333380 },
-    { 0x08833333, 0x33333880 },
-    { 0x00883333, 0x33338800 },
-    { 0x00088833, 0x33888000 },
-    { 0x00000888, 0x88800000 }
-};
-
-// The same button in grey, for when a hatch can't come yet.
-static const u32 waitingCallButtonPicture[CALL_BUTTON_SIZE][CALL_BUTTON_SIDE_TILES] = {
-    { 0x00000BBB, 0xBBB00000 },
-    { 0x000BBBEE, 0xEEBBB000 },
-    { 0x00BBEECC, 0xCCCCBB00 },
-    { 0x0BBECCCC, 0xCCCCCBB0 },
-    { 0x0BECCCBB, 0xBBCCCCB0 },
-    { 0xBBECCBBC, 0xCBBCCCBB },
-    { 0xBECCCBBC, 0xCBBCCCCB },
-    { 0xBECCCBBB, 0xBBBCCCCB },
-    { 0xBECCCBBC, 0xCBBCCCCB },
-    { 0xBECCCBBC, 0xCBBCCCCB },
-    { 0xBBCCCBBC, 0xCBBCCCBB },
-    { 0x0BCCCCCC, 0xCCCCCCB0 },
-    { 0x0BBCCCCC, 0xCCCCCBB0 },
-    { 0x00BBCCCC, 0xCCCCBB00 },
-    { 0x000BBBCC, 0xCCBBB000 },
-    { 0x00000BBB, 0xBBB00000 }
 };
 
 static const u32 magnetWaveTiles[MAGNET_WAVE_TILES][8] = {
@@ -1006,8 +962,6 @@ static void loadPowerTiles(void)
 {
     loadSpritePicture(bubblePicture[0], BUBBLE_SIDE_TILES, BUBBLE_TILES);
     for (u16 i = 0; i < FIRE_PICTURES; i++) loadSpritePicture(firePictures[i][0], FIRE_SIDE_TILES, FIRE_TILES + i * TILES_PER_FIRE);
-    loadSpritePicture(callButtonPicture[0], CALL_BUTTON_SIDE_TILES, CALL_BUTTON_TILES);
-    loadSpritePicture(waitingCallButtonPicture[0], CALL_BUTTON_SIDE_TILES, WAITING_CALL_BUTTON_TILES);
     VDP_loadTileData(magnetWaveTiles[0], MAGNET_WAVE_TILE, MAGNET_WAVE_TILES, DMA);
     VDP_loadTileData(splinterTile, SPLINTER_TILE, 1, DMA);
 }
@@ -1607,7 +1561,8 @@ static bool hasPower(const Powers* powers, u16 kind)
 
 // The rope is never searched for what changed. Reading all of it once per frame is cheap, and
 // then it doesn't matter why it changed: a catch, a rock or a hatch. The gaps that a hatch leaves
-// are about to close, so they don't separate anything.
+// are about to close, so they don't separate anything, and a parcel that still slides down the
+// rope isn't next to anything yet.
 static Powers findPowers(const Rope* rope)
 {
     Powers powers = { 0 };
@@ -1616,7 +1571,7 @@ static Powers findPowers(const Rope* rope)
     for (u16 i = 0; i < rope->count; i++)
     {
         u16 next = rope->parcels[i].kind;
-        if (next == NO_PARCEL) continue;
+        if (next == NO_PARCEL || rope->parcels[i].slideFramesLeft > 0) continue;
         if (next != kind)
         {
             kind = next;
@@ -1629,10 +1584,9 @@ static Powers findPowers(const Rope* rope)
     return powers;
 }
 
-static bool isAnyPowerNew(const Powers* powers, const Powers* before)
+static bool isPowerNew(const Powers* powers, const Powers* before, u16 kind)
 {
-    for (u16 kind = 0; kind < PARCEL_KIND_COUNT; kind++) if (hasPower(powers, kind) && !hasPower(before, kind)) return TRUE;
-    return FALSE;
+    return hasPower(powers, kind) && !hasPower(before, kind);
 }
 
 // A gleam runs down the parcels that give a power, so that you see which ones to hold on to.
@@ -1698,13 +1652,40 @@ static void placeMagnetWaves(Vect2D_s16 ship, u32 frame)
     VDP_setSprite(MAGNET_WAVE_SPRITES + 1, ship.x - distance, y, SPRITE_SIZE(1, MAGNET_WAVE_TILES), TILE_ATTR_FULL(PAL0, TRUE, FALSE, TRUE, MAGNET_WAVE_TILE));
 }
 
-// It blinks when a hatch can come, and is grey when it can't.
-#define CALL_BUTTON_BLINK_FRAMES 16
-static void placeCallButton(bool canCall, u32 frame)
+// The big parcels are the ones that are used on the delivery note.
+static void swellParcels(const Rope* rope, const Power* power, u16 kind)
 {
-    if (canCall && frame / CALL_BUTTON_BLINK_FRAMES % 2 == 1) return;
-    u16 tile = canCall ? CALL_BUTTON_TILES : WAITING_CALL_BUTTON_TILES;
-    VDP_setSprite(CALL_BUTTON_SPRITE, CORNER_X, CORNER_Y, SPRITE_SIZE(CALL_BUTTON_SIDE_TILES, CALL_BUTTON_SIDE_TILES), TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, tile));
+    s16 margin = (BIG_PARCEL_SIZE - BLOCK_SIZE) / 2;
+    for (u16 i = power->first; i < power->end; i++)
+    {
+        if (rope->parcels[i].kind != kind) continue;
+        VDPSprite* parcel = &vdpSpriteCache[towedSprite(i)];
+        parcel->x -= margin;
+        parcel->y -= margin;
+        parcel->size = SPRITE_SIZE(BIG_PARCEL_SIDE_TILES, BIG_PARCEL_SIDE_TILES);
+        parcel->attribut = TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, BIG_PARCEL_TILES + kind * TILES_PER_BIG_PARCEL);
+    }
+}
+
+static void waitWithSprites(u16 frames)
+{
+    sendSprites();
+    for (u16 i = 0; i < frames; i++) SYS_doVBlankProcess();
+}
+
+// The game stops for a moment, just as when the rope is cut. The three parcels swell, first in
+// white and then in their own colour, and what they give is already there.
+#define NEW_POWER_WHITE_FRAMES 5
+#define NEW_POWER_COLOUR_FRAMES 11
+static void showNewPower(const Rope* rope, const Power* power, u16 kind)
+{
+    probeNewPowerCount++;
+    playPowerSound();
+    swellParcels(rope, power, kind);
+    for (u16 i = power->first; i < power->end; i++) whitenSprites(towedSprite(i), 1);
+    waitWithSprites(NEW_POWER_WHITE_FRAMES);
+    for (u16 i = power->first; i < power->end; i++) vdpSpriteCache[towedSprite(i)].attribut &= ~TILE_ATTR(WHITE_PALETTE, FALSE, FALSE, FALSE);
+    waitWithSprites(NEW_POWER_COLOUR_FRAMES);
 }
 
 // ---- Rocks ----
@@ -3638,7 +3619,7 @@ typedef struct
     Tunnel tunnel;
     bool isTunnelShowing;
     Powers powers;
-    bool wasCallButtonPressed;
+    bool hasCalledHatch;
     Rocks rocks;
     Gate gate;
     u16 gatesLeft;
@@ -3809,33 +3790,21 @@ static void sendParcels(Flight* flight)
     sendParcel(flight, stray, chooseStray(flight));
 }
 
-// Hatches never share the screen, and the last one has to be gone when the platform comes. The
-// music doesn't wait for the short stops after each hit, so there's room for some of those.
-#define LAST_CALL_TIME (HANDOVER_TIME - 5 * THEME_FRAMES_PER_BAR)
-static bool hasHatchToCall(const Flight* flight)
-{
-    return hasPower(&flight->powers, HATCH_CALL) && flight->hatchesCalled < CALLED_HATCHES_MAX && flight->musicTime < LAST_CALL_TIME;
-}
-
-static bool canCallHatch(const Flight* flight)
-{
-    return hasHatchToCall(flight) && !flight->isTunnelShowing && !flight->isDropOffShowing;
-}
-
+// The launch tunnel falls apart in time with the drums, so nothing may stop the game there. Three
+// alike that were caught in it give their power in space.
 static void updatePowers(Flight* flight)
 {
-    if (!flight->plan->hasPowers) return;
+    if (!flight->plan->hasPowers || flight->isTunnelShowing) return;
     Vect2D_s16 ship = { flight->shipX, flight->shipY };
     Powers before = flight->powers;
     flight->powers = findPowers(&flight->rope);
-    if (isAnyPowerNew(&flight->powers, &before)) playPowerSound();
 
     hideSprites(MAGNET_WAVE_SPRITES, MAGNET_WAVES);
     placeGleam(&flight->powers, flight->frame);
     placeFire(flight->powers.of[FIRE].end, flight->frame);
     if (hasPower(&flight->powers, SHIELD)) placeShield(ship);
     if (hasPower(&flight->powers, MAGNET)) placeMagnetWaves(ship, flight->frame);
-    if (hasHatchToCall(flight)) placeCallButton(canCallHatch(flight), flight->frame);
+    for (u16 kind = 0; kind < PARCEL_KIND_COUNT; kind++) if (isPowerNew(&flight->powers, &before, kind)) showNewPower(&flight->rope, &flight->powers.of[kind], kind);
 }
 
 static void updateProbes(const Flight* flight)
@@ -3932,16 +3901,23 @@ static bool isDropOffDue(const Flight* flight)
     return flight->dropOffsReached < flight->plan->dropOffCount && flight->musicTime >= dropOffTimes[flight->dropOffsReached];
 }
 
-// Holding the button down only counts once.
-static void callHatch(Flight* flight, u16 joy)
+// Hatches never share the screen, and the last one has to be gone when the platform comes. The
+// music doesn't wait for the short stops after hits and new powers, so there's room for some.
+#define LAST_CALL_TIME (HANDOVER_TIME - 5 * THEME_FRAMES_PER_BAR)
+
+// Three yellow ones only call once, however long you hold on to them.
+static void callHatch(Flight* flight)
 {
-    bool isCallButtonPressed = isPressed(joy, BUTTON_A | BUTTON_B | BUTTON_C);
-    bool isCalling = isCallButtonPressed && !flight->wasCallButtonPressed;
-    flight->wasCallButtonPressed = isCallButtonPressed;
-    if (!isCalling || !canCallHatch(flight)) return;
+    if (!hasPower(&flight->powers, HATCH_CALL))
+    {
+        flight->hasCalledHatch = FALSE;
+        return;
+    }
+    bool canCome = !flight->isTunnelShowing && !flight->isDropOffShowing && flight->hatchesCalled < CALLED_HATCHES_MAX && flight->musicTime < LAST_CALL_TIME;
+    if (flight->hasCalledHatch || !canCome) return;
+    flight->hasCalledHatch = TRUE;
     flight->hatchesCalled++;
     probeCalledHatchCount++;
-    playPowerSound();
     openDropOff(flight);
 }
 
@@ -4016,8 +3992,7 @@ static void updateFlight(Flight* flight, Stars* stars)
 {
     playAlong(flight);
     flight->musicTime = XGM2_getElapsed();
-    u16 joy = JOY_readJoypad(JOY_1);
-    flight->shipX = movePlayer(flight->shipX, joy);
+    flight->shipX = movePlayer(flight->shipX, JOY_readJoypad(JOY_1));
     if (flight->isHandover && hasHatchPassed(&flight->handover)) flyAway(flight);
     else flight->shipY = makeRoomForRope(flight->shipY, flight->rope.count);
 
@@ -4034,7 +4009,7 @@ static void updateFlight(Flight* flight, Stars* stars)
     flight->frame++;
     placeShipAndCargo(flight);
     updatePowers(flight);
-    callHatch(flight, joy);
+    callHatch(flight);
 
     moveLostCargo(&flight->lost);
     if (hasPower(&flight->powers, MAGNET) && flight->rope.count < TOWED_MAX) attractLostCargo(&flight->lost, flight->shipX);

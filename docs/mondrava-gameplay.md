@@ -2,7 +2,7 @@
 
 **You'll make it through. Your cargo might not.**
 
-You fly for Mondrava, an interplanetary shipping company with a grand name and hopeless service. Parcels trail behind you on a long, heavy rope. You steer left and right, and that's all the controls there are, except for [one button that you sometimes get to press](#powers).
+You fly for Mondrava, an interplanetary shipping company with a grand name and hopeless service. Parcels trail behind you on a long, heavy rope. You steer left and right, and that's all the controls there are.
 
 This describes the game we're building towards, as of 26 December 2026. A first version is [built and played](#what-exists-today). It works, but it's boring, so the plan has changed. Everything marked *new* is an idea that isn't built or tested yet. The owner wants shifting asteroids, drop-offs along the way, powers and less epic music. How they work in detail is only a suggestion.
 
@@ -32,7 +32,7 @@ When in doubt, take something away. A new idea has to make one of these better, 
 
 - **No weapons or enemies.** Rocks and your own rope are trouble enough.
 - **No losing.** Being rethought since [levels got a goal](#levels-with-a-goal). There are no lives, no game over and no score. A bad flight ends with a poor delivery, not a restart. But this went too far when nothing you did mattered. The company shouldn't notice what you lose. You should.
-- **No extra buttons.** The hatch that three yellow parcels call is the only exception, and any button will do. The button shows in the corner when there's something to press it for.
+- **No extra buttons.** We tried one for calling a hatch, and it stuck out.
 - **No explaining.** There's no tutorial, and no text you have to read to play.
 - **No joke items.** The comedy comes from ordinary parcels and an oblivious company.
 - **No long game.** One short journey with an ending, not endless play.
@@ -101,12 +101,14 @@ If saving is too easy, lower `POP_SPEED`. If too much comes back by itself, rais
 
 *New.* Three parcels of the same colour in a row, anywhere on the rope, give the ship a power. You have it from the moment you catch the third one, and for as long as three of them hang together. A cut, a hatch or a ninth parcel can take it away. A gleam runs down the ones that give it. On a full rope, a new three lasts for about five more catches, until the first of them is pushed out.
 
-**Built on the first flight, all four at once, and not playtested yet.** The ground rules are the owner's:
+**Getting one is as clear as getting cut.** When the third parcel has slid down to the other two, the game stops for a quarter of a second. The three swell to twice their size, first white and then in their own colour, and what they give is there at the same moment. The owner could tell the powers apart without this, but doubted that someone new could. It doesn't happen in the launch tunnel, which follows the drums. Three that were caught there count in space.
+
+**Built on the first flight.** The ground rules are the owner's:
 
 - **Blue is a shield** around the ship. Rocks crack against it into two splinters that fly out sideways. It never wears out, but it doesn't protect the rope, and the splinters can cut it.
 - **Red is fire** around the rope. Rocks bounce off it. It burns from the ship to the last of the red ones, so what you catch after that hangs unprotected. It doesn't protect the ship.
 - **Green is a magnet.** Falling parcels and loose cargo within 96 pixels are pulled towards you, but stop about a ship's width away, so you have to steer the last bit yourself. Loose cargo is only pulled when there's room for it. Otherwise it bounced off the full rope and was pulled back, until up to eleven parcels hung in the air and the game slowed down.
-- **Yellow calls a hatch.** A blinking A in the corner shows that you can press A, B or C, and then a dock comes at the edge farthest from you. The hatch takes the yellow ones too, so the power is used up when you use it. The button is grey while you have to wait for another dock to pass. There's room for three calls per flight on the delivery note, and none towards the end, when the platform is on its way.
+- **Yellow calls a hatch.** A dock comes at the edge farthest from you when you catch the third one, or as soon as another dock has passed. The hatch takes the yellow ones too, so they're usually used up. Three yellow only call once, however long you hold on to them. There's room for three calls per flight on the delivery note, and none towards the end, when the platform is on its way. At first, a blinking A in the corner told you to press a button. The owner saw it in time, but it stuck out.
 
 **Three in a row have to be likely enough to go for.** If every colour is random, only 28% of full ropes have three alike in a row. So one parcel in three matches the end of the rope, and the others are random. A simulated pilot who goes for what matches then gets about three powers per flight. `STRAYS_PER_MATCH` sets how many match. It's the first thing to change if powers are too rare or too common.
 
@@ -117,7 +119,7 @@ If saving is too easy, lower `POP_SPEED`. If too much comes back by itself, rais
 | Protects the rope, goes for matching colours | 1.8 | 11 | 16 |
 | The same, without powers | 1.0 | 8 | 15 |
 
-So they help the careless a little and don't make the flight too safe. Apart from calling hatches, the pilots don't know that they have a power, so a player who makes use of it should gain more. More than half of the few rocks that cracked against the shield sent a splinter into the pilots' own rope. If that feels unfair, lower `SPLINTER_REACH` or raise `SPLINTER_SPEED`.
+So they help the careless a little and don't make the flight too safe. The pilots don't know that they have a power, so a player who makes use of it should gain more. More than half of the few rocks that cracked against the shield sent a splinter into the pilots' own rope. If that feels unfair, lower `SPLINTER_REACH` or raise `SPLINTER_SPEED`.
 
 This replaces two power-ups in bubbles, a shield and a chain, that fell past now and then. The owner went for them, but couldn't really tell them apart.
 

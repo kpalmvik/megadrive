@@ -8,7 +8,7 @@ There is one game, the beginning and end of another, and one tech demo.
 
 ![The title MONDRAVA in large pink, orange and yellow letters on a starry night sky, with PRESS START below](mondrava/title.png)
 
-![A small patched-up freighter flying between grey rocks in space, with seven coloured parcels on a rope that swings out behind it. The three red ones closest to the ship are on fire, and green magnet waves close in on the ship from both sides. A yellow parcel falls towards it](mondrava/screenshot.png)
+![A small patched-up freighter inside a round shield, flying between grey rocks in space. Eight coloured parcels hang on a rope that swings out behind it, with three blue ones closest to the ship. More parcels fall past](mondrava/screenshot.png)
 
 [Mondrava's gameplay](docs/mondrava-gameplay.md) describes the game it's meant to become, which is quite different from what you can play today.
 
@@ -64,7 +64,9 @@ Three parcels of the same colour in a row give the ship a power, also only on th
 - **Red** sets fire to the rope, from the ship down to the last red one. Rocks bounce off it.
 - **Blue** is a shield around the ship. Rocks crack against it, but the splinters can cut your rope.
 - **Green** is a magnet that pulls parcels closer, though not all the way.
-- **Yellow** lets you call a dock to the other side of the screen. Press A, B or C, which are the A, Z and X keys, when an A blinks in the corner.
+- **Yellow** calls a dock to the other side of the screen.
+
+When you get one, the game stops for a moment and the three parcels swell, so that you see where the power comes from.
 
 At the music's climax, after a little more than a minute, the company's platform slides past below you. Steer so that your parcels pass over its hatch. Each one that touches it falls in, and the ones the company ordered are ticked off. Then the ship flies off, and you get to see how the company thinks it went.
 

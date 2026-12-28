@@ -1,4 +1,5 @@
-import type { Buttons, Console } from "./console.ts";
+import { buildRom } from "../build.ts";
+import { type Buttons, Console } from "./console.ts";
 import { ROCK_BYTES, ROCK_COUNT } from "./pilot.ts";
 
 const THEME_FRAMES_PER_BAR = 96;
@@ -33,6 +34,8 @@ export const withRopeOf = (kinds: number[]) => (source: string) =>
     /tieToEnd\(rope, kind, catcher == SHIP\);/,
     "if (rope->count == 0) rolledBy = 0;\n    tieToEnd(rope, kinds[(rolledBy + rope->count) % TOWED_MAX], catcher == SHIP);",
   );
+
+export const withManyCalledHatches = (source: string) => change(source, /#define CALLED_HATCHES_MAX \d+/, "#define CALLED_HATCHES_MAX 12");
 
 export const catchingNothing = (source: string) =>
   change(source, /if \(isWithinReach\(ship, x, y, SHIP_REACH \+ extraReach\)\) return SHIP;/, "return NOBODY;");
@@ -81,6 +84,12 @@ export function towedKinds(game: Console) {
   const [parcelBytes, kindOffset] = [20, 16];
   const rope = game.behindPointer("probeRope", 8 * parcelBytes);
   return Array.from({ length: towed(game) }, (_, i) => rope.readUInt16BE(i * parcelBytes + kindOffset));
+}
+
+export function slidingParcels(game: Console) {
+  const [parcelBytes, slideOffset] = [20, 18];
+  const rope = game.behindPointer("probeRope", 8 * parcelBytes);
+  return Array.from({ length: towed(game) }, (_, i) => rope.readUInt16BE(i * parcelBytes + slideOffset)).filter((framesLeft) => framesLeft > 0).length;
 }
 
 export function looseParcels(game: Console) {
@@ -138,3 +147,17 @@ export function powerEnd(game: Console, kind: number) {
   return game.behindPointer("probePowers", 4 * powerBytes).readUInt16BE(kind * powerBytes + endOffset);
 }
 export const hasPower = (game: Console, kind: number) => powerEnd(game, kind) > 0;
+
+export const [LEFT, MIDDLE, RIGHT] = [44, 160, 268];
+export const FULL = 8;
+export const flyTo = (game: Console, x: number) => game.play(1, steer(game.s16("probePlayerX"), x));
+export const collect = (game: Console) => flyTo(game, whereToCollect(game));
+export const sweep = (game: Console) => flyTo(game, game.u32("probeFrame") % 200 < 100 ? LEFT : RIGHT);
+export const isFieldOver = (game: Console) => game.u16("probeMusicTime") >= CLIMAX_STARTS;
+
+export async function startWith(wait: number, ...edits: ((source: string) => string)[]) {
+  const game = await Console.switchOn(await buildRom((source) => edits.reduce((edited, edit) => edit(edited), source)));
+  game.leaveTitleScreen(wait);
+  game.play(30);
+  return game;
+}
