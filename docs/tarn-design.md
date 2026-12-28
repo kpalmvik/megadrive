@@ -244,12 +244,31 @@ There are now four places where something wakes up when you rest: the lilies, th
 
 The folk song “Vem kan segla förutan vind?” was considered, since it goes on to ask who can row without oars. Kristofer chose a new tune, which nobody can recognise.
 
+### What the tenth playtest changed
+
+“The jetty is in the middle of nowhere. There should be an end to the journey.” The light seemed erratic, and the swans looked like identical twins. Before changing the parts, we went through the whole evening, and measuring it showed what was missing: the game had no wind-down. Light, voices and stars all peaked within a minute, the last event came after 103 seconds, and then nothing changed.
+
+So **the first half gives, and the second half takes away:**
+
+1. **Setting off.** The jetty is attached to the shore you leave. Far ahead, by the horizon, is a tiny lit window. If nobody presses anything, the oars show the movement once.
+2. **Finding the pace.** An even pace brings light, voices and stars, and what you pass wakes up. The middle of the lake is the high point.
+3. **Winding down.** The strokes get slower, the voices leave one by one and the lake dims, however well you row.
+4. **Coming home.** You row all the way, and the boat glides in by itself the last few metres. The tune comes home, the stars go out, then the lake, and last the window.
+5. **The only words.** After a silence: “Now turn off the TV and go to bed.” They fade, and the screen stays black.
+
+- **Nothing leads you.** The light that moved ahead is gone. The window at home gives a direction, but it stays where it is and doesn't call.
+- **The pace is the only rule.** What sleeps wakes when you come by at an even pace, or when you rest there. Before, someone who rowed evenly but a little faster got the music and woke nothing.
+- **There are several tunes,** and the first stroke picks one for the whole evening. Repetition is what makes a lullaby work, so the variation is between evenings.
+
+Kristofer turned down a current that would carry a tired rower home. If you stop on the way, the boat waits.
+
+**Being built, one step at a time.** Until this line is gone, some of it isn't in the game yet.
+
 ### Trying it on people
 
 Build with `npm run build` in `tarn/`, hand over `tarn.html` and say nothing. Watch whether they row on after the first stroke, and whether they stop at the pond or only happen to rest there.
 
 ### Still open
 
-- **What is the light?** It behaves like a being that wants to show you something. The old rower was one answer, but is no longer in the game.
-- **How does the night end?** You can stop at the jetty or row another lap, and the lake goes dark if you stay away. The last scene once ended it with a sunrise.
+- **Who lit the window at home?** And who puts it out?
 - **There is no title.** The first screen is the jetty, and the word Tarn is nowhere in the game.
