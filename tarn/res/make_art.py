@@ -75,6 +75,8 @@ constant("BANK_ROWS", lake.BANK_HEIGHT // 8)
 
 lines.append("static const s16 pond[][2] = {" + ", ".join(f"{{{x}, {lake.WATERLINE + y}}}" for x, y in lake.POND) + "};")
 constant("POND_LILIES", len(lake.POND))
+lines.append("static const s16 lastLilies[][2] = {" + ", ".join(f"{{{x}, {lake.WATERLINE + y}}}" for x, y in lake.LAST_LILIES) + "};")
+constant("LAST_LILIES", len(lake.LAST_LILIES))
 constant("LILY_POND", lake.LILY_POND)
 constant("HOUSE_BY_THE_WATER", lake.HOUSE_BY_THE_WATER)
 constant("DEER_BY_THE_WATER", lake.DEER_BY_THE_WATER)

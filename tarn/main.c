@@ -23,6 +23,15 @@
 #define LATEST_BEAT SECONDS(8) // after this you are looking around, which isn't a mistake
 #define FADES_EVERY SECONDS(3)
 
+// The first half of the lake gives, and the second half takes away. From the middle and on, everything winds down
+// little by little, however well you row: the strokes get slower, the voices leave, and the lake gets darker.
+#define GETS_SLEEPY_AT 1900 // pixels
+#define IS_SLEEPY_AT 3500
+#define ALL_ASLEEP 32
+#define SLOWER_WHEN_SLEEPY SECONDS(1) // for each half of a stroke
+#define SLEEPY_VOICES 1 // of what harmony gives
+#define SLEEPY_LIGHT 5
+
 // How brightly the lake glows. The console only has eight shades of each primary colour, so a
 // quick change always shows as flashing. That's why the light never follows a single stroke, only your pace.
 #define FULL_GLOW 32
@@ -151,6 +160,12 @@ static void playNote(Voice voice, u16 note, u16 quieter) {
 }
 
 static u16 harmony = FIRST_HARMONY;
+static u16 sleepiness; // 0 until the middle of the lake, and ALL_ASLEEP near home
+
+// How much of your harmony is left to hear or see.
+static u16 windDownTo(u16 least) {
+    return min(harmony, FULL_HARMONY - ((FULL_HARMONY - least) * sleepiness >> 5));
+}
 
 // The oars are a music box, and each stroke is a bar of 6/8, the old rhythm of rowing songs: long, short,
 // long, short. So the song always keeps your pace, and harmony decides how much of it you hear.
@@ -223,22 +238,23 @@ static void nextBar(bool wasFullStroke) {
 }
 
 static void playMusicBox(Moment moment) {
+    const u16 heard = windDownTo(SLEEPY_VOICES);
     static const u8 heardFrom[] = {0, 3, 1, 3}, volumes[] = {0, 8, 4, 8};
     const u16 note = bar->notes[moment] & ~FILL;
     const bool isFill = bar->notes[moment] & FILL;
     if (moment == PULL_BEGINS) {
         letGo(SPARKLE);
         playNote(DEEP, bar->deep, DEEP_VOLUME);
-        if (harmony >= CHORDS_FROM) playChord(CHORD_VOLUME);
+        if (heard >= CHORDS_FROM) playChord(CHORD_VOLUME);
     }
-    if (note == SILENT || harmony < (isFill ? FILLS_FROM : heardFrom[moment])) return;
+    if (note == SILENT || heard < (isFill ? FILLS_FROM : heardFrom[moment])) return;
     if (isFill) {
         playNote(SPARKLE, note, FILL_VOLUME);
         return;
     }
     playTune(note, volumes[moment]);
     const bool isOnTheBeat = moment == PULL_BEGINS || moment == REACH_BEGINS;
-    if (isOnTheBeat && harmony >= OCTAVE_FROM && note <= HIGHEST_WITH_OCTAVE) playNote(SPARKLE, note + 12, OCTAVE_VOLUME);
+    if (isOnTheBeat && heard >= OCTAVE_FROM && note <= HIGHEST_WITH_OCTAVE) playNote(SPARKLE, note + 12, OCTAVE_VOLUME);
 }
 
 // The other sound chip makes noise, which is what water sounds like. 15 is silent.
@@ -364,10 +380,11 @@ static void listenForAnEvenPace(u16 time, bool wasFull) {
 }
 
 static u16 pullTime;
-static u16 pullBegan, pullEnded; // where the oars were
+static u16 leanedFor; // during the whole stroke, even if you let go in between
+static u16 pullEnded; // where the oars were
 
 static u16 leanStep(void) {
-    return divu(times(FULL_SWEEP, tick), QUICKEST_LEAN + harmony * SLOWER_PER_HARMONY);
+    return divu(times(FULL_SWEEP, tick), QUICKEST_LEAN + harmony * SLOWER_PER_HARMONY + (times(SLOWER_WHEN_SLEEPY, sleepiness) >> 5));
 }
 
 static bool passes(u16 mark, u16 from, u16 to) {
@@ -378,11 +395,11 @@ static void beginStroke(void) {
     static u16 lastBegan;
     static u16 strokes;
     const u16 now = vtimer;
-    const bool wasFull = pullEnded > pullBegan + FULL_SWEEP / 2;
+    const bool wasFull = leanedFor > QUICKEST_LEAN / 2; // the time counts, not how far such slow oars got
+    leanedFor = 0;
     if (strokes) listenForAnEvenPace(min(now - lastBegan, 1000) * tick, wasFull || strokes == 1);
     strokes = min(strokes + 1, 2);
     lastBegan = now;
-    pullBegan = you.oars;
     isAlone = FALSE;
     addSwirl();
     nextBar(wasFull);
@@ -399,8 +416,9 @@ static void leanBack(void) {
     }
     you.isPulling = TRUE;
     const u16 grip = pullTime >= BITE ? 256 : divu((u32)pullTime << 8, BITE);
-    yourSpeed += times(PULLING_FORCE * tick, grip) >> 8;
+    yourSpeed += times((PULLING_FORCE - (sleepiness >> 3)) * tick, grip) >> 8;
     pullTime += tick;
+    leanedFor += tick;
     const u16 before = you.oars;
     you.oars = pullEnded = min(before + leanStep(), FULL_SWEEP);
     if (passes(FULL_SWEEP * 2 / 3, before, you.oars)) playMusicBox(ON_THE_WAY_BACK);
@@ -622,9 +640,10 @@ static void approachSlowly(u16 *level, u16 wanted, u16 *waited, u16 every) {
 static void lightTheLake(void) {
     static u16 glowWaited, starsWaited;
     loseThePace();
-    const u16 wanted = isAlone || isItTimeTo(LAKE_GOES_DARK) ? 0 : min(FIRST_GLOW + harmony * GLOW_PER_HARMONY, FULL_GLOW);
+    const u16 light = windDownTo(SLEEPY_LIGHT);
+    const u16 wanted = isAlone || isItTimeTo(LAKE_GOES_DARK) ? 0 : min(FIRST_GLOW + light * GLOW_PER_HARMONY, FULL_GLOW);
     approachSlowly(&glow, wanted, &glowWaited, glow < wanted ? BRIGHTENS_EVERY : homeFor ? GOES_OUT_EVERY : DIMS_EVERY);
-    const u16 wantedStars = isItTimeTo(STARS_GO_OUT) || harmony < 2 ? 0 : min((harmony - 1) * 4, ALL_STARS);
+    const u16 wantedStars = isItTimeTo(STARS_GO_OUT) || light < 2 ? 0 : min((light - 1) * 4, ALL_STARS);
     approachSlowly(&starlight, wantedStars, &starsWaited, homeFor ? GOES_OUT_EVERY : STARS_COME_OUT_EVERY);
     if (probeFrame % 3 == 0) spreadRipples(you.rest < SECONDS(2.5) ? GENTLE : 0);
 }
@@ -955,6 +974,15 @@ static void drawLilies(void) {
     }
 }
 
+// The last lilies on the way home are open, and close for the night when you come by.
+static void drawTheLastLilies(void) {
+    for (u16 i = 0; i < LAST_LILIES; i++) {
+        const s16 x = lastLilies[i][0], ahead = x - pixel(you.x);
+        const u16 tile = ahead > 50 ? LILY_2_TILE : ahead > 20 ? LILY_1_TILE : LILY_0_TILE;
+        addSprite(x - 8 - camera, lastLilies[i][1] - 5, SPRITE_SIZE(2, 1), TILE_ATTR(THINGS, FALSE, FALSE, FALSE) + tile);
+    }
+}
+
 // They come out one after the other, and then each drifts and glimmers in its own time.
 static void drawFireflies(void) {
     static const s8 around[16] = {0, 3, 6, 8, 9, 8, 6, 3, 0, -3, -6, -8, -9, -8, -6, -3};
@@ -1042,6 +1070,7 @@ static void drawSprites(void) {
     drawCabin();
     drawTheWindowFarAhead();
     drawLilies();
+    drawTheLastLilies();
     drawFireflies();
     drawSwans();
     drawSwirls();
@@ -1097,6 +1126,10 @@ static void letTheNightFall(void) {
     nightfall = clamp((pixel(you.x) - START_X) / ((NIGHT_HAS_FALLEN - START_X) / NIGHTFALL), 0, NIGHTFALL);
 }
 
+static void windDown(void) {
+    sleepiness = clamp((pixel(you.x) - GETS_SLEEPY_AT) / ((IS_SLEEPY_AT - GETS_SLEEPY_AT) / ALL_ASLEEP), 0, ALL_ASLEEP);
+}
+
 int main(bool hard) {
     setUp();
     SYS_doVBlankProcess();
@@ -1108,6 +1141,7 @@ int main(bool hard) {
         listenForAPause();
         wakeWhatIsNear();
         letTheNightFall();
+        windDown();
         followYou();
         lightTheLake();
         putOutTheLights();

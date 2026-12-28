@@ -4263,6 +4263,8 @@ static const s8 WAVES[86016] = {
 #define BANK_ROWS 10
 static const s16 pond[][2] = {{42, 194}, {66, 140}, {4, 202}, {96, 178}, {22, 134}, {124, 148}, {150, 196}};
 #define POND_LILIES 7
+static const s16 lastLilies[][2] = {{2936, 189}, {3028, 141}, {3066, 193}, {3172, 181}, {3238, 139}};
+#define LAST_LILIES 5
 #define LILY_POND 260
 #define HOUSE_BY_THE_WATER 800
 #define DEER_BY_THE_WATER 1430

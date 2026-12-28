@@ -199,6 +199,7 @@ POND = [(42, 138), (66, 84), (4, 146), (96, 122), (22, 78), (124, 92), (150, 140
 PADS = [(LILY_POND + x, y + 3) for x, y in POND] + [(20, 146), (420, 90), (436, 134), (500, 142), (622, 92), (668, 138), (742, 84), (770, 142), (884, 94), (960, 136), (1052, 88), (1090, 140), (1196, 128), (1262, 86), (1350, 142), (1420, 96), (1530, 132), (1640, 90), (1730, 140), (1816, 94)]
 # The far side of the lake has the same pads once more. Whole tiles apart, so that they cost none.
 PADS += [(x + 247 * 8, y) for x, y in PADS if 420 <= x]
+LAST_LILIES = [(x, y - 3) for x, y in PADS if 2900 < x < 3300]
 NEAR_COLUMNS = 512
 # The land at both ends. The picture is a loop, so what lies to the left of the first jetty is at the end of it.
 SHORE_AT_HOME = 489 * 8
