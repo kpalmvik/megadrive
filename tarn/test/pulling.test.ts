@@ -110,6 +110,6 @@ test("short, hurried strokes get you somewhere too, but without harmony", async 
   const rower = await newRower();
   const { x } = rower;
   for (let i = 0; i < 40; i++) rower.console.play(12, i % 2 ? left : right);
-  expect(rower.x - x).toBeGreaterThan(8 * 6);
+  expect(rower.x - x).toBeGreaterThan(8 * 3);
   expect(harmony(rower)).toBe(0);
 });

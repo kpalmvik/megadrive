@@ -52,7 +52,7 @@ test.each([
   const lights = [CABIN_WINDOW, ...LANTERN, ...LANTERN_IN_THE_WATER];
   const tinted = new Set<string>();
   for (let frame = 0; frame < 60 * 40; frame++) {
-    rower.console.play(1, frame % 180 < 90 ? right : { left: true });
+    rower.keepRowing(1);
     for (const light of lights) if (!isYellowOrDark(partsOf(rower, light))) tinted.add(`${light}: ${partsOf(rower, light).join("")}`);
   }
   expect([...tinted]).toEqual([]);

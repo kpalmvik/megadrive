@@ -72,15 +72,14 @@ function speedsUntilHome(rower: Rower, passASecond: () => void) {
 }
 
 test("you row until the boat touches the jetty, and it never slows down on the way in", async () => {
-  const rower = await rowerCloseToHome();
-  for (let i = 0; i < 3; i++) rower.stroke(right, 3);
-  const { console } = rower;
-  let frame = 0;
-  const speeds = speedsUntilHome(rower, () => {
-    for (let i = 0; i < 60; i++) console.play(1, frame++ % 180 < 90 ? right : { left: true });
-  });
-  expect(speeds.length).toBeGreaterThan(3);
-  expect(Math.min(...speeds)).toBeGreaterThanOrEqual(10);
+  const furtherOut = await buildRom((source) => source.replace("#define START_X 42", `#define START_X ${MOORING - 600}`).replace("#define FIRST_HARMONY 0", "#define FIRST_HARMONY 12"));
+  const rower = new Rower(await Console.switchOn(furtherOut));
+  rower.keepRowing(60 * 10);
+  const speeds = speedsUntilHome(rower, () => rower.keepRowing(60));
+  const aStroke = 10;
+  const strokes = speeds.slice(aStroke - 1).map((_, i) => speeds.slice(i, i + aStroke).reduce((sum, speed) => sum + speed, 0) / aStroke);
+  expect(strokes.length).toBeGreaterThan(10);
+  expect(Math.min(...strokes)).toBeGreaterThan(strokes[0] * 0.85);
 });
 
 test("if you let go within the last stroke, the boat drifts in at a steady pace", async () => {

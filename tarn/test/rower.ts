@@ -10,6 +10,7 @@ export class Rower {
   readonly console: Console;
   private readonly framesPerSecond: number;
   private isReady = false;
+  private lean: Buttons = left;
 
   constructor(console: Console, framesPerSecond = 60) {
     this.console = console;
@@ -42,6 +43,16 @@ export class Rower {
     this.reachForTheFirstStroke();
     this.leanUntil(right, FINISH);
     this.leanUntil(left, READY);
+  }
+
+  /** Follows the oars too, but for a number of frames instead of whole strokes. */
+  keepRowing(frames: number) {
+    for (let i = 0; i < frames; i++) {
+      const oars = this.console.u16("probeOars");
+      if (oars === READY) this.lean = right;
+      if (oars === FINISH) this.lean = left;
+      this.console.play(1, this.lean);
+    }
   }
 
   private leanUntil(buttons: Buttons, there: number) {

@@ -11,7 +11,6 @@
 
 // The rower sits with their back to where the boat is going. Leaning right pulls the oars, and leaning left
 // reaches forward for the next stroke. It takes as long as it takes, and both are equally slow.
-#define BITE SECONDS(0.15) // before the blade has a proper grip of the water
 
 // Harmony is what you get for following the oars all the way, back and forward. It makes the leaning slower, so that
 // the boat leads you to a calmer pace, and brings out the stars. When it's full, the song begins.
@@ -400,8 +399,12 @@ static void makeKnocksFade(void) {
 #define PIXELS(p) ((s32)(p) << PIXEL_BITS)
 
 #define PUSH_BITS 4 // speeds that add up are 16 times finer, or the weakest would be rounded away
-// How the boat gathers speed, and how the water slows it down.
-#define PULLING_FORCE 14
+// How the boat gathers speed, and how the water slows it down. The blade gets a better grip the further you pull it, so
+// a whole stroke carries the boat, and a short one only nudges it. With no grip at all to begin with, the shortest
+// strokes would leave it standing still, which looks broken.
+#define PULLING_FORCE 24
+#define FIRST_GRIP 43
+#define FULL_GRIP 256
 #define WATER_BITS 10
 
 #define START_X 42
@@ -472,8 +475,7 @@ static void addSwirl(void) {
 static u16 sinceYouRowed;
 static bool isAlone = TRUE; // nobody has rowed for so long that the lake goes dark
 
-static u16 pullTime;
-static u16 pullEnded; // where the oars were
+static u16 pullBegan = FULL_SWEEP / 2, pullEnded; // where the oars were
 
 static u16 leanStep(void) {
     return divu(times(FULL_SWEEP, tick), leanTimes[harmony]);
@@ -500,6 +502,7 @@ static void beginStroke(void) {
     static bool hasBegunBefore;
     const bool wasWhole = hasBegunBefore && pullEnded >= ALMOST_AT_THE_BACK && you.oars <= ALMOST_AT_THE_FRONT;
     hasBegunBefore = TRUE;
+    pullBegan = you.oars;
     if (wasWhole) harmony = min(harmony + 1, FULL_HARMONY);
     isAlone = FALSE;
     addSwirl();
@@ -509,16 +512,16 @@ static void beginStroke(void) {
     rippleReach = 0;
 }
 
+static u16 gripOfTheBlade(void) {
+    const u16 pulled = you.oars > pullBegan ? you.oars - pullBegan : 0;
+    return FIRST_GRIP + divu(times(pulled, FULL_GRIP - FIRST_GRIP), FULL_SWEEP);
+}
+
 static void leanBack(void) {
     // Pressing again halfway through is the same stroke. The next one begins when you have leaned forward.
-    if (!you.isPulling) {
-        pullTime = 0;
-        if (you.oars + FULL_SWEEP / 16 <= pullEnded) beginStroke();
-    }
+    if (!you.isPulling && you.oars + FULL_SWEEP / 16 <= pullEnded) beginStroke();
     you.isPulling = TRUE;
-    const u16 grip = pullTime >= BITE ? 256 : divu((u32)pullTime << 8, BITE);
-    yourSpeed += times((PULLING_FORCE - (sleepiness >> 3)) * tick, grip) >> 8;
-    pullTime += tick;
+    yourSpeed += times((PULLING_FORCE - (sleepiness >> 2)) * tick, gripOfTheBlade()) >> 8;
     const u16 before = you.oars;
     you.oars = pullEnded = min(before + leanStep(), FULL_SWEEP);
     if (passes(FULL_SWEEP * 2 / 3, before, you.oars)) playMusicBox(ON_THE_WAY_BACK);

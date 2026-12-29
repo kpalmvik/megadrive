@@ -43,6 +43,7 @@ The numbers are in `main.c`, and the tests in `tarn/test/` check most of the rul
 - **Left leans forward, right pulls.** The rower sits facing left, so the button, the body and the picture move the same way. No other buttons do anything.
 - **The oars take the time they take.** At first, each half of a stroke takes 1.2 seconds. The oars stay where you leave them.
 - **The oars knock softly** when they can’t go any further, lower at the back than at the front. So you can hear when it’s time to turn.
+- **The further you pull, the better the oars grip.** A whole stroke carries the boat, and a short one only nudges it.
 - **Only pulling moves the boat,** and you have to lean forward before you can pull again. If you stop, the boat glides for a while and then waits for you.
 - **The oars lead you to a slower pace.** A whole stroke takes 2.4 seconds at first and about ten when you have found the pace. Each one is about an eighth longer than the last, so no step is large. Both halves are always equally long.
 
@@ -59,7 +60,7 @@ Harmony is the game’s word for how well you have found your pace. It goes from
 
 Hurrying works, only worse. This is on purpose.
 
-- If you hurry from the start, the lake stays dark, nothing wakes up, and the boat moves at about two thirds of the speed.
+- If you hurry from the start, the lake stays dark, nothing wakes up, and the boat moves at about half the speed. Even the most frantic strokes keep about a quarter of it, because a boat that stands still looks broken.
 - The song never begins, because it waits for the pace. You hear the same step again until you follow the oars all the way. If you hurry later on, the same bar repeats.
 
 ### Music
@@ -92,6 +93,7 @@ Kristofer has played it fourteen times. This is what those playtests taught us.
 
 - **A rule that takes something away gives nobody a reason to row.** At first, each stroke broke up the reflection you were steering by, and resting gave it back. The best moment came before the first press. Now rowing gives something.
 - **Hurrying must not look broken.** Quick strokes used to brake the boat until it hardly moved. Someone who gets nowhere doesn’t conclude that they should row less.
+- **The boat and the music have to say the same thing.** For one version, the music only answered whole strokes, but the boat went almost as fast whatever you did. “I still move, which is counterintuitive.”
 - **The hands need something to follow all the time.** When one press gave a whole stroke, everything happened at once, and then there was nothing to do but wait. Two phases, like a breath, solved it.
 - **Nobody waits ten seconds between strokes.** That number came from breathing exercises, not from rowing. The strokes take ten seconds again, but only after a minute of slowing down, and now the oars move the whole time. Whether that is enough remains to be played.
 - **A boat that slows down on its way in never seems to arrive.** So the oars work until it touches the jetty.
