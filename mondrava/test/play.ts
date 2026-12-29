@@ -20,7 +20,8 @@ export const withoutRocks = (source: string) => change(source, /isGateDue \? NO_
 
 export const withFewParcels = (source: string) => change(source, /\.parcelInterval = \d+/g, ".parcelInterval = 150");
 
-export const withoutPowers = (source: string) => change(source, /\.hasPowers = TRUE/g, ".hasPowers = FALSE");
+export const withoutPowers = (source: string) =>
+  change(change(source, /#define PARCELS_PER_POWER \d+/, "#define PARCELS_PER_POWER 99"), / \|\| randomBelow\(PARCELS_PER_MATCH\) > 0/, " || TRUE");
 
 export const [RED, BLUE, YELLOW, GREEN] = [0, 1, 2, 3];
 
@@ -42,7 +43,7 @@ export const callingHatchesNonstop = (source: string) => withManyCalledHatches(c
 export const catchingNothing = (source: string) =>
   change(source, /if \(isWithinReach\(ship, x, y, SHIP_REACH \+ extraReach\)\) return SHIP;/, "return NOBODY;");
 
-export const withoutHatches = (source: string) => change(source, /\.dropOffCount = DROP_OFFS_MAX/g, ".dropOffCount = 0");
+export const withoutHatches = (source: string) => change(source, /flight->dropOffsReached < DROP_OFF_COUNT/, "FALSE");
 
 export const withShortField = (source: string) =>
   change(source, /#define HANDOVER_TIME .*/, "#define HANDOVER_TIME (THEME_INTRO_FRAMES + 400)");
@@ -55,12 +56,6 @@ export const startingWithFlight = (number: number) => (source: string) =>
 export const withJourneyOf = (flights: number) => (source: string) =>
   change(source, /#define JOURNEY_FLIGHTS \d+/, `#define JOURNEY_FLIGHTS ${flights}`);
 
-export const withOnlyRedOrdered = (source: string) =>
-  change(source, /order\.kinds\[i\] = randomBelow\(PARCEL_KIND_COUNT\);/, "order.kinds[i] = RED_PARCEL;");
-
-export const withOrderOf = (count: number) => (source: string) =>
-  change(source, /makeOrder\((?!u16)[^)]*\);/, `makeOrder(${count});`);
-
 export function chaseParcel(game: Console) {
   game.play(1, steer(game.s16("probePlayerX"), game.s16("probeParcelX")));
 }
@@ -71,13 +66,6 @@ export function playUntil(game: Console, isDone: () => boolean, playFrame = () =
     playFrame();
   }
   throw new Error("It never happened");
-}
-
-export const NOTHING_MISSING = 4;
-
-export function orderedKinds(game: Console) {
-  const order = game.behindPointer("probeOrder", 2 * game.u16("probeOrderCount"));
-  return Array.from({ length: order.length / 2 }, (_, i) => order.readUInt16BE(i * 2));
 }
 
 export function towedKinds(game: Console) {
@@ -101,15 +89,6 @@ export function looseParcels(game: Console) {
     .filter(({ y }) => y < screenHeight);
 }
 
-export function missingFrom(ordered: number[], towedNow: number[]) {
-  const unclaimed = [...towedNow];
-  return ordered.filter((kind) => {
-    const found = unclaimed.indexOf(kind);
-    if (found >= 0) unclaimed.splice(found, 1);
-    return found < 0;
-  });
-}
-
 export function rocksOnScreen(game: Console) {
   const rocks = game.behindPointer("probeRocks", ROCK_COUNT * ROCK_BYTES);
   const tops = Array.from({ length: ROCK_COUNT }, (_, i) => rocks.readInt16BE(i * ROCK_BYTES + 2));
@@ -126,7 +105,7 @@ export function whereToGo(game: Console) {
 const SHIP_REACH = 8;
 
 export function fallingParcels(game: Console) {
-  const [parcelBytes, parcelCount] = [6, 4];
+  const [parcelBytes, parcelCount] = [6, 3];
   const falling = game.behindPointer("probeFalling", parcelBytes * parcelCount);
   return Array.from({ length: parcelCount }, (_, i) => i * parcelBytes)
     .map((at) => ({ x: falling.readInt16BE(at), y: falling.readInt16BE(at + 2) }))

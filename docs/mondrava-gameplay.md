@@ -58,7 +58,7 @@ This gives up a promise: there will no longer be a lane that is always clear. Th
 - Some fall faster than others, and some drift sideways.
 - None is too fast to react to. With a full rope, you see about a second ahead.
 
-**Built on the first flight, and passed.** The owner found the rocks great and that flight much more fun than before. The other six still have formations and a lane until the rest of the new flight is ready. How it works:
+**Built on the first flight, and passed.** The owner found the rocks great and that flight much more fun than before. Every flight has them now. How it works:
 
 - A rock falls at 1.5 to 2.5 pixels per frame, where parcels fall at 2, and drifts up to 0.75 to either side. With a full rope, the fastest one gives 45 frames of warning.
 - **About one rock in three is aimed at where the ship is when it appears.** Without that, a ship parked at the right edge was hit only six times in a test flight. A rock never turns, so moving out of its way is always enough.
@@ -110,7 +110,7 @@ If saving is too easy, lower `POP_SPEED`. If too much comes back by itself, rais
 - **Green is a magnet.** Falling parcels and loose cargo within 96 pixels are pulled towards you, but stop about a ship's width away, so you have to steer the last bit yourself. Loose cargo is only pulled when there's room for it. Otherwise it bounced off the full rope and was pulled back, until up to eleven parcels hung in the air and the game slowed down.
 - **Yellow calls a hatch.** A dock comes at the edge farthest from you when you catch the third one, or as soon as another dock has passed. The hatch takes the yellow ones too, so they're usually used up. Three yellow only call once, however long you hold on to them. There's room for three calls per flight on the delivery note, and none towards the end, when the platform is on its way. At first, a blinking A in the corner told you to press a button. The owner saw it in time, but it stuck out.
 
-**Three in a row have to be likely enough to go for.** If every colour is random, only 28% of full ropes have three alike in a row. So one parcel in three matches the end of the rope, and the others are random. A simulated pilot who goes for what matches then gets about three powers per flight. `STRAYS_PER_MATCH` sets how many match. It's the first thing to change if powers are too rare or too common.
+**Three in a row have to be likely enough to go for.** If every colour is random, only 28% of full ropes have three alike in a row. So one parcel in three matches the end of the rope, and the others are random. A simulated pilot who goes for what matches then gets about three powers per flight. `PARCELS_PER_MATCH` sets how many match. It's the first thing to change if powers are too rare or too common.
 
 | First flight, simulated pilots, average of eight | Hits | Lost parcels | Delivered |
 |---|---|---|---|

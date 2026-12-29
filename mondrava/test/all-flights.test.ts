@@ -11,7 +11,6 @@ describe("every flight", () => {
     const game = await startWith(103, startingWithFlight(flight), withoutRocks, withRopeOf([RED, RED, RED, GREEN, BLUE, YELLOW, GREEN, BLUE]));
     playUntil(game, () => hatchIsNear(game), () => collect(game));
     playUntil(game, () => !hatchIsNear(game), () => collect(game));
-    expect(game.u16("probeOrderCount")).toBe(0);
     expect(game.u16("probeScore")).toBeGreaterThan(0);
     expect(game.u16("probeNewPowerCount")).toBeGreaterThan(0);
   });
