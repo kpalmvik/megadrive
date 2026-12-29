@@ -26,7 +26,7 @@ Tarn makes no health claims. It promises an experience, not a treatment.
 The first half gives, and the second half takes away.
 
 1. **Setting off.** The boat lies alongside a jetty, on a dark lake. If nobody touches left or right for five seconds, the oars show the movement once.
-2. **Finding the pace.** Each stroke is a little slower than the last, until it’s as slow as a slow breath. That takes twelve strokes, about a minute. Until then you only hear a deep note and the note that is home. The lake gets brighter, stars come out in the water, lilies open, the windows of a house light up and fireflies rise around a deer.
+2. **Finding the pace.** Each stroke is a little slower than the last, until it’s as slow as a slow breath. That takes twelve strokes, about a minute. Until then, each whole stroke climbs one step towards the song. The lake gets brighter, stars come out in the water, lilies open, the windows of a house light up and fireflies rise around a deer.
 3. **The song.** It begins when you have found the pace, and gets another voice now and then. A family of swans wakes up and swims along for a while.
 4. **Winding down.** From the middle of the lake, the voices leave one by one and the lake dims, however well you row. The last lilies close as you pass.
 5. **Coming home.** During the last strokes the stars go out, and the lake and the forest go dark. Only the cabin stays lit. When the boat touches the jetty, the tune comes home, and three seconds later the window goes out.
@@ -51,7 +51,7 @@ The numbers are in `main.c`, and the tests in `tarn/test/` check most of the rul
 Harmony is the game’s word for how well you have found your pace. It goes from 0 to 12 and is never shown as a number. It decides how slow the oars are, and how much light and how many stars you get. When it’s full, the song begins.
 
 - **The oars keep the pace.** A stroke counts when they have gone almost all the way, back and forward. So there is a right pace, and you find it by listening for the knocks.
-- **Turning too early gives nothing, but takes nothing away.** You hear the same bar of the tune again.
+- **Turning too early gives nothing, but takes nothing away.** You hear the same step or bar again.
 - **Looking around is free** for eight seconds. After that, harmony fades slowly, and the oars get a little quicker again. A few strokes bring both back.
 - **What sleeps wakes up** when you pass with a little harmony, or when you rest beside it.
 
@@ -60,11 +60,12 @@ Harmony is the game’s word for how well you have found your pace. It goes from
 Hurrying works, only worse. This is on purpose.
 
 - If you hurry from the start, the lake stays dark, nothing wakes up, and the boat moves at about two thirds of the speed.
-- The song never begins, because it waits for the pace. If you hurry later on, you hear the same bar again. The next one only comes when you have followed the oars all the way.
+- The song never begins, because it waits for the pace. You hear the same step again until you follow the oars all the way. If you hurry later on, the same bar repeats.
 
 ### Music
 
 - **All the music comes from the oars.** Each stroke is one bar of 6/8, so the tune always keeps your pace. What wakes up is only seen.
+- **The way to the song is a climb.** It begins on the note that is home. Each whole stroke takes one step up, twelve in all, and ends just below where most of the songs begin.
 - **There are four tunes,** eight bars each, that come home to D minor by different roads. The moment you first press left or right picks one for the whole evening. Repetition is what makes a lullaby work, so the variation is between evenings.
 - **A deep note comes with every pull,** from the very first, because it’s what tells you where a lone note belongs. The song begins with the whole tune, and as it goes on, an accompaniment, soft chords and an octave join in.
 - **The tune waits for you.** After three seconds of still oars it comes home and rings out. When you row again, it starts over, as soon as you have the pace.
@@ -85,7 +86,7 @@ The heaviest frames take about 90% of the time available, so there is little roo
 
 ## Why it looks like this
 
-Kristofer has played it thirteen times. This is what those playtests taught us.
+Kristofer has played it fourteen times. This is what those playtests taught us.
 
 ### Rowing has to feel good first
 
@@ -99,6 +100,7 @@ Kristofer has played it thirteen times. This is what those playtests taught us.
 
 - **Light that follows each stroke flashes.** The picture’s brightness jumped by up to 7% of full white. Now the largest step is about 1.5%.
 - **The pace needs something to hold on to.** For a while any even pace counted, and nothing told anyone when to turn. You could row very fast and still hear the whole tune, up to six times too quickly.
+- **The way to the pace has to be heard.** For one version, only a single note repeated until the song began. All Kristofer heard was a beep, and nothing told them that they were getting anywhere.
 - **Notes that don’t come from the oars sound out of tune,** even when they are in the right chord.
 - **Notes that can’t clash aren’t a tune.** The first music picked its notes from one scale where nothing could be wrong, so nothing led anywhere. “A bit atonal and experimental.”
 - **Moving sideways was a choice without a purpose,** so it’s gone.

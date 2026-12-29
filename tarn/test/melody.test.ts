@@ -43,3 +43,12 @@ describe.each(songs.map((bars, i) => ({ bars, number: i + 1 })))("tune $number",
       expect(isATriad([bass, ...pad, all[0].pitch, ...all.filter(({ isFill }) => isFill).map(({ pitch }) => pitch)]), `over ${bass}`).toBe(true);
   });
 });
+
+test("the steps up to the song rise all the way, each in one chord with its deep note", () => {
+  const steps = [...(source.match(/static const Bar climb\[.*?\] = \{\n(.*?)\n\};/s)?.[1] ?? "").matchAll(/\.deep = (\d+), \.notes = \{(\d+), SILENT, (\d+), SILENT\}/g)].map(([, ...notes]) => notes.map(Number));
+  expect(steps.length).toBe(12);
+  const pulls = steps.map(([, pull]) => pull);
+  expect(pulls[0] % 12).toBe(D);
+  for (const step of pulls.slice(1).map((note, i) => note - pulls[i])) expect([1, 2]).toContain(step);
+  for (const step of steps) expect(isATriad(step), `${step}`).toBe(true);
+});

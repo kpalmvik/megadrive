@@ -222,13 +222,29 @@ static const Bar songs[TUNES][BARS] = {
         {38, {53, 57}, {62, 57 | FILL, 62, SILENT}},    // D minor
     },
 };
+// Until you have found the pace, each whole stroke climbs one step towards the song. The melody goes in thirds: a note
+// when you pull, and the one above it when you reach forward.
+static const Bar climb[FULL_HARMONY] = {
+    {.deep = 38, .notes = {50, SILENT, 53, SILENT}}, // D minor, which is home
+    {.deep = 36, .notes = {52, SILENT, 55, SILENT}}, // C
+    {.deep = 41, .notes = {53, SILENT, 57, SILENT}}, // F
+    {.deep = 43, .notes = {55, SILENT, 58, SILENT}}, // G minor
+    {.deep = 41, .notes = {57, SILENT, 60, SILENT}}, // F
+    {.deep = 46, .notes = {58, SILENT, 62, SILENT}}, // B flat
+    {.deep = 48, .notes = {60, SILENT, 64, SILENT}}, // C
+    {.deep = 45, .notes = {61, SILENT, 64, SILENT}}, // A, which wants to go home
+    {.deep = 38, .notes = {62, SILENT, 65, SILENT}}, // D minor, an octave up
+    {.deep = 48, .notes = {64, SILENT, 67, SILENT}}, // C
+    {.deep = 41, .notes = {65, SILENT, 69, SILENT}}, // F
+    {.deep = 43, .notes = {67, SILENT, 70, SILENT}}, // G minor, just below where most of the songs begin
+};
 static const Bar *song = songs[0];
 #define HOME (&song[BARS - 1])
 static const Bar *bar = &songs[0][BARS - 1];
 #define ALMOST_HOME (&song[BARS - 2])
 static bool isAtRest = TRUE; // the oars have been still, and the music has come home
-static bool isSongPlaying; // it waits until you have found the pace, and until then you only hear the note that is home
-#define ONLY_HOME 1
+static bool isSongPlaying; // it waits until you have found the pace, and until then you climb towards it
+#define VOICES_IN_THE_CLIMB 1
 #define FIRST_VOICES 4
 static u16 voices = FIRST_VOICES;
 static u16 lastNote;
@@ -258,6 +274,10 @@ static void playChord(u16 quieter) {
     playNote(HIGH, bar->chord[1], quieter);
 }
 
+static bool leadsHome(void) {
+    return bar == ALMOST_HOME || bar == HOME;
+}
+
 static void comeToRest(void) {
     isAtRest = TRUE;
     isSongPlaying = FALSE;
@@ -282,12 +302,16 @@ static const Bar *whereToBegin(u16 strokesLeft) {
     return &song[BARS - clamp(strokesLeft, 2, BARS / 2)];
 }
 
+static bool isClimbing(void) {
+    return bar >= climb && bar < climb + FULL_HARMONY;
+}
+
 static void nextBar(bool wasWholeStroke, u16 strokesLeft) {
     const bool isPlaying = isSongPlaying;
     isAtRest = FALSE;
     isSongPlaying = harmony == FULL_HARMONY;
     if (!isSongPlaying) {
-        bar = HOME;
+        bar = &climb[harmony];
     } else if (!isPlaying) {
         bar = whereToBegin(strokesLeft);
     } else if (wasWholeStroke) {
@@ -323,7 +347,7 @@ static void playMoment(Moment moment, u16 heard) {
 }
 
 static void playMusicBox(Moment moment) {
-    playMoment(moment, isSongPlaying ? windDown(voices, SLEEPY_VOICES) : ONLY_HOME);
+    playMoment(moment, isSongPlaying ? windDown(voices, SLEEPY_VOICES) : VOICES_IN_THE_CLIMB);
 }
 
 // The other sound chip makes noise, which is what water sounds like. 15 is silent.
@@ -467,7 +491,7 @@ static u16 strokesLeft(void) {
     return divu(MOORING - beganAt, max(gained, 4));
 }
 
-// The tune and the harmony only go on when you have followed the oars. If you turn too early, you hear the same bar
+// The music and the harmony only go on when you have followed the oars. If you turn too early, you hear the same bar
 // again, but nothing is taken away.
 #define ALMOST_AT_THE_BACK (FULL_SWEEP * 7 / 8)
 #define ALMOST_AT_THE_FRONT (FULL_SWEEP / 8)
@@ -543,7 +567,7 @@ static void bringTheTuneHome(void) {
     }
     tuneWaits -= min(tuneWaits, tick);
     if (tuneWaits) return;
-    if (nextMoment == MOMENTS && bar >= ALMOST_HOME) {
+    if (nextMoment == MOMENTS && leadsHome()) {
         comeToRest();
         tuneHomeFor = tick;
         return;
@@ -552,7 +576,7 @@ static void bringTheTuneHome(void) {
         bar = ALMOST_HOME;
         nextMoment = 0;
     }
-    tuneWaits = bar >= ALMOST_HOME ? slower[nextMoment] : SECONDS(0.7);
+    tuneWaits = leadsHome() ? slower[nextMoment] : SECONDS(0.7);
     playMoment(nextMoment, ONLY_THE_TUNE);
 }
 
@@ -1303,7 +1327,7 @@ int main(bool hard) {
         probeAwake = awake;
         probeTune = divu(song - songs[0], BARS);
         probeHome = homeFor > 0;
-        probeBar = bar - song;
+        probeBar = isClimbing() ? BARS + (bar - climb) : bar - song;
         probeLateFrames += vtimer - lastFrame - 1;
         lastFrame = vtimer;
     }

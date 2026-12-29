@@ -179,6 +179,19 @@ test("someone who touches just as a sentence begins still hears it end", async (
   expect(decibels(loudness(ear.listen(1)))).toBeLessThan(-70);
 });
 
+test("someone who never found the song still hears the music come home", async () => {
+  const hurried = await buildRom((source) => source.replace("#define START_X 42", `#define START_X ${MOORING - 40}`));
+  const rower = new Rower(await Console.switchOn(hurried));
+  while (!rower.isHome) rower.stroke(right, 1);
+  const heard: number[] = [];
+  for (let i = 0; i < 80; i++) {
+    rower.wait(0.1);
+    const bar = rower.console.u16("probeBar");
+    if (heard.at(-1) !== bar) heard.push(bar);
+  }
+  expect(heard.slice(-2)).toEqual([ALMOST_HOME, LAST_BAR]);
+});
+
 test("then everything goes out, the window last, and the only words come before you have begun to wait", async () => {
   const rower = await rowerCloseToHome();
   comeHome(rower);
