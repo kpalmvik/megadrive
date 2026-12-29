@@ -201,6 +201,17 @@ Today the launch, the rocks, customs and the handover are all timed to the theme
 
 **For later: every level has its own look and its own music.** The owner's idea. They could go beyond space: over the surface of a planet, or over landscapes in the style of Micro Machines, where a kitchen table or a garden is the whole world. The game is seen from above already, so only what's underneath has to change. The rocks and docks would need to become something that belongs there. The rules should stay the same, or each level has to be learnt from the start. On the console, each level could load its own tiles and palettes while the screen is dark. The stars use one of the two backgrounds, so a landscape would replace them, and docks would still slide past on the other.
 
+## What the playtest of the levels showed
+
+The owner played them on 29 December 2026. What to do about each point isn't decided yet.
+
+- **The goal is hard to see when a level starts.** It's only in the corner, in small letters, and rocks pass in front of it.
+- **A cut costs almost nothing.** You can hit a rock on purpose to reshuffle the rope, because what comes loose bounces up. In 12 measured cuts, a simulated pilot who needs 0.7 seconds to react got back 46 of 48 parcels.
+- **Some docks can't be reached in time.** The owner wants to deliver as soon as possible, so this matters more than how long to wait. From the far edge, with a full rope and no rocks at all, a pilot who reacts at once delivers 4-6 of 8 parcels. One who needs 0.7 seconds delivers 3-4 of 8 from anywhere more than 200 pixels away.
+- **The levels feel alike.** They need music and graphics that change the atmosphere completely.
+- **Customs is pointless,** easy to dodge and not much fun.
+- **The pile is a nice touch, but not enough of an ending.**
+
 ## The journey
 
 It takes ten minutes, seven flights, and it ends. We leave it as it is until a single flight is fun, and then fit it to that flight. The flights will have to differ in what you see and do, not only in numbers. Along the way, customs is a gate that slides sideways while your rope is still passing through.
@@ -231,7 +242,7 @@ Next, still on the first flight:
 
 11. **Better powers.** Mostly passed on 28 December 2026: the owner thinks someone new might understand them. The parcel that a ninth one pushes out bounces up, so you can lose it, take a new power and catch it again. That takes skill, so it stays. The oldest parcel gives way on a full rope. Getting a power is as clear as getting cut. The third yellow one calls the hatch by itself. *Someone new can tell which power they have, and why.*
 12. **Score,** where each parcel in a delivery is worth more than the one before. Half passed on 28 December 2026: delivering means something, but there was never a reason to wait. *You wait for a longer rope, and regret it now and then.*
-13. **Levels with a goal,** and no delivery note. Built, not playtested. *You want another go when you miss, and full ropes feel precious later on.*
+13. **Levels with a goal,** and no delivery note. Mostly passed on 29 December 2026: "We are really getting somewhere now!" But [the levels are too alike and too easy](#what-the-playtest-of-the-levels-showed). *You want another go when you miss, and full ropes feel precious later on.*
 
 After that, in the order that seems most needed:
 
