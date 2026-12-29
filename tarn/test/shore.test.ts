@@ -42,13 +42,13 @@ test("the jetty is attached to land, all the way to the edge of the picture", as
   const { console } = await newRower();
   const { rgba, width } = console.picture();
   const at = (x: number, y: number) => [...rgba.slice((y * width + x) * 4, (y * width + x) * 4 + 3)].join();
-  const land = Array.from({ length: 22 }, (_, x) => at(x, 147));
+  const land = Array.from({ length: 55 }, (_, x) => at(x, 147));
   expect(new Set(land).size).toBe(1);
-  expect(land[0]).not.toBe(at(50, 147));
+  expect(land[0]).not.toBe(at(200, 147));
 });
 
 test("the house sleeps until you rest beside it, and then its windows light up", async () => {
-  const nearby = await buildRom((source) => source.replace("#define START_X 84", "#define START_X 700"));
+  const nearby = await buildRom((source) => source.replace("#define START_X 42", "#define START_X 700"));
   const rower = new Rower(await Console.switchOn(nearby));
   rower.stroke(right, 1.5);
   expect(litWindows(rower)).toBe(0);

@@ -8,7 +8,7 @@ import { stars } from "./stars.ts";
 const MIDDLE = 1700;
 const NEAR_HOME = 3600;
 const inHarmonyAt = async (x: number) =>
-  new Rower(await Console.switchOn(await buildRom((source) => source.replace("#define START_X 84", `#define START_X ${x}`).replace("#define FIRST_HARMONY 0", "#define FIRST_HARMONY 12"))));
+  new Rower(await Console.switchOn(await buildRom((source) => source.replace("#define START_X 42", `#define START_X ${x}`).replace("#define FIRST_HARMONY 0", "#define FIRST_HARMONY 12"))));
 let middle: Rower;
 let nearHome: Rower;
 

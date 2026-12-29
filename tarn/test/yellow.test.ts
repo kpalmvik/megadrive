@@ -14,7 +14,7 @@ const asItIs = (source: string) => source;
 const withEveryShade = (source: string) => 
   source.replace("mixSomeColours(5);", "for (u16 i = 0; i < COLOURS; i++) if (shines(i)) colours[i] = mixColour(i); mixSomeColours(5);");
 const rowerAt = async (x: number, change = asItIs) =>
-  new Rower(await Console.switchOn(await buildRom((source) => change(source).replace("#define START_X 84", `#define START_X ${x}`).replace("#define FIRST_HARMONY 0", "#define FIRST_HARMONY 12"))));
+  new Rower(await Console.switchOn(await buildRom((source) => change(source).replace("#define START_X 42", `#define START_X ${x}`).replace("#define FIRST_HARMONY 0", "#define FIRST_HARMONY 12"))));
 
 function partsOf({ console }: Rower, number: number) {
   const colour = console.videoMemory("genesis_cram", 0, 128).readUInt16LE(number * 2);

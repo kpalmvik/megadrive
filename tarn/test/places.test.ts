@@ -6,7 +6,7 @@ import { find, findAll, fullestLine } from "./sprites.ts";
 
 const FIREFLIES = 7;
 const rowerAt = async (x: number) =>
-  new Rower(await Console.switchOn(await buildRom((source) => source.replace("#define START_X 84", `#define START_X ${x}`))));
+  new Rower(await Console.switchOn(await buildRom((source) => source.replace("#define START_X 42", `#define START_X ${x}`))));
 const awake = ({ console }: Rower) => console.u16("probeAwake");
 const spritesInSight = ({ console }: Rower) => fullestLine(console).count;
 

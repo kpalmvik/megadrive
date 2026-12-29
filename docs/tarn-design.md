@@ -288,6 +288,7 @@ The new ending worked: “The ending is great now!” So we went back to what th
 - **The boat can't move sideways any more.** It was for steering between reeds and for finding still water. Both had been gone since the fifth playtest, and nothing on the lake cared how far out you were. All that was left was a choice, in a game that shouldn't ask for any. Buttons that do nothing no longer count as having found out how to row, either.
 - **What wakes up is only seen.** “The fireflies add some out of tune notes that I'm not sure belong here.” Their notes were from the right chord, but they came every half second whatever the oars did, rang on into the next bar and went an octave above the tune. The lilies did the same, and the house and the swans each struck a chord in the middle of a stroke. All the music comes from the oars now.
 - **Yellow light stays yellow.** “When fading yellow, it should probably not go through red as it looks unnatural.” The colours change one primary at a time, red first and last, so the windows of the house were red for seven seconds when they lit up. The lanterns, the windows and the last words, which came out of the dark in blue, are so small that they can change a whole shade at once.
+- **The boat lies alongside the jetties,** in front of the planks. It used to set out from the tip of one and stop at the tip of the other, which isn't how anyone gets into a boat.
 
 ### Trying it on people
 

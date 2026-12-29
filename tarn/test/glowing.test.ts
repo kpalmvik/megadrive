@@ -95,11 +95,11 @@ test("the stars sway from side to side in the water, and shine steadily", async 
   for (let i = 0; i < 40; i++) {
     rower.wait(0.5);
     levels.push(brightness(rower));
-    const columns = stars(rower).map(({ x }) => x);
+    const columns = stars(rower).filter(({ y }) => y >= 128 && y < 136).map(({ x }) => x); // each row sways in its own time
     places.push(columns.reduce((sum, x) => sum + x, 0) / columns.length);
   }
   expect(Math.max(...levels) - Math.min(...levels)).toBeLessThan(2);
-  expect(Math.max(...places) - Math.min(...places)).toBeGreaterThan(3);
+  expect(Math.max(...places) - Math.min(...places)).toBeGreaterThan(5);
 });
 
 test("no reflection turns redder on the way than it was or will be", async () => {

@@ -29,12 +29,12 @@ test.each([
   ["fireflies", 1400],
   ["swans", 2370],
 ])("nor does it among the %s while they wake up", async (_, x) => {
-  const rower = await rowerIn((source) => source.replace("#define START_X 84", `#define START_X ${x}`));
+  const rower = await rowerIn((source) => source.replace("#define START_X 42", `#define START_X ${x}`));
   rower.stroke(right, 3);
   expect(rower.console.u16("probeAwake")).toBe(1);
   expectRoomForSplashing(rower);
 });
 
 test.each([3700, 3770])("nor does it by the cabin and its reflection, from %i", async (x) => {
-  expectRoomForSplashing(await rowerIn((source) => source.replace("#define START_X 84", `#define START_X ${x}`)));
+  expectRoomForSplashing(await rowerIn((source) => source.replace("#define START_X 42", `#define START_X ${x}`)));
 });

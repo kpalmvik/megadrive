@@ -7,7 +7,7 @@ import { find } from "./sprites.ts";
 import { stars } from "./stars.ts";
 
 const CLOSE_TO_HOME = 3620;
-const MOORING = 3828;
+const MOORING = 3870;
 const PLANE_A = 0xe000;
 const PLANE_COLUMNS = 64;
 const FONT = 1440;
@@ -19,8 +19,8 @@ let game: Awaited<ReturnType<typeof buildRom>>;
 let furtherOut: typeof game;
 
 beforeAll(async () => {
-  game = await buildRom((source) => source.replace("#define START_X 84", `#define START_X ${CLOSE_TO_HOME}`).replace("#define FIRST_HARMONY 0", "#define FIRST_HARMONY 12"));
-  furtherOut = await buildRom((source) => source.replace("#define START_X 84", "#define START_X 3100"));
+  game = await buildRom((source) => source.replace("#define START_X 42", `#define START_X ${CLOSE_TO_HOME}`).replace("#define FIRST_HARMONY 0", "#define FIRST_HARMONY 12"));
+  furtherOut = await buildRom((source) => source.replace("#define START_X 42", "#define START_X 3100"));
 });
 
 const rowerCloseToHome = async () => new Rower(await Console.switchOn(game));
@@ -165,7 +165,7 @@ test.each([1.9, 2.3, 2.8, 3.3])("the tune never stops in the middle of a sentenc
 
 test("someone who touches just as a sentence begins still hears it end", async () => {
   const beginning = await buildRom((source) =>
-    source.replace("#define START_X 84", "#define START_X 3800").replace("if (strokesLeft >= BARS) return song;", "return song;"),
+    source.replace("#define START_X 42", "#define START_X 3800").replace("if (strokesLeft >= BARS) return song;", "return song;"),
   );
   const rower = new Rower(await Console.switchOn(beginning));
   const ear = new Ear(rower.console);

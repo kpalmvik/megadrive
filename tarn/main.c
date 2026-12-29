@@ -346,8 +346,8 @@ static void makeWaterSounds(void) {
 #define PULLING_FORCE 14
 #define WATER_BITS 10
 
-#define START_X 84
-#define START_X_BY_THE_JETTY 84 // how far from the shore the boat lies, at both ends
+#define START_X 42
+#define START_X_BY_THE_JETTY 42 // how far out along the jetty the boat lies, at both ends
 #define YOUR_LINE 158 // on the screen
 #define MOORING (SHORE_AT_HOME - START_X_BY_THE_JETTY)
 #define YOUR_PLACE 104 // on the screen
