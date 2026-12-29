@@ -37,4 +37,14 @@ describe("the hangar floor", () => {
     playUntil(game, () => game.u16("probeMusicTime") > THEME_INTRO_FRAMES + 60, () => game.play(1));
     expect(paintedPixels(game).length).toBeLessThan(50);
   });
+
+  test("takes the whole title with it when it blows away", async () => {
+    const game = await launchWithGoal(10);
+    playUntil(game, () => game.u16("probeMusicTime") > THEME_INTRO_FRAMES + 150, () => game.play(1));
+    const pixels = game.pixels();
+    const [red, green, blue] = [206, 170, 66];
+    const isTitlePaint = (at: number) => Math.abs(pixels[at] - red) < 12 && Math.abs(pixels[at + 1] - green) < 12 && Math.abs(pixels[at + 2] - blue) < 12;
+    const painted = Array.from({ length: pixels.length / 4 }, (_, i) => i * 4).filter(isTitlePaint);
+    expect(painted.length).toBeLessThan(20);
+  });
 });

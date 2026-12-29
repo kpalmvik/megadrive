@@ -3317,6 +3317,7 @@ static void setUpFlight(Flight* flight, u16 number, u32 titleFrame, bool isAfter
     flight->framesToNextParcel = FRAMES_BEFORE_FIRST_PARCEL;
     flight->isTunnelShowing = TRUE;
     setUpTunnel(&flight->tunnel, &songs[flight->plan->song], titleFrame, isAfterTitle);
+    hideSprites(PAUSE_SPRITES, PAUSE_LETTERS);
     hideSprites(BUBBLE_SPRITE, 1);
     hideSprites(MAGNET_WAVE_SPRITES, MAGNET_WAVES);
     placeScore(0, flight->plan->goal);
