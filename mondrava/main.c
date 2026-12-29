@@ -48,6 +48,8 @@
 #define ROCK_SIDE_TILES (ROCK_SIZE / BLOCK_SIZE)
 #define TILES_PER_ROCK (ROCK_SIDE_TILES * ROCK_SIDE_TILES)
 #define ROCK_KINDS 3
+enum { SHUTTLE = ROCK_KINDS, COURIER, TUG, CONTAINER, OBSTACLE_KINDS };
+#define VEHICLE_KINDS (OBSTACLE_KINDS - ROCK_KINDS)
 #define ROCK_COUNT 16
 #define DROP_OFF_HATCH_COLUMNS 3
 #define DROP_OFF_HATCH_ROWS 3
@@ -213,7 +215,7 @@ enum
     STAR_TILES = PARCEL_TILES + PARCEL_KIND_COUNT,
     ROPE_KNOT_TILE = STAR_TILES + STAR_DISTANCE_COUNT,
     ROCK_TILES = ROPE_KNOT_TILE + 1,
-    BIG_PARCEL_TILES = ROCK_TILES + ROCK_KINDS * TILES_PER_ROCK,
+    BIG_PARCEL_TILES = ROCK_TILES + OBSTACLE_KINDS * TILES_PER_ROCK,
     SMALL_PARCEL_TILES = BIG_PARCEL_TILES + PARCEL_KIND_COUNT * TILES_PER_BIG_PARCEL,
     BUBBLE_TILES = SMALL_PARCEL_TILES + PARCEL_KIND_COUNT * SMALL_PARCEL_SIZES,
     DOCK_SIGN_TILES = BUBBLE_TILES + TILES_PER_BUBBLE,
@@ -235,13 +237,14 @@ enum
 _Static_assert(FIRST_FREE_TILE - TILE_USER_INDEX <= ROOM_FOR_TILES, "The VDP's memory is full");
 
 // The VDP has four palettes. The game uses the first, and the title the others. When
-// the title is over, the launch tunnel takes two of them and the last one turns white. In the end, the
-// pile takes over the letters' palette.
+// the title is over, the launch tunnel takes two of them and the last one turns white. The letters'
+// palette goes to the traffic, and in the end to the pile.
 #define STILL_LETTER_PALETTE PAL1
 #define EVEN_LETTER_GLINT_PALETTE PAL2
 #define ODD_LETTER_GLINT_PALETTE PAL3
 #define PAINT_PALETTE STILL_LETTER_PALETTE
 #define PILE_PALETTE STILL_LETTER_PALETTE
+#define TRAFFIC_PALETTE STILL_LETTER_PALETTE
 #define FLOOR_PALETTE PAL2
 #define WHITE_PALETTE PAL3
 
@@ -606,6 +609,83 @@ static const u32 rockPictures[ROCK_KINDS][ROCK_SIZE][ROCK_SIDE_TILES] = {
     }
 };
 
+// Traffic has a palette of its own. The pictures are the same on both sides, so only the left half
+// of each row is written down.
+static const u32 vehiclePictures[VEHICLE_KINDS][ROCK_SIZE] = {
+    [SHUTTLE - ROCK_KINDS] = {
+        0x00000011,
+        0x000001FF,
+        0x00001777,
+        0x00017788,
+        0x10017888,
+        0x71017888,
+        0x87117888,
+        0x88718889,
+        0x88718899,
+        0x18717444,
+        0x01117499,
+        0x00017499,
+        0x00017889,
+        0x00001788,
+        0x00001448,
+        0x00000110
+    },
+    [COURIER - ROCK_KINDS] = {
+        0x00000000,
+        0x00000000,
+        0x00000111,
+        0x00011CCC,
+        0x001CCCCB,
+        0x001CCBBB,
+        0x011CBB44,
+        0x1F1CB499,
+        0x1F1CB499,
+        0x011CBB44,
+        0x001CBBBB,
+        0x0011BBBB,
+        0x00011BBB,
+        0x00000111,
+        0x00000000,
+        0x00000000
+    },
+    [TUG - ROCK_KINDS] = {
+        0x00000111,
+        0x00001666,
+        0x00016655,
+        0x00016999,
+        0x00015999,
+        0x00115555,
+        0x01515555,
+        0x15515665,
+        0x15515665,
+        0x15515555,
+        0x01115555,
+        0x0001AAAA,
+        0x0001ABBA,
+        0x00001FF1,
+        0x0000000B,
+        0x0000000B
+    },
+    [CONTAINER - ROCK_KINDS] = {
+        0x11111111,
+        0x13333333,
+        0x13222222,
+        0x13212121,
+        0x13212121,
+        0x13212121,
+        0x13212121,
+        0x13212121,
+        0x13212121,
+        0x13212121,
+        0x13212121,
+        0x13212121,
+        0x13222222,
+        0x12222222,
+        0x11111111,
+        0x0000000B
+    }
+};
+
 static const u32 starTiles[STAR_DISTANCE_COUNT][8] = {
     [FAR] = {
         0x00000000,
@@ -754,6 +834,22 @@ static const u16 gameColors[16] = {
     [COLOR_SGDK_FONT] = RGB24_TO_VDPCOLOR(0xFFFFFF)
 };
 
+static const u16 trafficColors[16] = {
+    [0x1] = RGB24_TO_VDPCOLOR(0x242449),
+    [0x2] = RGB24_TO_VDPCOLOR(0x6D49B6),
+    [0x3] = RGB24_TO_VDPCOLOR(0xB692FF),
+    [0x4] = RGB24_TO_VDPCOLOR(0xFFFFFF),
+    [0x5] = RGB24_TO_VDPCOLOR(0xFF6D00),
+    [0x6] = RGB24_TO_VDPCOLOR(0xFFB649),
+    [0x7] = RGB24_TO_VDPCOLOR(0x006D6D),
+    [0x8] = RGB24_TO_VDPCOLOR(0x00B6B6),
+    [0x9] = RGB24_TO_VDPCOLOR(0x92FFFF),
+    [0xA] = RGB24_TO_VDPCOLOR(0x494949),
+    [0xB] = RGB24_TO_VDPCOLOR(0x929292),
+    [0xC] = RGB24_TO_VDPCOLOR(0xDBDBDB),
+    [0xF] = RGB24_TO_VDPCOLOR(0xFF0049)
+};
+
 static const u16 letterStripeColors[LETTER_STRIPES] = {
     RGB24_TO_VDPCOLOR(0x6D24B6),
     RGB24_TO_VDPCOLOR(0x9224B6),
@@ -834,6 +930,27 @@ static void loadRockTiles(void)
             for (u16 column = 0; column < ROCK_SIDE_TILES; column++)
                 tiles[column][y / 8][y % 8] = rockPictures[kind][y][column];
         VDP_loadTileData(tiles[0][0], ROCK_TILES + kind * TILES_PER_ROCK, TILES_PER_ROCK, DMA);
+    }
+}
+
+static u32 mirrorPixels(u32 row)
+{
+    u32 mirrored = 0;
+    for (u16 i = 0; i < 8; i++, row >>= 4) mirrored = mirrored << 4 | (row & 0xF);
+    return mirrored;
+}
+
+static void loadVehicleTiles(void)
+{
+    for (u16 vehicle = 0; vehicle < VEHICLE_KINDS; vehicle++)
+    {
+        u32 tiles[ROCK_SIDE_TILES][ROCK_SIZE];
+        for (u16 y = 0; y < ROCK_SIZE; y++)
+        {
+            tiles[0][y] = vehiclePictures[vehicle][y];
+            tiles[1][y] = mirrorPixels(vehiclePictures[vehicle][y]);
+        }
+        VDP_loadTileData(tiles[0], ROCK_TILES + (ROCK_KINDS + vehicle) * TILES_PER_ROCK, TILES_PER_ROCK, DMA);
     }
 }
 
@@ -1006,6 +1123,7 @@ static void loadTiles(void)
     VDP_loadTileData(starTiles[0], STAR_TILES, STAR_DISTANCE_COUNT, DMA);
     VDP_loadTileData(ropeKnotTile, ROPE_KNOT_TILE, 1, DMA);
     loadRockTiles();
+    loadVehicleTiles();
     loadBigParcelTiles();
     loadSmallParcelTiles();
     loadPowerTiles();
@@ -1617,6 +1735,8 @@ static void showNewPower(const Rope* rope, const Power* power, u16 kind)
 
 // ---- Rocks ----
 
+enum { ASTEROIDS, TRADE_ROUTE };
+
 // A fix16 counts in 1/64 pixels, so a rock can move by less than a whole pixel per frame. It
 // only holds values up to 512, which is enough here because the field never scrolls sideways.
 typedef struct
@@ -1634,6 +1754,7 @@ typedef struct
     Rock rocks[ROCK_COUNT];
     s16 distanceToNext;
     u16 extraGap;
+    u16 place;
 } Rocks;
 
 // The rocks thin out when the music calms down and close in when it rises. The gaps are in pixels.
@@ -1653,9 +1774,10 @@ static const u8 gapsBetweenRocks[THEME_PART_COUNT] = {
 #define NO_MORE_ROCKS LAST_ARRIVAL_TIME
 #define LAST_ARRIVAL_TIME (HANDOVER_TIME - FRAMES_TO_EMPTY_THE_FIELD)
 
-static void setUpRocks(Rocks* rocks, u16 extraGap)
+static void setUpRocks(Rocks* rocks, u16 place, u16 extraGap)
 {
     memset(rocks, 0, sizeof(*rocks));
+    rocks->place = place;
     rocks->extraGap = extraGap;
     for (u16 i = 0; i < ROCK_COUNT; i++) rocks->rocks[i].y = SCREEN_HEIGHT;
     hideSprites(ROCK_SPRITES, ROCK_COUNT);
@@ -1682,19 +1804,16 @@ static bool isClearOfParcels(const Rock* rock, const Parcel* falling)
     return TRUE;
 }
 
+static Rock newRock(u16 kind, s16 middleX, s16 y, fix16 speedX, fix16 speedY)
+{
+    s16 x = middleX - ROCK_SIZE / 2;
+    return (Rock) { .x = x, .y = y, .kind = kind, .exactX = FIX16(x), .exactY = FIX16(y), .speedX = speedX, .speedY = speedY };
+}
+
 // Rocks that don't fit are left out: beside the screen, in the way of a parcel or when all
 // of them are in use.
-static void addRock(Rocks* rocks, const Parcel* falling, s16 middleX, fix16 speedX, fix16 speedY)
+static void addRock(Rocks* rocks, const Parcel* falling, Rock new)
 {
-    Rock new = {
-        .x = middleX - ROCK_SIZE / 2,
-        .y = -ROCK_SIZE,
-        .kind = randomBelow(ROCK_KINDS),
-        .speedX = speedX,
-        .speedY = speedY
-    };
-    new.exactX = FIX16(new.x);
-    new.exactY = FIX16(new.y);
     if (new.x <= -ROCK_SIZE || new.x >= SCREEN_WIDTH || !isClearOfParcels(&new, falling)) return;
     for (u16 i = 0; i < ROCK_COUNT; i++)
     {
@@ -1731,7 +1850,7 @@ static s16 chooseGoal(const RockGoals* goals)
     return randomBelow(RIGHTMOST_X);
 }
 
-static void sendRock(Rocks* rocks, const Parcel* falling, u16 part, const RockGoals* goals)
+static void sendRock(Rocks* rocks, const Parcel* falling, const RockGoals* goals)
 {
     fix16 speedY = SLOWEST_ROCK + randomBelow(FASTEST_ROCK - SLOWEST_ROCK + 1);
     fix16 speedX = (s16) randomBelow(2 * FASTEST_DRIFT + 1) - FASTEST_DRIFT;
@@ -1744,7 +1863,57 @@ static void sendRock(Rocks* rocks, const Parcel* falling, u16 part, const RockGo
         speedX = -speedX;
         startX = goalX + driftOnTheWay;
     }
-    addRock(rocks, falling, startX, speedX, speedY);
+    u16 kind = rocks->place == TRADE_ROUTE ? COURIER : randomBelow(ROCK_KINDS);
+    addRock(rocks, falling, newRock(kind, startX, -ROCK_SIZE, speedX, speedY));
+}
+
+// To the game, a vehicle is a rock with another picture that keeps to its lane. We fly on the right,
+// so the traffic to the left is oncoming and fast. The freight to the right goes the same way as we
+// do, but slower.
+#define LANE_WIDTH 64
+#define LANE_COUNT (SCREEN_WIDTH / LANE_WIDTH)
+#define ONCOMING_LANES 3
+#define ONCOMING_SPEED FIX16(3)
+#define FREIGHT_SPEED FIX16(1.5)
+#define CONTAINERS_MAX 3
+_Static_assert((SCREEN_HEIGHT + (CONTAINERS_MAX + 1) * ROCK_SIZE) * FIX16(1) / FREIGHT_SPEED <= FRAMES_TO_EMPTY_THE_FIELD, "The longest convoy must be gone when the platform comes");
+
+// Vehicles in the same lane are equally fast, so they never run into each other.
+static bool isLaneOpen(const Rocks* rocks, u16 lane)
+{
+    for (u16 i = 0; i < ROCK_COUNT; i++)
+    {
+        const Rock* vehicle = &rocks->rocks[i];
+        if (vehicle->y < ROCK_SIZE && vehicle->x / LANE_WIDTH == lane) return FALSE;
+    }
+    return TRUE;
+}
+
+// A convoy is a tug and its containers, each of them a rock of its own. That's why the shield can
+// crack one container while the others go on.
+static void sendConvoy(Rocks* rocks, const Parcel* falling, s16 middleX)
+{
+    u16 containers = 1 + randomBelow(CONTAINERS_MAX);
+    for (u16 i = 0; i <= containers; i++)
+        addRock(rocks, falling, newRock(i == containers ? TUG : CONTAINER, middleX, -(i + 1) * ROCK_SIZE, 0, FREIGHT_SPEED));
+}
+
+#define LANE_MARGIN 4
+static void sendIntoLane(Rocks* rocks, const Parcel* falling)
+{
+    u16 lane = randomBelow(LANE_COUNT);
+    if (!isLaneOpen(rocks, lane)) return;
+    s16 middleX = lane * LANE_WIDTH + LANE_MARGIN + ROCK_SIZE / 2 + randomBelow(LANE_WIDTH - ROCK_SIZE - 2 * LANE_MARGIN + 1);
+    if (lane < ONCOMING_LANES) addRock(rocks, falling, newRock(SHUTTLE, middleX, -ROCK_SIZE, 0, ONCOMING_SPEED));
+    else sendConvoy(rocks, falling, middleX);
+}
+
+// Couriers don't care about lanes, so there is no safe place between two of them.
+#define VEHICLES_PER_COURIER 4
+static void sendObstacle(Rocks* rocks, const Parcel* falling, u16 part, const RockGoals* goals)
+{
+    if (rocks->place == TRADE_ROUTE && randomBelow(VEHICLES_PER_COURIER) > 0) sendIntoLane(rocks, falling);
+    else sendRock(rocks, falling, goals);
     rocks->distanceToNext = gapsBetweenRocks[part] + rocks->extraGap;
 }
 
@@ -1769,7 +1938,7 @@ static void moveRocks(Rocks* rocks, const Parcel* falling, u16 musicTime, const 
     for (u16 i = 0; i < ROCK_COUNT; i++) if (rocks->rocks[i].y < SCREEN_HEIGHT) moveRock(&rocks->rocks[i]);
     rocks->distanceToNext -= FALL_SPEED;
     if (rocks->distanceToNext > 0 || musicTime >= LAST_ARRIVAL_TIME) return;
-    sendRock(rocks, falling, themePart(musicTime), goals);
+    sendObstacle(rocks, falling, themePart(musicTime), goals);
 }
 
 // A sprite can wait far above the screen. The VDP counts lines modulo 512 and starts 128
@@ -1786,7 +1955,7 @@ static void placeRocks(const Rocks* rocks)
             continue;
         }
         u16 tile = ROCK_TILES + rock->kind * TILES_PER_ROCK;
-        VDP_setSprite(ROCK_SPRITES + i, rock->x, rock->y, SPRITE_SIZE(ROCK_SIDE_TILES, ROCK_SIDE_TILES), TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, tile));
+        VDP_setSprite(ROCK_SPRITES + i, rock->x, rock->y, SPRITE_SIZE(ROCK_SIDE_TILES, ROCK_SIDE_TILES), TILE_ATTR_FULL(rock->kind < ROCK_KINDS ? PAL0 : TRAFFIC_PALETTE, TRUE, FALSE, FALSE, tile));
     }
 }
 
@@ -3228,6 +3397,7 @@ static void waitWhilePaused(void)
 // scarcer: at first the rope is soon full again, but on the last level a full one is rare.
 typedef struct
 {
+    u8 place;
     u8 rockGap;
     u8 hatchColumns;
     u8 parcelInterval;
@@ -3236,13 +3406,13 @@ typedef struct
 } FlightPlan;
 
 static const FlightPlan flightPlans[] = {
-    { .rockGap = 28, .hatchColumns = 8, .parcelInterval = 40, .goal = 10, .song = THEME },
-    { .rockGap = 26, .hatchColumns = 8, .parcelInterval = 50, .goal = 12, .song = THEME },
-    { .rockGap = 24, .hatchColumns = 8, .parcelInterval = 60, .goal = 15, .song = NIGHT },
-    { .rockGap = 22, .hatchColumns = 8, .parcelInterval = 70, .goal = 18, .song = NIGHT },
-    { .rockGap = 20, .hatchColumns = 6, .parcelInterval = 80, .goal = 20, .song = LATE },
-    { .rockGap = 18, .hatchColumns = 6, .parcelInterval = 90, .goal = 22, .song = LATE },
-    { .rockGap = 16, .hatchColumns = 6, .parcelInterval = 100, .goal = 25, .song = LATE }
+    { .place = ASTEROIDS, .rockGap = 28, .hatchColumns = 8, .parcelInterval = 40, .goal = 10, .song = THEME },
+    { .place = ASTEROIDS, .rockGap = 26, .hatchColumns = 8, .parcelInterval = 50, .goal = 12, .song = THEME },
+    { .place = TRADE_ROUTE, .rockGap = 24, .hatchColumns = 8, .parcelInterval = 60, .goal = 15, .song = NIGHT },
+    { .place = TRADE_ROUTE, .rockGap = 22, .hatchColumns = 8, .parcelInterval = 70, .goal = 18, .song = NIGHT },
+    { .place = ASTEROIDS, .rockGap = 20, .hatchColumns = 6, .parcelInterval = 80, .goal = 20, .song = LATE },
+    { .place = ASTEROIDS, .rockGap = 18, .hatchColumns = 6, .parcelInterval = 90, .goal = 22, .song = LATE },
+    { .place = ASTEROIDS, .rockGap = 16, .hatchColumns = 6, .parcelInterval = 100, .goal = 25, .song = LATE }
 };
 _Static_assert(sizeof(flightPlans) / sizeof(flightPlans[0]) >= JOURNEY_FLIGHTS, "Every flight needs a plan");
 
@@ -3324,7 +3494,7 @@ static void setUpFlight(Flight* flight, u16 number, u32 titleFrame, bool isAfter
 
     placeShipAndCargo(flight);
     placeLostCargo(&flight->lost);
-    setUpRocks(&flight->rocks, flight->plan->rockGap);
+    setUpRocks(&flight->rocks, flight->plan->place, flight->plan->rockGap);
     linkSprites();
     openTunnel(&flight->tunnel, number + 1, flight->plan->goal);
     loadWhitePalette();
@@ -3344,6 +3514,7 @@ static void leaveTunnel(Flight* flight)
     updateTunnel(&flight->tunnel, flight->shipX);
     catchParcels(&flight->tunnel, &flight->rope, &flight->lost, (Vect2D_s16) { flight->shipX, flight->shipY });
     flight->isTunnelShowing = !isShowOver(&flight->tunnel);
+    if (!flight->isTunnelShowing) PAL_setPalette(TRAFFIC_PALETTE, trafficColors, DMA_QUEUE_COPY);
 }
 
 static bool hasLeftScreen(const Parcel* parcel)

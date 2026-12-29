@@ -21,7 +21,7 @@ const FIX16 = 64;
 
 type Thing = { x: number; y: number };
 type Towed = Thing & { speedX: number; speedY: number };
-export type Rock = Thing & { slot: number; isSplinter: boolean; speedX: number; speedY: number };
+export type Rock = Thing & { slot: number; kind: number; isSplinter: boolean; speedX: number; speedY: number };
 type Situation = { ship: Thing; rope: Towed[]; rocks: Rock[] };
 
 export function rocksInField(game: Console): Rock[] {
@@ -30,6 +30,7 @@ export function rocksInField(game: Console): Rock[] {
     .filter(({ at }) => rocks.readUInt8(at + 6) === 0 && rocks.readInt16BE(at + 2) < 224)
     .map(({ slot, at }) => ({
       slot,
+      kind: rocks.readUInt16BE(at + 4),
       isSplinter: rocks.readUInt8(at + 7) === 1,
       x: rocks.readInt16BE(at) + 4,
       y: rocks.readInt16BE(at + 2) + 4,
