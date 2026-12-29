@@ -186,7 +186,7 @@ The rope is the special effect.
 - **The danger makes the music, not the clock.** Tense layers come in when rocks are close or the rope is cut, and fade when you're safe.
 - **A real melody is a reward,** saved for a delivery.
 
-Today the launch, the rocks, customs and the handover are all timed to the theme, so changing it means retiming the flight. That's why the music comes after the gameplay. A short sketch to listen to can be made at any time.
+Today the launch, the rocks and the handover are all timed to the theme, so changing it means retiming the flight. That's why the music comes after the gameplay. A short sketch to listen to can be made at any time.
 
 ## Levels with a goal
 
@@ -194,7 +194,7 @@ Today the launch, the rocks, customs and the handover are all timed to the theme
 
 - **Every delivered parcel gives points,** and each one in the same delivery is worth more than the one before: 1, 2, 3 and so on. A full rope gives 36 points and two half ropes 20, so waiting pays off, if you dare. It also makes three alike a question: cash them in or keep the power? The points rise from the hatch, one parcel at a time, and the total is in the corner. *Built on the first flight*, shown with two extra zeros: 100, 200 and up to 800. The big platform at the end counts as one more delivery.
 - **The game is split into levels,** and each one asks for a certain score before the next one opens. *Built.* The owner chose this over one unbroken journey and over an endless game.
-- **All seven flights become levels,** with the same rules as the first one. *Built.* They have docks, powers, points and shifting rocks now, and no orders. Customs and the docks take turns, because they are drawn on the same background.
+- **All seven flights become levels,** with the same rules as the first one. *Built.* They have docks, powers, points and shifting rocks now, and no orders.
 - **If you miss the goal, you fly the same level again,** right away and with no points. *Built.* A level takes less than a minute and a half, so it costs little.
 - **Between two levels you see your score and the goal,** and then comes the next launch. *Built.* The delivery note is gone, and so is the stamp, completely. While you fly, the corner shows both numbers, and they turn yellow when you have enough.
 - **Parcels get scarcer from level to level.** *Built, not playtested:* one every 40 frames on the first level and every 100 on the last. In the playtest the owner always cashed in, and rightly so: an empty rope was full again after 6 seconds, while the docks came 22 seconds apart. Three simulated strategies gave about the same score, whether they delivered at every dock or waited for a longer rope. Points that rise don't make a choice as long as there's plenty. On the last level a full rope at a dock is now rare, 1 of 29 times instead of about half. But for the simulated pilot, always delivering is still best: 2,300 points on average, against 2,000 if it waits for four parcels and 1,500 for six. If waiting still isn't tempting when a person plays, the next idea is a streak: points that keep rising from one delivery to the next, until a cut resets them. Then a shield or fire protects your points too.
@@ -203,7 +203,7 @@ Today the launch, the rocks, customs and the handover are all timed to the theme
 
 ## What the playtest of the levels showed
 
-The owner played them on 29 December 2026. What to do about each point isn't decided yet.
+The owner played them on 29 December 2026. [What we do about it](#four-worlds) was decided the same day.
 
 - **The goal is hard to see when a level starts.** It's only in the corner, in small letters, and rocks pass in front of it.
 - **A cut costs almost nothing.** You can hit a rock on purpose to reshuffle the rope, because what comes loose bounces up. In 12 measured cuts, a simulated pilot who needs 0.7 seconds to react got back 46 of 48 parcels.
@@ -212,9 +212,23 @@ The owner played them on 29 December 2026. What to do about each point isn't dec
 - **Customs is pointless,** easy to dodge and not much fun.
 - **The pile is a nice touch, but not enough of an ending.**
 
+## Four worlds
+
+*New.* Decided on 29 December 2026.
+
+- **A cut hurts.** What comes loose no longer bounces up but falls away faster, so you can save one or two parcels if you're quick. The rest are gone. The owner chose this over dented parcels, which are worth less, and over a streak that a cut breaks.
+- **Docks give a warning.** A light blinks at the edge where the dock is coming, early enough that you always have time to get there. We stop trying to make you wait for a longer rope. Delivering as soon as possible is the game, and getting there in time is the exciting part.
+- **The goal is painted on the hangar floor,** in big letters, and the launch rips it apart.
+- **Customs is gone.**
+- **Seven levels, four worlds:** space, two new ones with two levels each, and Mondrava's own warehouse as the last level. The rules stay the same everywhere, but each world has its own picture, obstacles and tune, and **does something new to the rope.**
+- **The first new world is a city at night.** Streets seen from above, with cars instead of rocks. They keep to their lanes, some come from behind, and the music is funky. One world is finished and played before the next one is started.
+- **The ending is the pile, a job title and the next shift.** You get an absurd title based on what you lost, and then the journey starts again, harder, with your best score to beat.
+
+The new tunes should have the theme's tempo and length: four bars of intro and six parts of eight bars. Then nothing in a flight has to be retimed. There's room for new pictures, since the game uses about 320 of 1,425 tiles.
+
 ## The journey
 
-It takes ten minutes, seven flights, and it ends. We leave it as it is until a single flight is fun, and then fit it to that flight. The flights will have to differ in what you see and do, not only in numbers. Along the way, customs is a gate that slides sideways while your rope is still passing through.
+It takes ten minutes, seven flights, and it ends. We leave it as it is until a single flight is fun, and then fit it to that flight. The flights will have to differ in what you see and do, not only in numbers.
 
 **The ending is the proud pile.** Every parcel that reached a hatch rains down into one pile, large or small, and then you see your total score. There's nothing to steer. Only levels where you reached the goal count.
 
@@ -244,13 +258,13 @@ Next, still on the first flight:
 12. **Score,** where each parcel in a delivery is worth more than the one before. Half passed on 28 December 2026: delivering means something, but there was never a reason to wait. *You wait for a longer rope, and regret it now and then.*
 13. **Levels with a goal,** and no delivery note. Mostly passed on 29 December 2026: "We are really getting somewhere now!" But [the levels are too alike and too easy](#what-the-playtest-of-the-levels-showed). *You want another go when you miss, and full ropes feel precious later on.*
 
-After that, in the order that seems most needed:
+After that:
 
-- Rocks that destroy the hangar
-- Sparks and sound for near misses
-- Job titles and slogans, which need a new home without the delivery note
-- The hold music, and later a look and a tune for each level
-- Customs and the ending, refitted to the levels
+14. **Fair and tense.** Cuts that hurt, docks that give a warning, the goal on the hangar floor, and no customs. *You're careful around rocks, and a dock you miss is your own fault.*
+15. **The city at night,** completely finished. *It feels like another place.*
+16. **The other two worlds,** and goals that fit them.
+17. **The ending,** with job titles and a next shift.
+18. **Polish:** a pause button, our own lettering, sparks and sound for near misses, and rocks that destroy the hangar.
 
 The owner decides whether a step passes. It also helps to hand the controller to someone new, say nothing, and ask "What just happened?" after their first cut. If they can't answer, make the cut clearer before judging whether the game is fun.
 
@@ -260,7 +274,6 @@ The owner decides whether a step passes. It also helps to hand the controller to
 - What are the job titles based on, now that there are no orders?
 - Does a flight still need a big handover at the end?
 - What does an empty rope feel like after a ship hit? It mustn't mean waiting for the flight to end.
-- How do shifting rocks and customs go together?
 - Is the pile a good enough ending, or does it need one more joke?
 
 ## What exists today
@@ -277,7 +290,6 @@ The owner decides whether a step passes. It also helps to hand the controller to
 - **The result.** The score counts up next to the goal, and then it says GOAL REACHED or TRY AGAIN. All of it takes about three seconds, so the tune never has time to start over.
 
 - **The journey.** Seven flights, in `flightPlans` in `main.c`. The goals rise, the rocks get denser and the hatch of the last platform gets narrower.
-- **Customs,** from the third flight. The opening is 64 pixels wide, and its speed decides how hard it is. Up to half a pixel per frame the rope usually just follows the ship through. At ¾, reaching the opening at the last moment costs 1-3 parcels, and at 1, the fastest we use, about 3. Wherever the ship is, it has a third of a second to react and still reach the opening.
 
 `npm run measure` shows how hard each flight is.
 
@@ -317,6 +329,7 @@ Ideas we dropped, and why:
 - **The score.** It would only tell players to grab everything. It's [coming back](#levels-with-a-goal), since there's no order to fill any more. Grabbing everything is the game now.
 - **A lane that is always clear.** It made the field fair, and sitting still the best way to fly.
 - **Free replacements.** An ordered parcel that kept coming until you had it meant that losing it cost nothing.
+- **Customs.** A wall across the screen with an opening that slid sideways while your rope was still passing through. It was easy to dodge, pointless and not much fun.
 - **The boost.** Double speed for a second. It was older than the rope, and its bar sat where the order goes. It also made the rope swing almost flat, which used 17 of the 20 sprites on a line.
 - **Odd items with habits,** such as a goose and a piano. They didn't seem fun enough to be worth their extra rules.
 - **Gary,** an innocent man at his grill who gets everything you lose on his head after each flight. The owner chose the job titles and slogans instead.

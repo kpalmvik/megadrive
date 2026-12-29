@@ -18,27 +18,11 @@ const TOWED_PARCEL_BYTES = 20;
 export const ROCK_BYTES = 16;
 const FIX32 = 1024;
 const FIX16 = 64;
-const GATE_HEIGHT = 24;
-const GATE_BYTES = 10;
-const SUBPIXELS = 256;
-const THING_WIDTH = 8;
 
 type Thing = { x: number; y: number };
 type Towed = Thing & { speedX: number; speedY: number };
 export type Rock = Thing & { slot: number; isSplinter: boolean; speedX: number; speedY: number };
-type Gate = { y: number; openingX: number; openingWidth: number; slideSpeed: number };
-type Situation = { ship: Thing; rope: Towed[]; rocks: Rock[]; gate?: Gate };
-
-export function gateOnScreen(game: Console): Gate | undefined {
-  const gate = game.behindPointer("probeGate", GATE_BYTES);
-  if (gate.readUInt8(8) === 0) return undefined;
-  return {
-    y: gate.readInt16BE(0),
-    openingX: gate.readInt16BE(2),
-    openingWidth: gate.readInt16BE(4),
-    slideSpeed: gate.readInt16BE(6) / SUBPIXELS,
-  };
-}
+type Situation = { ship: Thing; rope: Towed[]; rocks: Rock[] };
 
 export function rocksInField(game: Console): Rock[] {
   const rocks = game.behindPointer("probeRocks", ROCK_COUNT * ROCK_BYTES);
@@ -66,7 +50,6 @@ function look(game: Console): Situation {
       speedY: fix32(at + 12),
     })),
     rocks: rocksInField(game),
-    gate: gateOnScreen(game),
   };
 }
 
@@ -118,15 +101,6 @@ const danger = (thing: Thing, rock: Thing, margin: number, reach: number) => {
   return distance < reach + margin ? reach + margin - distance : 0;
 };
 
-function dangerOfGate(thing: Thing, gate: Gate, frame: number) {
-  const y = gate.y + frame * FALL_SPEED;
-  if (thing.y + THING_WIDTH < y || thing.y > y + GATE_HEIGHT) return 0;
-  const openingX = gate.openingX + frame * gate.slideSpeed;
-  const room = Math.min(thing.x - openingX, openingX + gate.openingWidth - THING_WIDTH - thing.x);
-  if (room < 0) return 1000 - room;
-  return Math.max(0, 4 - room);
-}
-
 function costOfFlyingTo(x: number, situation: Situation, protectsRope: boolean) {
   const ship = { ...situation.ship };
   const rope = situation.rope.map((parcel) => ({ ...parcel }));
@@ -135,10 +109,6 @@ function costOfFlyingTo(x: number, situation: Situation, protectsRope: boolean) 
     const shipSpeedX = clamp(x - ship.x, -SHIP_SPEED, SHIP_SPEED);
     ship.x += shipSpeedX;
     swing(rope, ship, shipSpeedX);
-    if (situation.gate) {
-      cost += dangerOfGate(ship, situation.gate, frame);
-      if (protectsRope) for (const parcel of rope) cost += dangerOfGate(parcel, situation.gate, frame);
-    }
     for (const rock of situation.rocks) {
       const fallen = { x: rock.x + frame * rock.speedX, y: rock.y + frame * rock.speedY };
       if (fallen.y < ship.y - 24 || fallen.y > ship.y + 110) continue;

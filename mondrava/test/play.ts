@@ -16,7 +16,7 @@ function change(source: string, from: RegExp, to: string) {
   return changed;
 }
 
-export const withoutRocks = (source: string) => change(source, /isGateDue \? NO_MORE_ROCKS : flight->musicTime/, "NO_MORE_ROCKS");
+export const withoutRocks = (source: string) => change(source, /flight->falling, flight->musicTime, &goals/, "flight->falling, NO_MORE_ROCKS, &goals");
 
 export const withFewParcels = (source: string) => change(source, /\.parcelInterval = \d+/g, ".parcelInterval = 150");
 
@@ -37,8 +37,6 @@ export const withRopeOf = (kinds: number[]) => (source: string) =>
   );
 
 export const withManyCalledHatches = (source: string) => change(source, /#define CALLED_HATCHES_MAX \d+/, "#define CALLED_HATCHES_MAX 12");
-
-export const callingHatchesNonstop = (source: string) => withManyCalledHatches(change(source, /if \(flight->hasCalledHatch \|\| !canCome\)/, "if (!canCome)"));
 
 export const catchingNothing = (source: string) =>
   change(source, /if \(isWithinReach\(ship, x, y, SHIP_REACH \+ extraReach\)\) return SHIP;/, "return NOBODY;");

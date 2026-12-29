@@ -49,20 +49,12 @@
 #define TILES_PER_ROCK (ROCK_SIDE_TILES * ROCK_SIDE_TILES)
 #define ROCK_KINDS 3
 #define ROCK_COUNT 16
-#define GATE_POST_COUNT 2
 #define DROP_OFF_HATCH_COLUMNS 3
 #define DROP_OFF_HATCH_ROWS 3
 
 // Lost cargo is gone from the screen in a second, so only a few more than a full rope can
 // be falling at once.
 #define LOST_MAX (TOWED_MAX + 4)
-
-// Customs is a wall across the whole screen with an opening that slides sideways.
-#define GATE_ROWS 3
-#define GATE_HEIGHT (GATE_ROWS * BLOCK_SIZE)
-#define GATE_POST_WIDTH 16
-#define GATE_POST_COLUMNS (GATE_POST_WIDTH / BLOCK_SIZE)
-#define TILES_PER_GATE_POST (GATE_ROWS * GATE_POST_COLUMNS)
 
 // Backgrounds are grids of tiles, so positions on them count tiles, not pixels.
 // The VDP can scroll a background in 20 columns, each two tiles wide.
@@ -185,17 +177,14 @@ enum
     // they can use the same sprites. But parcels also drop into hatches among the rocks.
     ROCK_SPRITES = TUNNEL_PARCEL_SPRITES,
     DROPPED_SPRITES = ROCK_SPRITES + ROCK_COUNT,
-    GATE_POST_SPRITES = ROCK_SPRITES + ROCK_COUNT,
 
     // The pile comes when the journey is over, so it can use any of them.
     RAIN_SPRITES = 0
 };
 _Static_assert(DROPPED_SPRITES + TOWED_MAX <= SPRITE_COUNT, "The handover must fit among the tunnel's sprites");
-_Static_assert(GATE_POST_SPRITES + GATE_POST_COUNT <= SPRITE_COUNT, "The rocks and the customs gate must fit among the tunnel's sprites");
 _Static_assert(SPRITE_COUNT <= SAT_MAX_SIZE, "The VDP only has room for 80 sprites");
 
-enum { FLOOR_PLAIN, FLOOR_CORNER, FLOOR_TOP, FLOOR_LEFT, FLOOR_SCRATCH, FLOOR_RUST, FLOOR_STRIPES, FLOOR_HATCH, FLOOR_ARROW, FLOOR_BARRIER, FLOOR_TILE_COUNT };
-#define ALPHABET_LENGTH 26
+enum { FLOOR_PLAIN, FLOOR_CORNER, FLOOR_TOP, FLOOR_LEFT, FLOOR_SCRATCH, FLOOR_RUST, FLOOR_STRIPES, FLOOR_HATCH, FLOOR_ARROW, FLOOR_TILE_COUNT };
 
 // Tiles are numbered by their place in the VDP's memory. SGDK's own come first.
 enum
@@ -215,10 +204,7 @@ enum
     LETTER_TILES = POINTS_TILES + TOWED_MAX * TILES_PER_POINTS,
     FLOOR_TILES = LETTER_TILES + LETTER_COUNT * TILES_PER_LETTER,
     PLATE_TILES = FLOOR_TILES + FLOOR_TILE_COUNT,
-    GATE_POST_TILES = PLATE_TILES + PLATE_TURNS * TILES_PER_PLATE,
-    PAPER_TILE = GATE_POST_TILES + TILES_PER_GATE_POST,
-    PAPER_LETTER_TILES = PAPER_TILE + 1,
-    SCORE_TILES = PAPER_LETTER_TILES + ALPHABET_LENGTH,
+    SCORE_TILES = PLATE_TILES + PLATE_TURNS * TILES_PER_PLATE,
     FIRST_FREE_TILE = SCORE_TILES + SCORE_LETTERS
 };
 
@@ -285,7 +271,6 @@ volatile u16 probeLostCount;
 volatile u16 probeEndCatchCount;
 volatile u16 probeSavedCount;
 volatile u16 probeLooseCount;
-volatile u16 probeGateCount;
 volatile u16 probeMusicTime;
 volatile u16 probeBounceCount;
 volatile u16 probeSplitCount;
@@ -298,7 +283,6 @@ const void* volatile probeRope;
 const void* volatile probeRocks;
 const void* volatile probeLoose;
 const void* volatile probeFalling;
-const void* volatile probeGate;
 const void* volatile probePowers;
 
 // ---- Graphics ----
@@ -695,22 +679,8 @@ static const u32 floorTiles[FLOOR_TILE_COUNT][8] = {
         0x24444222,
         0x44442222,
         0x44422222
-    },
-    [FLOOR_BARRIER] = {
-        0xAAAA7777,
-        0xAAA7777A,
-        0xAA7777AA,
-        0xA7777AAA,
-        0x7777AAAA,
-        0x777AAAA7,
-        0x77AAAA77,
-        0x7AAAA777
     }
 };
-
-// Also in the floor's palette, for the sign at customs.
-#define PAPER_COLOR 0x7
-#define INK_COLOR 0x9
 
 // The console only has 8 levels each of red, green and blue, so these ordinary RGB
 // values are rounded to the nearest colour it can show.
@@ -757,9 +727,6 @@ static const u16 bayColors[32] = {
     [16 + 4] = RGB24_TO_VDPCOLOR(0xB69200),
     [16 + 5] = RGB24_TO_VDPCOLOR(0x242424),
     [16 + 6] = RGB24_TO_VDPCOLOR(0x6D4924),
-    [16 + PAPER_COLOR] = RGB24_TO_VDPCOLOR(0xFFFFDB),
-    [16 + INK_COLOR] = RGB24_TO_VDPCOLOR(0x242449),
-    [16 + 0xA] = RGB24_TO_VDPCOLOR(0xDB2424)
 };
 
 static u16 paletteColor(u16 palette, u16 color)
@@ -910,11 +877,6 @@ static void loadPlateTiles(void)
     }
 }
 
-static void loadGatePostTiles(void)
-{
-    for (u16 i = 0; i < TILES_PER_GATE_POST; i++) VDP_loadTileData(floorTiles[FLOOR_BARRIER], GATE_POST_TILES + i, 1, DMA);
-}
-
 // SGDK's letters are packed in the ROM, and their pixels are either 0 or F.
 extern const TileSet font_default;
 static const u32* letterPicture(const TileSet* font, char letter)
@@ -925,18 +887,6 @@ static const u32* letterPicture(const TileSet* font, char letter)
 static u32 fillWith(u32 pixels, u16 color)
 {
     return pixels & (color * 0x11111111u);
-}
-
-static void loadPaperTiles(const TileSet* font)
-{
-    VDP_fillTileData(PAPER_COLOR * 0x11, PAPER_TILE, 1, TRUE);
-    for (u16 letter = 0; letter < ALPHABET_LENGTH; letter++)
-    {
-        const u32* original = letterPicture(font, 'A' + letter);
-        u32 tile[8];
-        for (u16 y = 0; y < 8; y++) tile[y] = fillWith(original[y], INK_COLOR) | fillWith(~original[y], PAPER_COLOR);
-        VDP_loadTileData(tile, PAPER_LETTER_TILES + letter, 1, DMA);
-    }
 }
 
 // The points fly past stripes, floor and stars, so they have a shadow: the same digit again, one
@@ -987,7 +937,6 @@ static void loadPointsTiles(const TileSet* font)
 static void loadTextTiles(void)
 {
     TileSet* font = unpackTileSet(&font_default, NULL);
-    loadPaperTiles(font);
     loadPointsTiles(font);
     prepareScoreAlphabet(font);
     MEM_free(font);
@@ -1008,7 +957,6 @@ static void loadTiles(void)
     loadLetterTiles();
     VDP_loadTileData(floorTiles[0], FLOOR_TILES, FLOOR_TILE_COUNT, DMA);
     loadPlateTiles();
-    loadGatePostTiles();
     loadTextTiles();
 }
 
@@ -1857,157 +1805,13 @@ static Hit hitWithRocks(Rocks* rocks, const Powers* powers, const Rope* rope, s1
     return hit;
 }
 
-// ---- Customs ----
+// ---- The floor ----
 
 static void scrollFloor(s16 pixelsDown)
 {
     s16 scroll[SCROLL_COLUMNS];
     for (u16 column = 0; column < SCROLL_COLUMNS; column++) scroll[column] = -pixelsDown;
     VDP_setVerticalScrollTile(BG_A, 0, scroll, SCROLL_COLUMNS, DMA_QUEUE_COPY);
-}
-
-// The opening slides on while your rope is still passing through. The wall hits like a
-// rock: once, and only what touches it and hangs below.
-typedef struct
-{
-    s16 y;
-    s16 openingX;
-    s16 openingWidth;
-    s16 slideSpeed;
-    bool isActive, hasHit;
-    s16 openingSubpixels;
-    u16 scroll;
-    s16 drawnColumn;
-} Gate;
-
-#define GATE_CLEARANCE 96
-#define GATE_OPENING_WIDTH 64
-#define GATE_FORGIVENESS 2
-#define GATE_FRAMES_TO_SHIP ((PLAYER_START_Y - TOWED_MAX * ROPE_LINK_LENGTH) / FALL_SPEED)
-#define GATE_REACTION_FRAMES 20
-#define GATE_REACH ((GATE_FRAMES_TO_SHIP - GATE_REACTION_FRAMES) * PLAYER_SPEED)
-
-// Each row of the wall is prepared before the flight, so that moving the opening only means
-// copying it and clearing a few tiles.
-static u16 stripedWall[SCREEN_COLUMNS];
-static u16 signWall[SCREEN_COLUMNS];
-
-static u16 signTile(char letter)
-{
-    return TILE_ATTR_FULL(FLOOR_PALETTE, FALSE, FALSE, FALSE, letter == ' ' ? PAPER_TILE : PAPER_LETTER_TILES + letter - 'A');
-}
-
-static void prepareWall(void)
-{
-    static const char text[] = " CUSTOMS ";
-    for (u16 column = 0; column < SCREEN_COLUMNS; column++)
-    {
-        stripedWall[column] = TILE_ATTR_FULL(FLOOR_PALETTE, FALSE, FALSE, FALSE, FLOOR_TILES + FLOOR_BARRIER);
-        signWall[column] = signTile(text[column % strlen(text)]);
-    }
-}
-
-static void drawWallRow(const Gate* gate, const u16* wall, u16 row)
-{
-    u16 tiles[SCREEN_COLUMNS];
-    memcpy(tiles, wall, sizeof(tiles));
-    s16 first = max(gate->openingX / BLOCK_SIZE, 0);
-    s16 last = min((gate->openingX + gate->openingWidth - 1) / BLOCK_SIZE, SCREEN_COLUMNS - 1);
-    for (s16 column = first; column <= last; column++) tiles[column] = 0;
-    VDP_setTileMapDataRow(BG_A, tiles, BACKGROUND_ROWS - GATE_ROWS + row, 0, SCREEN_COLUMNS, DMA_QUEUE_COPY);
-}
-
-// The wall sits in the last rows of the background and scrolls down from there. Only whole
-// tiles can open and close, so the posts, which are sprites, hide the edges.
-static void drawGate(Gate* gate)
-{
-    s16 openingColumn = gate->openingX / BLOCK_SIZE;
-    if (openingColumn == gate->drawnColumn) return;
-    gate->drawnColumn = openingColumn;
-    drawWallRow(gate, stripedWall, 0);
-    drawWallRow(gate, signWall, 1);
-    drawWallRow(gate, stripedWall, 2);
-}
-
-// When the wall reaches a ship with a full rope, the opening is as close to the middle as the
-// ship can fly by then.
-static void sendGate(Gate* gate, s16 shipX, u16 slideSpeed)
-{
-    s16 arrivalX = clamp(SCREEN_WIDTH / 2, shipX - GATE_REACH, shipX + GATE_REACH);
-    s16 slideBeforeArrival = GATE_FRAMES_TO_SHIP * slideSpeed / SUBPIXELS;
-    bool isSlidingRight = arrivalX == SCREEN_WIDTH / 2 ? randomBelow(2) : arrivalX < SCREEN_WIDTH / 2;
-    memset(gate, 0, sizeof(*gate));
-    gate->isActive = TRUE;
-    gate->y = -GATE_HEIGHT;
-    gate->openingX = arrivalX - GATE_OPENING_WIDTH / 2 + (isSlidingRight ? -slideBeforeArrival : slideBeforeArrival);
-    gate->openingWidth = GATE_OPENING_WIDTH;
-    gate->slideSpeed = isSlidingRight ? slideSpeed : -slideSpeed;
-    gate->drawnColumn = -1;
-    drawGate(gate);
-}
-
-static void removeGate(Gate* gate)
-{
-    gate->isActive = FALSE;
-    hideSprites(GATE_POST_SPRITES, GATE_POST_COUNT);
-    VDP_clearTileMapRect(BG_A, 0, BACKGROUND_ROWS - GATE_ROWS, SCREEN_COLUMNS, GATE_ROWS);
-    scrollFloor(0);
-}
-
-static void moveGate(Gate* gate)
-{
-    if (!gate->isActive) return;
-    gate->y += FALL_SPEED;
-    gate->scroll += FALL_SPEED;
-    gate->openingSubpixels += gate->slideSpeed;
-    gate->openingX += gate->openingSubpixels / SUBPIXELS;
-    gate->openingSubpixels %= SUBPIXELS;
-    if (gate->y >= SCREEN_HEIGHT) removeGate(gate);
-    else
-    {
-        drawGate(gate);
-        scrollFloor(gate->scroll);
-    }
-}
-
-static void placeGate(const Gate* gate)
-{
-    if (!gate->isActive) return;
-    u16 tile = TILE_ATTR_FULL(FLOOR_PALETTE, TRUE, FALSE, FALSE, GATE_POST_TILES);
-    u16 size = SPRITE_SIZE(GATE_POST_COLUMNS, GATE_ROWS);
-    VDP_setSprite(GATE_POST_SPRITES, gate->openingX - GATE_POST_WIDTH, gate->y, size, tile);
-    VDP_setSprite(GATE_POST_SPRITES + 1, gate->openingX + gate->openingWidth, gate->y, size, tile);
-}
-
-static bool isBlocked(const Gate* gate, s16 x, s16 y)
-{
-    if (y + BLOCK_SIZE - GATE_FORGIVENESS <= gate->y || y + GATE_FORGIVENESS >= gate->y + GATE_HEIGHT) return FALSE;
-    return x + GATE_FORGIVENESS < gate->openingX || x + BLOCK_SIZE - GATE_FORGIVENESS > gate->openingX + gate->openingWidth;
-}
-
-static Hit hitWithGate(Gate* gate, const Rope* rope, s16 playerX, s16 playerY)
-{
-    Hit hit = { .isHit = FALSE, .parcelsLeft = rope->count };
-    if (!gate->isActive || gate->hasHit) return hit;
-    s16 hitX = playerX;
-    hit.isShipHit = isBlocked(gate, playerX, playerY);
-    hit.isHit = hit.isShipHit;
-    if (hit.isShipHit) hit.parcelsLeft = 0;
-    for (u16 i = 0; i < rope->count && !hit.isHit; i++)
-    {
-        Vect2D_s16 place = nearestPixel(&rope->parcels[i]);
-        if (rope->parcels[i].slideFramesLeft > 0 || !isBlocked(gate, place.x, place.y)) continue;
-        hitX = place.x;
-        hit.isHit = TRUE;
-        hit.parcelsLeft = i;
-    }
-    if (!hit.isHit) return hit;
-    bool isLeftWall = hitX < gate->openingX + gate->openingWidth / 2;
-    gate->hasHit = TRUE;
-    hit.middleX = isLeftWall ? hitX - BLOCK_SIZE : hitX + 2 * BLOCK_SIZE;
-    hit.sprite = GATE_POST_SPRITES + (isLeftWall ? 0 : 1);
-    hit.spriteCount = 1;
-    return hit;
 }
 
 // ---- Lost cargo ----
@@ -3228,28 +3032,24 @@ static void showProudPile(Stars* stars, const Pile* pile)
 
 // ---- The game ----
 
-// The journey. The rules stay the same while the rocks get denser, customs comes along and the
-// hatch of the last platform gets narrower. The parcels, one every "parcelInterval" frames, get
+// The journey. The rules stay the same while the rocks get denser and the hatch of the last platform gets narrower. The parcels, one every "parcelInterval" frames, get
 // scarcer: at first the rope is soon full again, but on the last level a full one is rare.
-#define GATES_MAX 2
 typedef struct
 {
     u8 rockGap;
-    u8 gateCount;
-    u16 gateSpeed;
     u8 hatchColumns;
     u8 parcelInterval;
     u8 goal;
 } FlightPlan;
 
 static const FlightPlan flightPlans[] = {
-    { .rockGap = 28, .gateCount = 0, .hatchColumns = 8, .parcelInterval = 40, .goal = 10 },
-    { .rockGap = 26, .gateCount = 0, .hatchColumns = 8, .parcelInterval = 50, .goal = 12 },
-    { .rockGap = 24, .gateCount = 1, .gateSpeed = SUBPIXELS / 2, .hatchColumns = 8, .parcelInterval = 60, .goal = 15 },
-    { .rockGap = 22, .gateCount = 1, .gateSpeed = SUBPIXELS * 3 / 4, .hatchColumns = 8, .parcelInterval = 70, .goal = 18 },
-    { .rockGap = 20, .gateCount = 1, .gateSpeed = SUBPIXELS * 3 / 4, .hatchColumns = 6, .parcelInterval = 80, .goal = 20 },
-    { .rockGap = 18, .gateCount = 2, .gateSpeed = SUBPIXELS, .hatchColumns = 6, .parcelInterval = 90, .goal = 22 },
-    { .rockGap = 16, .gateCount = 2, .gateSpeed = SUBPIXELS, .hatchColumns = 6, .parcelInterval = 100, .goal = 25 }
+    { .rockGap = 28, .hatchColumns = 8, .parcelInterval = 40, .goal = 10 },
+    { .rockGap = 26, .hatchColumns = 8, .parcelInterval = 50, .goal = 12 },
+    { .rockGap = 24, .hatchColumns = 8, .parcelInterval = 60, .goal = 15 },
+    { .rockGap = 22, .hatchColumns = 8, .parcelInterval = 70, .goal = 18 },
+    { .rockGap = 20, .hatchColumns = 6, .parcelInterval = 80, .goal = 20 },
+    { .rockGap = 18, .hatchColumns = 6, .parcelInterval = 90, .goal = 22 },
+    { .rockGap = 16, .hatchColumns = 6, .parcelInterval = 100, .goal = 25 }
 };
 _Static_assert(sizeof(flightPlans) / sizeof(flightPlans[0]) >= JOURNEY_FLIGHTS, "Every flight needs a plan");
 
@@ -3267,8 +3067,6 @@ typedef struct
     Powers powers;
     bool hasCalledHatch;
     Rocks rocks;
-    Gate gate;
-    u16 gatesLeft;
     bool isHandover;
     u16 dropOffsReached, hatchesCalled;
     bool isDropOffShowing, isHatchNear;
@@ -3317,7 +3115,6 @@ static void setUpFlight(Flight* flight, u16 number, u32 titleFrame, bool isAfter
     memset(flight, 0, sizeof(*flight));
     flight->number = number;
     flight->plan = &flightPlans[number];
-    flight->gatesLeft = flight->plan->gateCount;
     flight->shipX = PLAYER_START_X;
     flight->shipY = PLAYER_START_Y;
     flight->rope.shipX = FIX32(PLAYER_START_X);
@@ -3386,12 +3183,11 @@ static void catchFallingParcels(Flight* flight)
     }
 }
 
-// Nothing falls on top of a rock or customs.
+// Nothing falls on top of a rock.
 static void sendParcel(Flight* flight, u16 index, u16 kind)
 {
     Parcel* parcel = &flight->falling[index];
     if (!isClearOfRocks(&flight->rocks, parcel->x + BLOCK_SIZE / 2, BLOCK_SIZE / 2)) return;
-    if (flight->gate.isActive && flight->gate.y < 2 * GATE_HEIGHT) return;
     parcel->y = JUST_ABOVE_SCREEN;
     parcel->kind = kind;
 }
@@ -3464,44 +3260,20 @@ static void updateProbes(const Flight* flight)
     probeLoose = &flight->lost;
     probeFalling = flight->falling;
     probeLooseCount = flight->lost.count;
-    probeGate = &flight->gate;
     probePowers = &flight->powers;
     probeScore = flight->score;
     probeGoal = flight->plan->goal;
     probeFrame++;
 }
 
-// The last gate always comes in the calm part, and the one before it in the second.
-static const u16 gateTimes[GATES_MAX] = {
-    THEME_PART_START(BREAKDOWN_PART) + THEME_FRAMES_PER_BAR,
-    THEME_PART_START(HARMONY_PART) + 4 * THEME_FRAMES_PER_BAR
-};
-
-static bool isCustomsDue(const Flight* flight)
-{
-    return flight->gatesLeft > 0 && flight->musicTime >= gateTimes[flight->gatesLeft - 1];
-}
-
-// The rocks stop for a while before a gate and after it. A gate and a dock are drawn on the same
-// background, which can only scroll one way at a time, so they have to take turns.
 static void moveObstacles(Flight* flight)
 {
-    Rocks* rocks = &flight->rocks;
-    bool isGateDue = isCustomsDue(flight) && !flight->isDropOffShowing;
-    if (isGateDue && rocks->distanceToNext <= FALL_SPEED - GATE_CLEARANCE)
-    {
-        flight->gatesLeft--;
-        probeGateCount++;
-        sendGate(&flight->gate, flight->shipX, flight->plan->gateSpeed);
-        rocks->distanceToNext = GATE_HEIGHT + GATE_CLEARANCE;
-    }
     RockGoals goals = {
         .ship = { flight->shipX, flight->shipY },
         .isHatchNear = flight->isHatchNear,
         .hatchX = hatchPlace(&flight->handover).x
     };
-    moveRocks(rocks, flight->falling, isGateDue ? NO_MORE_ROCKS : flight->musicTime, &goals);
-    moveGate(&flight->gate);
+    moveRocks(&flight->rocks, flight->falling, flight->musicTime, &goals);
 }
 
 // About 20 seconds apart. The platform at the end comes as long after the last one.
@@ -3550,14 +3322,9 @@ static void openDropOff(Flight* flight)
     setUpDropOff(&flight->handover, flight->shipX);
 }
 
-static bool isCustomsInTheWay(const Flight* flight)
-{
-    return flight->gate.isActive || isCustomsDue(flight);
-}
-
 static bool isDropOffDue(const Flight* flight)
 {
-    return !isCustomsInTheWay(flight) && flight->dropOffsReached < DROP_OFF_COUNT && flight->musicTime >= dropOffTimes[flight->dropOffsReached];
+    return flight->dropOffsReached < DROP_OFF_COUNT && flight->musicTime >= dropOffTimes[flight->dropOffsReached];
 }
 
 // Hatches never share the screen, and the last one has to be gone when the platform comes. The
@@ -3572,7 +3339,7 @@ static void callHatch(Flight* flight)
         flight->hasCalledHatch = FALSE;
         return;
     }
-    bool canCome = !flight->isTunnelShowing && !flight->isDropOffShowing && !isCustomsInTheWay(flight) && flight->hatchesCalled < CALLED_HATCHES_MAX && flight->musicTime < LAST_CALL_TIME;
+    bool canCome = !flight->isTunnelShowing && !flight->isDropOffShowing && flight->hatchesCalled < CALLED_HATCHES_MAX && flight->musicTime < LAST_CALL_TIME;
     if (flight->hasCalledHatch || !canCome) return;
     flight->hasCalledHatch = TRUE;
     flight->hatchesCalled++;
@@ -3612,9 +3379,6 @@ static void flyThroughRocks(Flight* flight)
     placeRocks(&flight->rocks);
     visitDropOff(flight);
     Hit hit = hitWithRocks(&flight->rocks, &flight->powers, &flight->rope, flight->shipX, flight->shipY);
-    takeHit(flight, &hit);
-    placeGate(&flight->gate);
-    hit = hitWithGate(&flight->gate, &flight->rope, flight->shipX, flight->shipY);
     takeHit(flight, &hit);
 }
 
@@ -3748,7 +3512,6 @@ int main(bool justSwitchedOn)
     Stars stars = { .drift = { 0 }, .length = 1 };
 
     loadTiles();
-    prepareWall();
     setUpStars();
     linkSprites();
 
