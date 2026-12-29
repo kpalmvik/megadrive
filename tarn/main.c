@@ -71,6 +71,7 @@ static inline u32 times(u16 a, u16 b) {
 
 static u16 awake; // how many places on the lake you have woken
 static u16 starlight;
+static u16 windowLight; // in the house by the water, 0-32
 #define ALL_STARS 32
 #define NIGHTFALL 32
 static u16 nightfall; // from the first colours of the evening to the last of the night
@@ -723,9 +724,10 @@ static void approachSlowly(u16 *level, u16 wanted, u16 *waited, u16 every) {
 }
 
 static void lightTheLake(void) {
-    static u16 glowWaited, starsWaited;
+    static u16 glowWaited, starsWaited, windowWaited;
     loseThePace();
     const u16 light = windDownTo(SLEEPY_LIGHT);
+    approachSlowly(&windowLight, isAwake[HOUSE] ? 32 : 0, &windowWaited, SECONDS(0.12));
     const u16 dark = darkness();
     const u16 wanted = isAlone ? 0 : min(FIRST_GLOW + light * GLOW_PER_HARMONY, FULL_GLOW - dark);
     approachSlowly(&glow, wanted, &glowWaited, glow < wanted ? BRIGHTENS_EVERY : dark ? GOES_OUT_EVERY : DIMS_EVERY);
@@ -786,9 +788,10 @@ static inline u16 mix(u16 from, u16 to, u16 part, u16 bits) {
 }
 
 // The windows have a colour of their own, so the house can sleep in the colour of its walls.
-static bool isAWindowAsleep(u16 number) {
-    return !isAwake[HOUSE] && (number == WINDOW_COLOUR || number == 16 + WINDOW_COLOUR);
+static bool isAWindow(u16 number) {
+    return number == WINDOW_COLOUR || number == 16 + WINDOW_COLOUR;
 }
+
 
 // The stars have three colours, and they come out one colour at a time, those by the horizon first.
 #define STAR_COLOURS 3
@@ -813,16 +816,17 @@ static u16 glowOf(u16 number) {
 }
 
 #define WORDS (THINGS * 16 + 15) // the console's own letters are drawn in the last colour of a palette
-#define WORDS_COLOUR RGB3_3_3_TO_VDPCOLOR(4, 4, 5)
 
 // How far each part of the night has gone out, 0-32. Fading in proportion keeps a colour's hue to the end.
 static u16 blackness, cabinBlackness, windowBlackness;
+static u16 wordsLight; // 0-32
 
 static void putOutTheLights(void) {
-    static u16 waited, cabinWaited, windowWaited;
+    static u16 waited, cabinWaited, windowWaited, wordsWaited;
     approachSlowly(&blackness, homeFor ? 32 : darkness() * HALF_DARK >> 5, &waited, SECONDS(0.22));
     approachSlowly(&cabinBlackness, homeFor ? 32 : 0, &cabinWaited, SECONDS(0.12));
     approachSlowly(&windowBlackness, isItTimeTo(WINDOW_GOES_OUT) ? 32 : 0, &windowWaited, SECONDS(0.05));
+    approachSlowly(&wordsLight, isItTimeTo(WORDS_COME) && !isItTimeTo(WORDS_GO) ? 32 : 0, &wordsWaited, SECONDS(0.05));
 }
 
 static u16 blacknessOf(u16 number) {
@@ -830,26 +834,41 @@ static u16 blacknessOf(u16 number) {
     return number == CABIN_WALL_COLOUR || number == CABIN_TRIM_COLOUR ? cabinBlackness : blackness;
 }
 
+// A yellow that is almost out would round off to red, because its red is the last to become zero.
+static bool isYellow(u16 number) {
+    const u16 inTheBoat = number & 15;
+    return number == LIT_WINDOW_COLOUR || number == 16 + WINDOW_COLOUR || (number >= THINGS * 16 && (inTheBoat == FLAME_COLOUR || inTheBoat == GLOW_COLOUR));
+}
+
+static u16 mixPart(u16 at, u16 shine) {
+    const u16 dusk = mix(LAKE_DUSK_DARK[at], LAKE_DUSK_GLOWING[at], shine, 5);
+    const u16 night = mix(LAKE_NIGHT_DARK[at], LAKE_NIGHT_GLOWING[at], shine, 5);
+    return mix(dusk, night, nightfall, 5);
+}
+
+static u16 mixWords(void) {
+    const u16 grey = (wordsLight + 4) >> 3;
+    return RGB3_3_3_TO_VDPCOLOR(grey, grey, grey ? grey + 1 : 0);
+}
+
 static u16 mixColour(u16 number) {
-    if (number == WORDS && isItTimeTo(WORDS_COME)) return isItTimeTo(WORDS_GO) ? 0 : WORDS_COLOUR;
+    if (number == WORDS && isItTimeTo(WORDS_COME)) return mixWords();
     const u16 black = blacknessOf(number);
     const u16 shine = glowOf(number);
     const u16 stars = starsIn(number);
-    const u16 at = (isAWindowAsleep(number) ? number + DARK_COLOUR - WINDOW_COLOUR : number) * 3;
     u16 parts[3];
     for (u16 i = 0; i < 3; i++) {
-        const u16 dusk = mix(LAKE_DUSK_DARK[at + i], LAKE_DUSK_GLOWING[at + i], shine, 5);
-        const u16 night = mix(LAKE_NIGHT_DARK[at + i], LAKE_NIGHT_GLOWING[at + i], shine, 5);
-        u16 part = mix(dusk, night, nightfall, 5);
+        u16 part = mixPart(number * 3 + i, shine);
+        if (isAWindow(number)) part = mix(mixPart((number + DARK_COLOUR - WINDOW_COLOUR) * 3 + i, shine), part, windowLight, 5);
         if (stars < STAR_COLOURS) part = mix(part, STARLIGHT[stars * 3 + i], shineOf(stars), 5);
         parts[i] = (mix(part, 0, black, 5) + 16) >> 5;
     }
+    if (parts[0] && isYellow(number)) parts[1] = max(parts[1], 1);
     return RGB3_3_3_TO_VDPCOLOR(parts[0], parts[1], parts[2]);
 }
 
 // A colour is three numbers from 0 to 7 in one word: 0000 BBB0 GGG0 RRR0.
-// The strongest primary comes first and goes last. Otherwise, a grey-blue would turn violet on the way, and the
-// yellow of a window would go out in green.
+// The strongest primary comes first and goes last. Otherwise, a grey-blue would turn violet on the way.
 static u16 oneShadeCloser(u16 colour, u16 wanted) {
     static const u16 cool[] = {0x002, 0x020, 0x200}, warm[] = {0x200, 0x020, 0x002};
     const u16 brightest = max(colour, wanted);
@@ -885,9 +904,10 @@ static void mixAllColours(void) {
     for (u16 i = 0; i < COLOURS; i++) colours[i] = mixColour(i);
 }
 
-// These don't wait for their next turn between two parts of a shade. Halfway, the moon is pink.
-static bool isSmallAndBright(u16 number) {
-    return number == MOON_COLOUR || number == LIT_WINDOW_COLOUR;
+// What shines is small, so nobody sees a whole shade as a flash. But one primary at a time, a yellow light would
+// turn red on the way, and the moon pink.
+static bool shines(u16 number) {
+    return number == MOON_COLOUR || isYellow(number) || (number == WORDS && isItTimeTo(WORDS_COME));
 }
 
 static void mixSomeColours(u16 count) {
@@ -898,8 +918,7 @@ static void mixSomeColours(u16 count) {
         if (colours[next] != wanted) {
             if (sinceAShade < framesPerShade()) break;
             sinceAShade = 0;
-            colours[next] = oneShadeCloser(colours[next], wanted);
-            if (isSmallAndBright(next) && colours[next] != wanted) break;
+            colours[next] = shines(next) ? wanted : oneShadeCloser(colours[next], wanted);
         }
         next = (next + 1) % COLOURS;
     }

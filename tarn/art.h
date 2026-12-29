@@ -4274,6 +4274,8 @@ static const s16 lastLilies[][2] = {{2936, 189}, {3028, 141}, {3066, 193}, {3172
 #define CABIN_TRIM_COLOUR 15
 #define DARK_COLOUR 9
 #define WINDOW_COLOUR 12
+#define FLAME_COLOUR 10
+#define GLOW_COLOUR 11
 static const u8 LAKE_DUSK_DARK[192] = {
     0, 32, 64, 32, 32, 96, 32, 32, 83, 0, 32, 64, 0, 32, 64, 0, 32, 64, 0, 32, 77, 0, 32, 77,
     0, 32, 77, 0, 0, 51, 0, 32, 77, 0, 0, 51, 0, 32, 77, 64, 38, 64, 224, 160, 32, 109, 77, 77,

@@ -31,7 +31,10 @@ function comeHome(rower: Rower) {
 }
 
 function brightest({ console }: Rower) {
-  return console.picture().rgba.reduce((most, part, i) => (i % 4 < 3 ? Math.max(most, part) : most), 0);
+  const { rgba } = console.picture();
+  let most = 0;
+  for (let i = 0; i < rgba.length; i += 4) most = Math.max(most, rgba[i], rgba[i + 1], rgba[i + 2]);
+  return most;
 }
 
 function words({ console }: Rower) {
@@ -97,7 +100,11 @@ test("when the boat has touched, the oars come to rest in the middle", async () 
   expect(rower.console.u16("probeOars")).toBe(128);
 });
 
-const colourOf = ({ console }: Rower, number: number) => console.videoMemory("genesis_cram", 0, 128).readUInt16LE(number * 2);
+const coloursOf = ({ console }: Rower) => {
+  const memory = console.videoMemory("genesis_cram", 0, 128);
+  return Array.from({ length: 64 }, (_, i) => memory.readUInt16LE(i * 2));
+};
+const colourOf = (rower: Rower, number: number) => coloursOf(rower)[number];
 
 function brightness({ console }: Rower) {
   const { rgba } = console.picture();
@@ -180,17 +187,21 @@ test("then everything goes out, the window last, and the only words come before 
   let shone = 0;
   for (let second = 0; second < 40; second += 0.25) {
     rower.wait(0.25);
-    const window = colourOf(rower, LIT_WINDOW);
+    const colours = coloursOf(rower);
+    const window = colours[LIT_WINDOW];
     expect((window >> 3) & 7, "the window never turns green").toBeLessThanOrEqual(window & 7);
-    const isDarkElsewhere = Array.from({ length: 64 }, (_, i) => i === LIT_WINDOW || colourOf(rower, i) === 0).every(Boolean);
+    const isDarkElsewhere = colours.every((colour, i) => i === LIT_WINDOW || colour === 0);
     if (window && isDarkElsewhere) at.alone ??= second;
     if (window === 0) at.dark ??= second;
-    if (words(rower)) {
+    if (at.dark === undefined) continue;
+    const [said, light] = [words(rower), brightest(rower)];
+    if (!said) expect(light).toBe(0);
+    else {
       at.words ??= second;
-      expect(words(rower)).toBe("Now turn off the TV and go to bed.");
-      shone = Math.max(shone, brightest(rower));
-      if (shone > 90 && brightest(rower) === 0) at.over ??= second;
-    } else if (at.dark !== undefined) expect(brightest(rower)).toBe(0);
+      expect(said).toBe("Now turn off the TV and go to bed.");
+      shone = Math.max(shone, light);
+      if (shone > 90 && light === 0) at.over ??= second;
+    }
   }
   expect(at.dark).toBeGreaterThan(at.alone + 0.5);
   expect(at.words).toBeGreaterThan(at.dark);

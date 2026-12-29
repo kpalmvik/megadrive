@@ -88,6 +88,8 @@ constant("LIT_WINDOW_COLOUR", lake.LIT_WINDOW)
 constant("CABIN_TRIM_COLOUR", lake.TRIM)
 constant("DARK_COLOUR", lake.TREE_FRONT)
 constant("WINDOW_COLOUR", lake.WINDOW)
+constant("FLAME_COLOUR", colours.BOATS.index("flame"))
+constant("GLOW_COLOUR", colours.BOATS.index("glow"))
 
 # Colours are stored 32 times finer than the console can show, so that mixing them is smooth.
 for name in ("LAKE_DUSK", "LAKE_NIGHT"):
