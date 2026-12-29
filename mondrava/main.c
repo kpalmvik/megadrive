@@ -1542,9 +1542,10 @@ static const u8 gapsBetweenRocks[THEME_PART_COUNT] = {
     [CLIMAX_PART] = 0
 };
 
-// The last rocks and parcels must have left the screen when the platform comes.
+// The last rocks and parcels must have left the screen when the platform comes. The slowest rock
+// takes 160 frames, and the rest is for the short stops after hits, when only the music goes on.
 #define HANDOVER_TIME THEME_PART_START(CLIMAX_PART)
-#define FRAMES_TO_EMPTY_THE_FIELD 184
+#define FRAMES_TO_EMPTY_THE_FIELD 240
 #define NO_MORE_ROCKS LAST_ARRIVAL_TIME
 #define LAST_ARRIVAL_TIME (HANDOVER_TIME - FRAMES_TO_EMPTY_THE_FIELD)
 
