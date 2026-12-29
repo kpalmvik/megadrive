@@ -349,9 +349,33 @@ static void playMusicBox(Moment moment) {
     playMoment(moment, isSongPlaying ? windDown(voices, SLEEPY_VOICES) : VOICES_IN_THE_CLIMB);
 }
 
-// The other sound chip makes noise, which is what water sounds like. 15 is silent.
+// The other sound chip has three plain tones, and noise, which is what water sounds like. 15 is silent.
+#define TONES 3
 #define NOISE 3
 #define SILENCE 15
+
+// The oars knock softly against the boat when they can't go any further, lower at the back than at the front. So you
+// can hear when it's time to turn. One plain tone is a beep. But three that don't fit together, with a puff of noise
+// and gone at once, sound more like wood.
+#define KNOCK_AT_THE_BACK 220 // Hz
+#define KNOCK_AT_THE_FRONT 294
+#define KNOCK_FRAMES 2
+#define PUFF 4 // how much quieter the noise is
+static const u8 knockFades[KNOCK_FRAMES + 1] = {6, 12, SILENCE};
+static u16 knockAge = KNOCK_FRAMES;
+
+static void knock(u16 pitch) {
+    PSG_setFrequency(0, pitch);
+    PSG_setFrequency(1, pitch * 25 >> 4);
+    PSG_setFrequency(2, pitch * 19 >> 3);
+    knockAge = 0;
+}
+
+static void playTheKnock(void) {
+    for (u16 tone = 0; tone < TONES; tone++) PSG_setEnvelope(tone, min(knockFades[knockAge] + tone, SILENCE));
+    knockAge = min(knockAge + 1, KNOCK_FRAMES);
+}
+
 static u16 splashAge;
 static u16 splashVolume;
 
@@ -371,25 +395,7 @@ static void makeWaterSounds(void) {
     const u16 lapping = 13 + falling + swells[0][(clock >> 5) & 7] + swells[1][modu(clock >> 4, 7)];
     splashAge = min(splashAge + 1, 255);
     const u16 rushing = splashAge < 6 ? splashVolume + 6 - splashAge : splashVolume + ((splashAge - 6) >> 3);
-    PSG_setEnvelope(NOISE, min(min(lapping, rushing), SILENCE));
-}
-
-// The oars knock softly against the boat when they can't go any further, lower at the back than at the front. So you
-// can hear when it's time to turn. The same chip has three plain tones, and a very short one sounds like wood.
-#define WOOD 0
-#define KNOCK_AT_THE_BACK 220 // Hz
-#define KNOCK_AT_THE_FRONT 294
-#define KNOCK_VOLUME 3
-static u16 knockVolume = SILENCE;
-
-static void knock(u16 pitch) {
-    PSG_setFrequency(WOOD, pitch);
-    knockVolume = KNOCK_VOLUME;
-}
-
-static void makeKnocksFade(void) {
-    PSG_setEnvelope(WOOD, knockVolume);
-    knockVolume = min(knockVolume + 2, SILENCE);
+    PSG_setEnvelope(NOISE, min(min(lapping, rushing), min(knockFades[knockAge] + PUFF, SILENCE)));
 }
 
 // ---- The boat ----
@@ -1309,7 +1315,7 @@ int main(bool hard) {
         lightTheLake();
         putOutTheLights();
         makeWaterSounds();
-        makeKnocksFade();
+        playTheKnock();
         makeWaves();
         mixSomeColours(5);
         if (isItTimeTo(WORDS_COME)) {

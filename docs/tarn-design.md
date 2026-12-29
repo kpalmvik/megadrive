@@ -42,7 +42,7 @@ The numbers are in `main.c`, and the tests in `tarn/test/` check most of the rul
 
 - **Left leans forward, right pulls.** The rower sits facing left, so the button, the body and the picture move the same way. No other buttons do anything.
 - **The oars take the time they take.** At first, each half of a stroke takes 1.2 seconds. The oars stay where you leave them.
-- **The oars knock softly** when they can’t go any further, lower at the back than at the front. So you can hear when it’s time to turn.
+- **The oars knock softly, wood against wood,** when they can’t go any further, lower at the back than at the front. So you can hear when it’s time to turn.
 - **The further you pull, the better the oars grip.** A whole stroke carries the boat, and a short one only nudges it.
 - **Only pulling moves the boat,** and you have to lean forward before you can pull again. If you stop, the boat glides for a while and then waits for you.
 - **The oars lead you to a slower pace.** A whole stroke takes 2.4 seconds at first and about ten when you have found the pace. Each one is about an eighth longer than the last, so no step is large. Both halves are always equally long.
@@ -102,7 +102,7 @@ Kristofer has played it fourteen times. This is what those playtests taught us.
 
 - **Light that follows each stroke flashes.** The picture’s brightness jumped by up to 7% of full white. Now the largest step is about 1.5%.
 - **The pace needs something to hold on to.** For a while any even pace counted, and nothing told anyone when to turn. You could row very fast and still hear the whole tune, up to six times too quickly.
-- **The way to the pace has to be heard.** For one version, only a single note repeated until the song began. All Kristofer heard was a beep, and nothing told them that they were getting anywhere.
+- **The way to the pace has to be heard.** For one version, only a single note repeated until the song began. All Kristofer heard was a beep, and nothing told them that they were getting anywhere. The knock was a plain tone then, too.
 - **Notes that don’t come from the oars sound out of tune,** even when they are in the right chord.
 - **Notes that can’t clash aren’t a tune.** The first music picked its notes from one scale where nothing could be wrong, so nothing led anywhere. “A bit atonal and experimental.”
 - **Moving sideways was a choice without a purpose,** so it’s gone.
