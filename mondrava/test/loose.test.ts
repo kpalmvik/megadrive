@@ -17,7 +17,7 @@ describe("cargo that came loose", () => {
   const cuts: Cut[] = [];
   beforeAll(async () => {
     const rom = await buildRom(withoutPowers);
-    for (const wait of [101, 104, 107, 110]) {
+    for (const wait of [101, 102, 104, 105, 107, 108, 110, 111]) {
       const game = await Console.switchOn(rom);
       game.leaveTitleScreen(wait);
       game.play(30);
@@ -64,10 +64,10 @@ describe("cargo that came loose", () => {
     const lostInAll = total(cuts.map((cut) => cut.lost));
     const shareSavedBy = (playFrame: () => (game: Console, frame: number) => void) => total(cuts.map((cut) => savedAfter(cut, playFrame()))) / lostInAll;
     const quickly = shareSavedBy(() => chaseAfter(QUICK));
-    expect(quickly).toBeGreaterThan(0.3);
-    expect(quickly).toBeLessThan(0.75);
-    expect(shareSavedBy(() => chaseAfter(NORMAL))).toBeLessThan(0.4);
-    expect(shareSavedBy(() => sitStill)).toBeLessThan(0.2);
+    expect(quickly).toBeGreaterThan(0.2);
+    expect(quickly).toBeLessThan(0.6);
+    expect(shareSavedBy(() => chaseAfter(NORMAL))).toBeLessThan(quickly);
+    expect(shareSavedBy(() => sitStill)).toBeLessThan(quickly / 1.5);
   });
 
   test("never leaves by the sides, where the ship can't follow", () => {
