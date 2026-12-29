@@ -83,6 +83,10 @@
 // of them instead of one for each digit.
 #define SCORE_LETTERS 12
 #define LETTERS_PER_SPRITE 4
+#define PAUSE_LETTERS 6
+#define PAUSE_LETTER_TILES 2
+#define PAUSE_LETTER_SIZE (PAUSE_LETTER_TILES * BLOCK_SIZE)
+#define TILES_PER_PAUSE_LETTER (PAUSE_LETTER_TILES * PAUSE_LETTER_TILES)
 #define SCORE_SPRITE_COUNT (SCORE_LETTERS / LETTERS_PER_SPRITE)
 // Everyone likes big numbers, so what counts as 1 is shown as 100.
 #define SCORE_ZEROS 2
@@ -171,7 +175,8 @@ enum { FIRE = RED_PARCEL, SHIELD = BLUE_PARCEL, HATCH_CALL = YELLOW_PARCEL, MAGN
 // When two sprites overlap, the one with the lowest number is in front.
 enum
 {
-    SCORE_SPRITES,
+    PAUSE_SPRITES,
+    SCORE_SPRITES = PAUSE_SPRITES + PAUSE_LETTERS,
     BUBBLE_SPRITE = SCORE_SPRITES + SCORE_SPRITE_COUNT,
     PLAYER_SPRITE,
     FALLING_SPRITES,
@@ -220,7 +225,8 @@ enum
     FLOOR_TILES = LETTER_TILES + LETTER_COUNT * TILES_PER_LETTER,
     PLATE_TILES = FLOOR_TILES + FLOOR_TILE_COUNT,
     SCORE_TILES = PLATE_TILES + PLATE_TURNS * TILES_PER_PLATE,
-    PAINTED_TILES = SCORE_TILES + SCORE_LETTERS,
+    PAUSE_TILES = SCORE_TILES + SCORE_LETTERS,
+    PAINTED_TILES = PAUSE_TILES + PAUSE_LETTERS * TILES_PER_PAUSE_LETTER,
     FIRST_FREE_TILE = PAINTED_TILES + PAINTED_LETTERS_MAX * TILES_PER_PAINTED_LETTER
 };
 
@@ -3161,6 +3167,61 @@ static void showProudPile(Stars* stars, const Pile* pile)
     waitForStart(stars);
 }
 
+// ---- Pause ----
+
+static const char pauseSign[PAUSE_LETTERS] = "PAUSED";
+
+static u32 stretchHalfRow(u32 row, bool isRightHalf)
+{
+    u32 stretched = 0;
+    for (u16 x = 0; x < 4; x++)
+    {
+        u32 pixel = (row >> (28 - 4 * (x + (isRightHalf ? 4 : 0)))) & 0xF;
+        stretched = stretched << 8 | pixel << 4 | pixel;
+    }
+    return stretched;
+}
+
+// The VDP takes a sprite's tiles column by column.
+static void loadPauseSign(void)
+{
+    for (u16 i = 0; i < PAUSE_LETTERS; i++)
+    {
+        const u32* original = letterPicture(font, pauseSign[i]);
+        u32 tiles[PAUSE_LETTER_TILES][PAUSE_LETTER_SIZE];
+        for (u16 column = 0; column < PAUSE_LETTER_TILES; column++)
+            for (u16 y = 0; y < PAUSE_LETTER_SIZE; y++)
+                tiles[column][y] = fillWith(stretchHalfRow(original[y / 2], column > 0), COLOR_WHITE);
+        VDP_loadTileData(tiles[0], PAUSE_TILES + i * TILES_PER_PAUSE_LETTER, TILES_PER_PAUSE_LETTER, DMA);
+    }
+}
+
+static void showPauseSign(void)
+{
+    s16 x = (SCREEN_WIDTH - PAUSE_LETTERS * PAUSE_LETTER_SIZE) / 2;
+    s16 y = (SCREEN_HEIGHT - PAUSE_LETTER_SIZE) / 2;
+    for (u16 i = 0; i < PAUSE_LETTERS; i++)
+        VDP_setSprite(PAUSE_SPRITES + i, x + i * PAUSE_LETTER_SIZE, y, SPRITE_SIZE(PAUSE_LETTER_TILES, PAUSE_LETTER_TILES), TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, PAUSE_TILES + i * TILES_PER_PAUSE_LETTER));
+}
+
+static bool isStartPressed(void)
+{
+    return isPressed(JOY_readJoypad(JOY_1), BUTTON_START);
+}
+
+// The VDP keeps drawing the last picture for as long as nobody changes it. The Z80 has to be told to
+// stop, and since the flight follows the music's clock, everything carries on from the same beat.
+static void waitWhilePaused(void)
+{
+    XGM2_pause();
+    showPauseSign();
+    sendSprites();
+    while (isStartPressed()) SYS_doVBlankProcess();
+    while (!isStartPressed()) SYS_doVBlankProcess();
+    hideSprites(PAUSE_SPRITES, PAUSE_LETTERS);
+    XGM2_resume();
+}
+
 // ---- The game ----
 
 // The journey. The rules stay the same while the rocks get denser and the hatch of the last platform gets narrower. The parcels, one every "parcelInterval" frames, get
@@ -3614,9 +3675,12 @@ static bool playFlight(Stars* stars, Pile* pile, u16 number, u32 titleFrame, boo
     setUpFlight(&flight, number, titleFrame, isAfterTitle);
     setSparkle(0);
     startSong(flight.plan->song);
+    bool wasStartPressed = TRUE;
 
     while (!isFlightOver(&flight))
     {
+        if (isStartPressed() && !wasStartPressed) waitWhilePaused();
+        wasStartPressed = isStartPressed();
         updateFlight(&flight, stars);
         sendSprites();
         updateProbes(&flight);
@@ -3675,6 +3739,7 @@ int main(bool justSwitchedOn)
     Stars stars = { .drift = { 0 }, .length = 1 };
 
     loadTiles();
+    loadPauseSign();
     setUpStars();
     linkSprites();
 

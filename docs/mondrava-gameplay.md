@@ -270,7 +270,7 @@ After that:
 15. **The city at night,** completely finished. *It feels like another place.*
 16. **The other two worlds,** and goals that fit them.
 17. **The ending,** with job titles and a next shift.
-18. **Polish:** a pause button, our own lettering, sparks and sound for near misses, and rocks that destroy the hangar.
+18. **Polish:** our own lettering, sparks and sound for near misses, and rocks that destroy the hangar.
 
 The owner decides whether a step passes. It also helps to hand the controller to someone new, say nothing, and ask "What just happened?" after their first cut. If they can't answer, make the cut clearer before judging whether the game is fun.
 
