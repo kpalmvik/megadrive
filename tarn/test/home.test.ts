@@ -11,12 +11,16 @@ const MOORING = 3828;
 const PLANE_A = 0xe000;
 const PLANE_COLUMNS = 64;
 const FONT = 1440;
-const LIT_WINDOW = 14;
+const [WALL, TRIM, LIT_WINDOW] = [13, 15, 14];
+const MOON = 30;
+const HOME_NOTE = 62;
 const LINES = 224;
 let game: Awaited<ReturnType<typeof buildRom>>;
+let furtherOut: typeof game;
 
 beforeAll(async () => {
   game = await buildRom((source) => source.replace("#define START_X 84", `#define START_X ${CLOSE_TO_HOME}`).replace("#define FIRST_HARMONY 0", "#define FIRST_HARMONY 12"));
+  furtherOut = await buildRom((source) => source.replace("#define START_X 84", "#define START_X 3100"));
 });
 
 const rowerCloseToHome = async () => new Rower(await Console.switchOn(game));
@@ -97,34 +101,108 @@ test("when the boat has touched, the oars come to rest in the middle", async () 
   expect(rower.console.u16("probeOars")).toBe(128);
 });
 
-test("then the stars go out, then the lake, and last the window, and the only words come out of the dark", async () => {
+const colourOf = ({ console }: Rower, number: number) => console.videoMemory("genesis_cram", 0, 128).readUInt16LE(number * 2);
+
+function brightness({ console }: Rower) {
+  const { rgba } = console.picture();
+  return rgba.reduce((sum, part, i) => (i % 4 < 3 ? sum + part : sum), 0) / (rgba.length * 0.75);
+}
+
+test("the dark falls while you row the last strokes, but the cabin stays lit", async () => {
+  const rower = await rowerCloseToHome();
+  rower.wait(14);
+  rower.stroke(right, 3);
+  const cabin = () => [WALL, TRIM, LIT_WINDOW].map((number) => colourOf(rower, number));
+  const [before, cabinBefore] = [brightness(rower), cabin()];
+  expect(stars(rower).length).toBeGreaterThan(20);
+  const levels = [before];
+  let pinkest = 0;
+  for (let frame = 0; !rower.isHome && frame < 3000; frame += 6) {
+    rower.console.play(6, frame % 180 < 90 ? right : { left: true });
+    levels.push(brightness(rower));
+    const moon = colourOf(rower, MOON);
+    pinkest = Math.max(pinkest, (moon & 7) - ((moon >> 3) & 7));
+  }
+  expect(rower.isHome).toBe(true);
+  expect(levels.at(-1)).toBeLessThan(before * 0.6);
+  expect(levels.at(-1)).toBeGreaterThan(before * 0.15);
+  expect(stars(rower).length).toBeLessThan(5);
+  expect(cabin()).toEqual(cabinBefore);
+  expect(pinkest).toBeLessThanOrEqual(1);
+  for (let i = 0; i < 80; i++) {
+    rower.console.play(6);
+    levels.push(brightness(rower));
+  }
+  expect(Math.max(...levels.slice(1).map((level, i) => Math.abs(level - levels[i])))).toBeLessThan(4);
+});
+
+const [SECOND_HALF, ALMOST_HOME, LAST_BAR] = [4, 6, 7];
+
+test.each([1.9, 2.3, 2.8, 3.3])("the tune never stops in the middle of a sentence, at %f seconds per stroke", async (pace) => {
+  const rower = new Rower(await Console.switchOn(furtherOut));
+  const bar = () => rower.console.u16("probeBar");
+  const [whileRowing, afterwards] = [[] as number[], [] as number[]];
+  const hear = (bars: number[]) => bars.at(-1) !== bar() && bars.push(bar());
+  for (let i = 0; i < 100 && !rower.isHome; i++) {
+    rower.stroke(right, pace);
+    if (!rower.isHome) hear(whileRowing);
+  }
+  rower.wait(0.1);
+  hear(afterwards);
+  for (let i = 0; i < 90; i++) {
+    rower.wait(0.1);
+    hear(afterwards);
+  }
+  expect(whileRowing, "you have heard it begin").toContain(0);
+  expect(afterwards.at(-1)).toBe(LAST_BAR);
+  expect(afterwards.length === 1 || afterwards.at(-2) === ALMOST_HOME).toBe(true);
+  const last = whileRowing.slice(-3);
+  expect(last.every((which) => which >= SECOND_HALF), `it was on its way home: ${whileRowing}, then ${afterwards}`).toBe(true);
+});
+
+test("someone who touches just as a sentence begins still hears it end", async () => {
+  const beginning = await buildRom((source) =>
+    source.replace("#define START_X 84", "#define START_X 3800").replace("if (strokesLeft >= BARS) return song;", "return song;"),
+  );
+  const rower = new Rower(await Console.switchOn(beginning));
+  const ear = new Ear(rower.console);
+  while (!rower.isHome) rower.stroke(right, 1);
+  expect(rower.console.u16("probeBar")).toBeLessThan(2);
+  const notes = rower.console.u16("probeNotes");
+  rower.wait(8);
+  expect(rower.console.u16("probeNotes") - notes).toBeGreaterThanOrEqual(5);
+  expect(rower.console.u16("probeBar")).toBe(LAST_BAR);
+  expect(Math.round(ear.loudestNote(ear.listen(1), 60, 78).note)).toBe(HOME_NOTE);
+  rower.wait(8);
+  expect(decibels(loudness(ear.listen(1)))).toBeLessThan(-70);
+});
+
+test("then everything goes out, the window last, and the only words come before you have begun to wait", async () => {
   const rower = await rowerCloseToHome();
   comeHome(rower);
-  const wentOut: Record<string, number> = {};
-  let [spoken, shone, secondsAlone] = ["", 0, 0];
-  for (let second = 0; second < 70; second += 0.5) {
-    rower.wait(0.5);
-    const colours = rower.console.videoMemory("genesis_cram", 0, 128);
-    const window = colours.readUInt16LE(LIT_WINDOW * 2);
-    const isDarkElsewhere = Array.from({ length: 64 }, (_, i) => i === LIT_WINDOW || colours.readUInt16LE(i * 2) === 0).every(Boolean);
-    if (window && isDarkElsewhere) secondsAlone += 0.5;
+  const at: Record<string, number> = {};
+  let shone = 0;
+  for (let second = 0; second < 40; second += 0.25) {
+    rower.wait(0.25);
+    const window = colourOf(rower, LIT_WINDOW);
     expect((window >> 3) & 7, "the window never turns green").toBeLessThanOrEqual(window & 7);
-    if (wentOut.stars === undefined && stars(rower).length < 10) wentOut.stars ??= second;
-    if (rower.glow === 0) wentOut.lake ??= second;
-    if (window === 0) wentOut.window ??= second;
-    if (wentOut.window && wentOut.everything === undefined && brightest(rower) === 0) wentOut.everything ??= second;
+    const isDarkElsewhere = Array.from({ length: 64 }, (_, i) => i === LIT_WINDOW || colourOf(rower, i) === 0).every(Boolean);
+    if (window && isDarkElsewhere) at.alone ??= second;
+    if (window === 0) at.dark ??= second;
     if (words(rower)) {
-      spoken = words(rower);
+      at.words ??= second;
+      expect(words(rower)).toBe("Now turn off the TV and go to bed.");
       shone = Math.max(shone, brightest(rower));
-    } else expect(spoken).toBe("");
+      if (shone > 90 && brightest(rower) === 0) at.over ??= second;
+    } else if (at.dark !== undefined) expect(brightest(rower)).toBe(0);
   }
-  expect(wentOut.stars).toBeLessThan(wentOut.lake);
-  expect(wentOut.lake).toBeLessThan(wentOut.window);
-  expect(secondsAlone, "the window burns alone in the dark").toBeGreaterThan(2);
-  expect(wentOut.everything).toBeLessThan(wentOut.window + 3);
-  expect(spoken).toBe("Now turn off the TV and go to bed.");
+  expect(at.dark).toBeGreaterThan(at.alone + 0.5);
+  expect(at.words).toBeGreaterThan(at.dark);
+  expect(at.words).toBeGreaterThan(5);
+  expect(at.words).toBeLessThan(13);
   expect(shone).toBeGreaterThan(90);
   expect(shone).toBeLessThan(200);
+  expect(at.over - at.words, "time to read them").toBeGreaterThan(8);
+  expect(at.over).toBeLessThan(28);
   expect(brightest(rower)).toBe(0);
-  expect(decibels(loudness(new Ear(rower.console).listen(1)))).toBeLessThan(-70);
 });

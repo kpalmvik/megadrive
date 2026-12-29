@@ -253,7 +253,7 @@ So **the first half gives, and the second half takes away:**
 1. **Setting off.** The jetty is attached to the shore you leave. If nobody presses anything, the oars show the movement once.
 2. **Finding the pace.** An even pace brings light, voices and stars, and what you pass wakes up. The middle of the lake is the high point.
 3. **Winding down.** The strokes get slower, the voices leave one by one and the lake dims, however well you row.
-4. **Coming home.** You row until the boat touches the jetty. The tune comes home, the stars go out, then the lake, and last the window.
+4. **Coming home.** The dark falls while you row the last strokes. When the boat touches the jetty, the tune comes home, and last the window goes out.
 5. **The only words.** After a silence: “Now turn off the TV and go to bed.” They fade, and the screen stays black.
 
 - **Nothing leads you.** The light that moved ahead is gone. The lake only goes one way.
@@ -267,6 +267,16 @@ Kristofer turned down a current that would carry a tired rower home. If you stop
 - **The window at home isn't visible from the start any more.** “A yellow pixel was stuck at the far end of the screen.” The lake is seen from the side, so what lies ahead of the boat is outside the picture, and there is no natural place to show it. The cabin now slides into view like everything else.
 - **The swans are a family of three.** The tenth playtest left one adult with one young, which says that the other parent is dead, since swans pair for life. It also swam away from its young. Now both parents sleep facing the young one, wait for it when they swim, and go back to sleep when it's tired. They still don't look like twins, because each has its own pace and its own pauses.
 - **The oars work until the boat touches the jetty.** The boat used to take over 90 pixels out, and its speed followed the distance left, so the last ten pixels took six seconds. “Everything then slows down incredibly frustratingly.” Now it comes in at the speed you row. If you let go within the last stroke, it drifts in at a steady pace, and if you stop earlier, it waits.
+
+### What the twelfth playtest changed
+
+“The ending seems like it drags on forever. You get to the jetty, and then has to wait an eternity for a slow and rather boring fade to black.” It took 41 seconds from the touch to the words. After ten of them the sound was gone, and no note was played after the touch. All the way across, each lean is answered by a note, a ripple or some light. Then that stopped, and all that was left was waiting.
+
+- **Your rowing brings the dark.** During the last strokes the stars go out, and the lake and the forest dim. The cabin stays lit, so when you land it's what is left.
+- **The tune never stops in the middle of a sentence.** Near home, the game counts how many strokes you have left, from how far your latest one took you. If there is no room for the whole tune, it repeats its last bars instead of starting over. When you touch, the bar you're in is played to its end, and then the bars that lead home, slower and slower.
+- **The dark arrives with the last chord.** The window goes out three seconds later, and the words come about ten seconds after the touch.
+
+Leaning at the jetty to put out one light at a time was considered. It would keep the rhythm to the very end, but it's a new rule that nobody explains.
 
 ### Trying it on people
 

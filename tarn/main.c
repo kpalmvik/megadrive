@@ -224,6 +224,7 @@ static const Bar songs[TUNES][BARS] = {
 static const Bar *song = songs[0];
 #define HOME (&song[BARS - 1])
 static const Bar *bar = &songs[0][BARS - 1];
+#define ALMOST_HOME (&song[BARS - 2])
 static bool isAtRest = TRUE; // the song has come home, and starts over with the next stroke
 static u16 lastNote;
 
@@ -274,14 +275,23 @@ static void pickATune(void) {
     isAtRest = TRUE;
 }
 
-static void nextBar(bool wasFullStroke) {
-    if (isAtRest) bar = song;
-    else if (wasFullStroke) bar = bar == HOME ? song : bar + 1;
+// Near home, no sentence begins that there is no time to finish. The last ones are repeated instead.
+static const Bar *whereToBegin(u16 strokesLeft) {
+    if (strokesLeft >= BARS) return song;
+    return &song[BARS - clamp(strokesLeft, 2, BARS / 2)];
+}
+
+static void nextBar(bool wasFullStroke, u16 strokesLeft) {
+    if (isAtRest) bar = whereToBegin(strokesLeft);
+    else if (wasFullStroke) bar = bar == HOME ? whereToBegin(strokesLeft) : bar + 1;
     isAtRest = FALSE;
 }
 
-static void playMusicBox(Moment moment) {
-    const u16 heard = windDownTo(SLEEPY_VOICES);
+#define MOMENTS 4
+static u16 nextMoment; // of this bar
+
+static void playMoment(Moment moment, u16 heard) {
+    nextMoment = moment + 1;
     static const u8 heardFrom[] = {0, 3, 1, 3}, volumes[] = {0, 8, 4, 8};
     const u16 note = bar->notes[moment] & ~FILL;
     const bool isFill = bar->notes[moment] & FILL;
@@ -298,6 +308,10 @@ static void playMusicBox(Moment moment) {
     playTune(note, volumes[moment]);
     const bool isOnTheBeat = moment == PULL_BEGINS || moment == REACH_BEGINS;
     if (isOnTheBeat && heard >= OCTAVE_FROM && note <= HIGHEST_WITH_OCTAVE) playNote(SPARKLE, note + 12, OCTAVE_VOLUME);
+}
+
+static void playMusicBox(Moment moment) {
+    playMoment(moment, windDownTo(SLEEPY_VOICES));
 }
 
 // The other sound chip makes noise, which is what water sounds like. 15 is silent.
@@ -318,7 +332,7 @@ static void makeWaterSounds(void) {
     static const u8 swells[2][8] = {{2, 1, 1, 0, 0, 1, 1, 2}, {1, 1, 0, 0, 1, 1, 1, 0}};
     static u16 clock;
     clock++;
-    const u16 falling = divu(homeFor, SECONDS(10)); // the lake falls asleep, too
+    const u16 falling = divu(homeFor, SECONDS(3)); // the lake falls asleep, too
     const u16 lapping = 13 + falling + swells[0][(clock >> 5) & 7] + swells[1][modu(clock >> 4, 7)];
     splashAge = min(splashAge + 1, 255);
     const u16 rushing = splashAge < 6 ? splashVolume + 6 - splashAge : splashVolume + ((splashAge - 6) >> 3);
@@ -342,6 +356,7 @@ static void makeWaterSounds(void) {
 #define START_X 84
 #define START_X_BY_THE_JETTY 84 // how far from the shore the boat lies, at both ends
 #define START_Y 158
+#define MOORING (SHORE_AT_HOME - START_X_BY_THE_JETTY)
 #define YOUR_PLACE 104 // on the screen
 
 typedef struct {
@@ -390,6 +405,7 @@ u16 probeGlow;
 u16 probeAwake;
 u16 probeTune;
 u16 probeHome;
+u16 probeBar;
 u16 probeLateFrames;
 
 static inline s16 pixel(s32 position) {
@@ -434,6 +450,14 @@ static bool passes(u16 mark, u16 from, u16 to) {
     return (from < mark) != (to < mark);
 }
 
+// If the rest of them take you as far as the latest one did.
+static u16 strokesLeft(void) {
+    static s16 beganAt;
+    const s16 gained = pixel(you.x) - beganAt;
+    beganAt += gained;
+    return divu(MOORING - beganAt, max(gained, 4));
+}
+
 static void beginStroke(void) {
     static u16 lastBegan;
     static u16 strokes;
@@ -445,7 +469,7 @@ static void beginStroke(void) {
     lastBegan = now;
     isAlone = FALSE;
     addSwirl();
-    nextBar(wasFull);
+    nextBar(wasFull, strokesLeft());
     playMusicBox(PULL_BEGINS);
     splash(9);
     rippleReach = 0;
@@ -485,6 +509,41 @@ static void rowYourBoat(bool leansLeft, bool leansRight) {
     if (leansLeft && !leansRight && you.oars) reachForward();
 }
 
+// When the boat has come home, the bar you were in is played to its end. Then comes the bar that leads home,
+// slower and slower, and the last chord.
+#define ONLY_THE_TUNE 3 // no chords and no accompaniment
+static u16 tuneWaits;
+static u16 tuneHomeFor; // how long ago the last chord began
+
+static void beginTheEndOfTheTune(void) {
+    tuneWaits = SECONDS(0.7);
+    if (!isAtRest) return;
+    isAtRest = FALSE;
+    bar = ALMOST_HOME;
+    nextMoment = 0;
+}
+
+static void bringTheTuneHome(void) {
+    static const u16 slower[MOMENTS] = {SECONDS(0.9), SECONDS(1), SECONDS(1.1), SECONDS(1.4)};
+    if (tuneHomeFor) {
+        tuneHomeFor = min(tuneHomeFor + tick, SECONDS(200));
+        return;
+    }
+    tuneWaits -= min(tuneWaits, tick);
+    if (tuneWaits) return;
+    if (nextMoment == MOMENTS && bar >= ALMOST_HOME) {
+        comeToRest();
+        tuneHomeFor = tick;
+        return;
+    }
+    if (nextMoment == MOMENTS) {
+        bar = ALMOST_HOME;
+        nextMoment = 0;
+    }
+    tuneWaits = bar >= ALMOST_HOME ? slower[nextMoment] : SECONDS(0.7);
+    playMoment(nextMoment, ONLY_THE_TUNE);
+}
+
 // The song waits for you. But if the oars stay still, it doesn't leave you hanging on a chord that wants to move.
 #define WAITS_FOR SECONDS(3)
 #define RINGS_FOR SECONDS(6) // before the notes get so weak that the chip draws them as a faint buzz
@@ -493,6 +552,7 @@ static u16 stillFor;
 
 static void listenForAPause(void) {
     static u16 oarsBefore;
+    if (homeFor && !tuneHomeFor) return;
     const u16 before = stillFor;
     stillFor = you.oars == oarsBefore ? min(stillFor + tick, WAITS_FOR + RINGS_FOR) : 0;
     oarsBefore = you.oars;
@@ -501,16 +561,14 @@ static void listenForAPause(void) {
         for (Voice voice = TUNE; voice < SPARKLE; voice++) letGo(voice);
 }
 
-// The boat bumps softly into the jetty, and the music comes home once more.
+// The boat bumps softly into the jetty.
 static void moor(void) {
     splash(11);
-    comeToRest();
-    stillFor = WAITS_FOR;
+    beginTheEndOfTheTune();
 }
 
 // You row until the boat touches the jetty. If you let go within the last stroke, it drifts in by itself. It
 // must not slow down on the way: a boat that gets slower the closer it comes feels as if it never arrives.
-#define MOORING (SHORE_AT_HOME - START_X_BY_THE_JETTY)
 #define FINDS_ITS_WAY_FROM 90 // pixels. From here, the boat turns in to the jetty.
 #define DRIFTS_IN_FROM 48
 #define DRIFTING_IN (9 * 218) // 9 pixels per second
@@ -527,6 +585,7 @@ static void slowDownInTheWater(void) {
 static void lieByTheJetty(void) {
     if (!homeFor) moor();
     homeFor = min(homeFor + tick, SECONDS(200));
+    bringTheTuneHome();
     yourSpeed = 0;
     you.x = PIXELS(MOORING);
 }
@@ -645,18 +704,23 @@ static void wakeWhatIsNear(void) {
 
 // ---- Good night ----
 
-// When you have come home, one light goes out after the other, and the window last of all.
-#define STARS_GO_OUT SECONDS(3)
-#define LAKE_GOES_DARK SECONDS(7)
-#define ALL_GOES_BLACK SECONDS(13)
-#define WINDOW_GOES_OUT SECONDS(35)
-#define WORDS_COME SECONDS(41)
-#define WORDS_GO SECONDS(58)
+// The dark falls while you row the last strokes: first the stars go out, then the lake and the forest dim. Only
+// the cabin stays lit. The rest goes out as the tune comes home, and the window last of all.
+#define LAST_STRETCH 160 // pixels
+#define HALF_DARK 16
+#define WINDOW_GOES_OUT SECONDS(3) // after the last chord
+#define WORDS_COME SECONDS(5.5)
+#define WORDS_GO SECONDS(17)
 
 #define GOES_OUT_EVERY SECONDS(0.15)
 
+// How far you have come on the last stretch, 0-32.
+static u16 darkness(void) {
+    return clamp((pixel(you.x) - (MOORING - LAST_STRETCH)) / (LAST_STRETCH / 32), 0, 32);
+}
+
 static bool isItTimeTo(u16 moment) {
-    return homeFor > moment;
+    return tuneHomeFor > moment;
 }
 
 // ---- Water ----
@@ -698,10 +762,11 @@ static void lightTheLake(void) {
     static u16 glowWaited, starsWaited;
     loseThePace();
     const u16 light = windDownTo(SLEEPY_LIGHT);
-    const u16 wanted = isAlone || isItTimeTo(LAKE_GOES_DARK) ? 0 : min(FIRST_GLOW + light * GLOW_PER_HARMONY, FULL_GLOW);
-    approachSlowly(&glow, wanted, &glowWaited, glow < wanted ? BRIGHTENS_EVERY : homeFor ? GOES_OUT_EVERY : DIMS_EVERY);
-    const u16 wantedStars = isItTimeTo(STARS_GO_OUT) || light < 2 ? 0 : min((light - 1) * 4, ALL_STARS);
-    approachSlowly(&starlight, wantedStars, &starsWaited, homeFor ? GOES_OUT_EVERY : STARS_COME_OUT_EVERY);
+    const u16 dark = darkness();
+    const u16 wanted = isAlone ? 0 : min(FIRST_GLOW + light * GLOW_PER_HARMONY, FULL_GLOW - dark);
+    approachSlowly(&glow, wanted, &glowWaited, glow < wanted ? BRIGHTENS_EVERY : dark ? GOES_OUT_EVERY : DIMS_EVERY);
+    const u16 wantedStars = light < 2 || dark >= ALL_STARS / 2 ? 0 : min((light - 1) * 4, ALL_STARS - dark * 2);
+    approachSlowly(&starlight, wantedStars, &starsWaited, dark ? GOES_OUT_EVERY : STARS_COME_OUT_EVERY);
     if (probeFrame % 3 == 0) spreadRipples(you.rest < SECONDS(2.5) ? GENTLE : 0);
 }
 
@@ -787,16 +852,18 @@ static u16 glowOf(u16 number) {
 #define WORDS_COLOUR RGB3_3_3_TO_VDPCOLOR(4, 4, 5)
 
 // How far each part of the night has gone out, 0-32. Fading in proportion keeps a colour's hue to the end.
-static u16 blackness, windowBlackness;
+static u16 blackness, cabinBlackness, windowBlackness;
 
 static void putOutTheLights(void) {
-    static u16 waited, windowWaited;
-    approachSlowly(&blackness, isItTimeTo(ALL_GOES_BLACK) ? 32 : 0, &waited, SECONDS(0.4));
-    approachSlowly(&windowBlackness, isItTimeTo(WINDOW_GOES_OUT) ? 32 : 0, &windowWaited, SECONDS(0.08));
+    static u16 waited, cabinWaited, windowWaited;
+    approachSlowly(&blackness, homeFor ? 32 : darkness() * HALF_DARK >> 5, &waited, SECONDS(0.22));
+    approachSlowly(&cabinBlackness, homeFor ? 32 : 0, &cabinWaited, SECONDS(0.12));
+    approachSlowly(&windowBlackness, isItTimeTo(WINDOW_GOES_OUT) ? 32 : 0, &windowWaited, SECONDS(0.05));
 }
 
 static u16 blacknessOf(u16 number) {
-    return number == LIT_WINDOW_COLOUR ? windowBlackness : blackness;
+    if (number == LIT_WINDOW_COLOUR) return windowBlackness;
+    return number == CABIN_WALL_COLOUR || number == CABIN_TRIM_COLOUR ? cabinBlackness : blackness;
 }
 
 static u16 mixColour(u16 number) {
@@ -843,10 +910,20 @@ static void hideTheOtherStars(void) {
 // One shade is a big step when it colours a fifth of the picture, and several at once look like a flash.
 // So only one shade of one colour changes at a time.
 #define FRAMES_PER_SHADE 7
-#define FRAMES_PER_SHADE_IN_THE_DARK 3 // where there are few bright colours left
+#define FRAMES_PER_SHADE_AT_DUSK 3 // near home, where there are few bright colours left
+#define FRAMES_PER_SHADE_AT_HOME 1
+
+static u16 framesPerShade(void) {
+    return homeFor ? FRAMES_PER_SHADE_AT_HOME : darkness() ? FRAMES_PER_SHADE_AT_DUSK : FRAMES_PER_SHADE;
+}
 
 static void mixAllColours(void) {
     for (u16 i = 0; i < COLOURS; i++) colours[i] = mixColour(i);
+}
+
+// These don't wait for their next turn between two parts of a shade. Halfway, the moon is pink.
+static bool isSmallAndBright(u16 number) {
+    return number == MOON_COLOUR || number == LIT_WINDOW_COLOUR;
 }
 
 static void mixSomeColours(u16 count) {
@@ -855,9 +932,10 @@ static void mixSomeColours(u16 count) {
     while (count--) {
         const u16 wanted = mixColour(next);
         if (colours[next] != wanted) {
-            if (sinceAShade < (isItTimeTo(ALL_GOES_BLACK) ? FRAMES_PER_SHADE_IN_THE_DARK : FRAMES_PER_SHADE)) break;
+            if (sinceAShade < framesPerShade()) break;
             sinceAShade = 0;
             colours[next] = oneShadeCloser(colours[next], wanted);
+            if (isSmallAndBright(next) && colours[next] != wanted) break;
         }
         next = (next + 1) % COLOURS;
     }
@@ -1220,6 +1298,7 @@ int main(bool hard) {
         probeAwake = awake;
         probeTune = divu(song - songs[0], BARS);
         probeHome = homeFor > 0;
+        probeBar = bar - song;
         probeLateFrames += vtimer - lastFrame - 1;
         lastFrame = vtimer;
     }
