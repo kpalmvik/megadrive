@@ -30,7 +30,7 @@ When in doubt, take something away. A new idea has to make one of these better, 
 
 ## Not goals
 
-- **No weapons or enemies.** Rocks and your own rope are trouble enough.
+- **No weapons.** Everything out there is just on its way somewhere, and your own rope is trouble enough. A [thief](#other-ideas-from-the-owner) would be the first real enemy.
 - **No losing.** Being rethought since [levels got a goal](#levels-with-a-goal). There are no lives, no game over and no score. A bad flight ends with a poor delivery, not a restart. But this went too far when nothing you did mattered. The company shouldn't notice what you lose. You should.
 - **No extra buttons.** We tried one for calling a hatch, and it stuck out.
 - **No explaining.** There's no tutorial, and no text you have to read to play.
@@ -230,17 +230,20 @@ The owner played them on 29 December 2026. [What we do about it](#four-worlds) w
 
 - **No song is played on more than three levels.** *Built.* The owner found the music extremely repetitive after a few levels. The theme now has levels 1-2, a funk tune for the trade route has 3-4, and a dark, heavy one has 5-7 until the last worlds are decided. Each song also has a second version with another opening tune, order and lead instruments, but the same chords and feeling. They take turns from flight to flight, so trying a level again doesn't sound the same either. At first, every new game began with the first version, and both had the same intro, so the owner never noticed the second one. Now the moment you press Start decides which comes first, and the second version has its own intro.
 
-The new tunes have the theme's length: 384 frames of intro and six parts of 768 frames, with the calm in the fourth part and the climax in the sixth. Then nothing in a flight has to be retimed. The tempo is free as long as whole bars fit. There's room for new pictures, since the game uses about 320 of 1,425 tiles.
+The new tunes have the theme's length: 384 frames of intro and six parts of 768 frames, with the calm in the fourth part and the climax in the sixth. Then nothing in a flight has to be retimed. The tempo is free as long as whole bars fit. There's room for new pictures, since the game uses less than a third of its 1,425 tiles.
 
 ### The trade route
 
-*New.* Decided on 29 December 2026. It has levels 3 and 4, and the funk song.
+*Built,* but not played by the owner yet. Decided on 29 December 2026. It has levels 3 and 4, and the funk song.
 
 - **Traffic instead of rocks,** in five lanes of 64 pixels. You fly on the right: the two lanes to the left are oncoming and fast, the middle one is for overtaking, and the two to the right are slow freight.
 - **Overtakers come from behind.** Rocks reach the ship first, but these reach the end of the rope first. Headlights at the bottom edge give a second's warning.
 - **Freight comes in convoys,** a moving wall. The ship gets across in time, but the rope is still on its way.
-- **Couriers ignore the lanes** and cut across them, aimed at where you were. Without them, the gap between two lanes would be a place that is always safe, and sitting still would be the best way to fly again.
+- **Couriers ignore the lanes.** One vehicle in three is a courier, and half of them are aimed at where you were. In the first version there were fewer, and a ship parked between two lanes was hit 15 times per flight, against 50 among the rocks. Now it's hit about 40 times, so sitting still doesn't pay off here either.
 - **A lane is closed where a dock is.** Getting there is the risk, since you have to cross the others.
+- **It looks like another place:** a violet sky, and dashed lines between the lanes that roll by as fast as the docks.
+
+It's about as hard as the rocks were on the same levels. Over six flights each, a careful simulated pilot is hit once or twice per flight and gets a little over twice the goal. One who only protects the ship is hit about seven times.
 
 ### Other ideas from the owner
 
@@ -287,7 +290,7 @@ Next, still on the first flight:
 After that:
 
 14. **Fair and tense.** Cuts that hurt, docks that give a warning, the goal on the hangar floor, and no customs. *You're careful around rocks, and a dock you miss is your own fault.*
-15. **The trade route,** completely finished. *It feels like another place.*
+15. **The trade route.** Lanes, convoys, overtakers from behind and a sky of its own. *It feels like another place, and you check your mirrors before you change lanes.*
 16. **The other two worlds,** and goals that fit them.
 17. **The ending,** with job titles and a next shift.
 18. **Polish:** our own lettering, sparks and sound for near misses, and rocks that destroy the hangar.
@@ -296,7 +299,8 @@ The owner decides whether a step passes. It also helps to hand the controller to
 
 ## Open questions
 
-- **Is it too much to watch?** Not with rocks and hatches. Ask again with powers.
+- **Is it too much to watch?** Not with rocks and hatches. Ask again with powers, and with traffic from both directions.
+- Do you notice the headlights in time, or does an overtaker need a horn too?
 - What are the job titles based on, now that there are no orders?
 - Does a flight still need a big handover at the end?
 - What does an empty rope feel like after a ship hit? It mustn't mean waiting for the flight to end.
@@ -310,6 +314,7 @@ The owner decides whether a step passes. It also helps to hand the controller to
 - **The band.** The arpeggios and hi-hats get louder with every parcel on the rope.
 - **The parcels,** in all four colours.
 - **The rocks,** which shift and follow the music. A simulated pilot who only dodges is hit at most about once per flight, even on the last one, so there is always a way through. One who protects the rope but also goes after parcels is hit 2-3 times, and one who only protects the ship 7-11 times.
+- **The trade route** on levels 3 and 4, with [traffic instead of rocks](#the-trade-route).
 - **The cut.** The game freezes for a sixth of a second with the rock and everything it takes in white. Then the lost cargo tumbles away and the ship sinks back down. Each rock only hits once.
 
 - **The handover.** The platform slides past at the climax. Its hatch is 64 pixels wide, which is forgiving: only slow, wide swings make you miss. Then the ship flies off.

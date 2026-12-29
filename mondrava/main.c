@@ -2381,7 +2381,7 @@ static void setUpStars(void)
 }
 
 // On the trade route, the columns where one lane ends and the next begins show a dashed line
-// instead of stars. The line to the oncoming traffic is yellow.
+// instead of stars. The line to the oncoming traffic is orange.
 #define SCROLL_COLUMNS_PER_LANE (LANE_WIDTH / (SCROLL_COLUMN_TILES * BLOCK_SIZE))
 #define ROWS_PER_LANE_LINE 4
 static void drawLaneLine(u16 scrollColumn)

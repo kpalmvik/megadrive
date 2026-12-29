@@ -53,6 +53,8 @@ Take whatever you can get, and hang on to it. Parcels get scarcer from level to 
 
 The rocks shift: each one has its own speed and direction, and about one in three heads for where you were when it appeared. A rock never turns, so you can see where it's going. They get closer together from one flight to the next. On every flight, they thin out when the music calms down and close in when it rises.
 
+Levels 3 and 4 follow a busy trade route instead, where traffic does what the rocks do. The lanes to the left of the orange line are full of oncoming shuttles. Slow convoys fill the ones to the right, and the lane in the middle is for overtaking. Overtakers come from behind, so watch for headlights at the bottom of the screen. Couriers don't care about lanes at all.
+
 A rock cuts the rope where it hits. The game stops for a moment and shows the rock and everything it takes in white. Then the lost parcels tumble away, still tied together, and the ship sinks back down. If a rock hits the ship, the whole rope is lost, but you fly on. What you lose falls away in about a second. If you're quick, you can catch one or two parcels again before the rest are gone.
 
 Two small docks slide past along the way, always at the edge farthest from you, and some of the rocks are on their way there too. A doorbell rings and yellow arrows blink where the next one is coming, early enough that you can always get there. Each dock takes whatever touches its hatch. You can also skip it and keep your rope.
@@ -151,7 +153,8 @@ Keep the core and the recordings outside the repo, or delete them afterwards.
 ### The console
 
 - **You never draw pixels.** You give the video chip (VDP) a set of 8x8 tiles and tell it which tile goes where. Swapping one parcel for another only means changing a tile number.
-- **A moving background is just a few numbers.** The stars are drawn once. After that, the game only tells the VDP how far to shift each of 20 columns. Columns at different speeds look like different distances.
+- **A moving background is just a few numbers.** The stars are drawn once. After that, the game only tells the VDP how far to shift each of 20 columns. Columns at different speeds look like different distances. On the trade route, four of the columns show dashed lines instead, and they become a road.
+- **A new enemy can be an old one in disguise.** Every vehicle on the trade route is a rock with another picture, and a convoy is up to four rocks in a row. So the shield, the fire and the hits worked on traffic from the start.
 - **Things can move without changing a pixel.** The glint across the title only changes colours. The letters are drawn in stripes, and each stripe turns white in turn. Every sprite uses one palette, so the letters the glint is passing switch to one of their own.
 - **A tile is just numbers.** Each pixel is one hex digit, so a row of eight fits in one `u32`, and you can see the shape in the source. One digit also means at most 16 colours, and in sprites colour 0 is transparent.
 - **Everything follows the screen.** Each frame, the game reads the controller, updates, describes the next picture and waits for the screen to finish. Speeds are counted per frame, so the game runs slower on 50 Hz European consoles.

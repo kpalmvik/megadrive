@@ -60,7 +60,7 @@ Several agents may be working at the same time, usually on different games, in t
 
 - **Refactoring, renaming or comments:** builds are reproducible, so compare `shasum mondrava.bin` before and after. The same hash means the same game. A different hash after extracting functions isn't necessarily wrong, but needs [a replay](docs/structuring-code.md#proving-that-nothing-changed) with `npm run compare`. The exception is recompiled music: `mmlc` embeds its own build time, so another build of it changes a few bytes of the ROM.
 - **Difficulty:** `flightPlans` in `main.c` has one line per flight. Change the numbers there and run `npm run measure`.
-- **Behaviour:** run `mondrava.html` in headless Chrome, press real keys and look at screenshots. The game starts on the title screen, so press Enter first. `probeFrame` stays 0 until play begins.
+- **Behaviour:** run `mondrava.html` in headless Chrome, press real keys and look at screenshots. The game starts on the title screen, so press Enter first. `probeFrame` stays 0 until play begins. If the picture stays black, start Chrome with `--disable-audio-output`. The emulator keeps time by the sound, which stands still while the Mac's screen is asleep.
 - **Rules:** add or change a test in `test/`. `buildRom` takes a function that edits the source first, for example to remove the rocks.
 - **Speed:** measure it in Node, as described in [the design guide](docs/designing-a-game.md#measuring-in-node). Look at the worst frame. `SYS_getCPULoad()` misses work done during the vertical blank.
 - **Game state:** `main.c` copies it into the `probe*` variables, which exist only for tests. Keep them, and keep `probeMagic`.
