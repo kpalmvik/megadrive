@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { buildRom } from "../build.ts";
 import { Console } from "./console.ts";
-import { catchingNothing, startingWithFlight } from "./play.ts";
+import { catchingNothing, hatchIsNear, playUntil, startingWithFlight, withGoalsOf, withShortField } from "./play.ts";
 import { type Rock, rocksInField } from "./pilot.ts";
 
 const LANE_WIDTH = 64;
@@ -81,4 +81,56 @@ test("overtakers come from behind in the middle lane, after their lights have sh
   }
   expect(framesWithLights.length).toBeGreaterThan(5);
   expect(Math.min(...framesWithLights)).toBeGreaterThanOrEqual(LIGHTS_FRAMES);
+});
+
+const FRAMES_TO_CLEAR_THE_LANE = 60;
+
+test("a lane is closed when a dock is on its way there", async () => {
+  const game = await Console.switchOn(await buildRom((source) => catchingNothing(startingWithFlight(4)(source))));
+  game.leaveTitleScreen(102);
+  let [framesWithDock, framesWatched] = [0, 0];
+  for (let frame = 0; frame < MINUTE; frame++) {
+    game.play(1);
+    framesWithDock = hatchIsNear(game) ? framesWithDock + 1 : 0;
+    if (framesWithDock <= FRAMES_TO_CLEAR_THE_LANE) continue;
+    framesWatched++;
+    const closed = Math.floor(game.s16("probeHatchX") / LANE_WIDTH);
+    expect(rocksInField(game).filter((vehicle) => keepsToItsLane(vehicle) && lane(vehicle) === closed && vehicle.y - 4 < 0)).toEqual([]);
+  }
+  expect(framesWatched).toBeGreaterThan(200);
+});
+
+const LINES = [64, 128, 192, 256];
+const EMPTY_SPACE_BELOW_THE_SCORE = 40;
+
+function hasLine(game: Console, x: number) {
+  const pixels = game.pixels();
+  const colorAt = (column: number, y: number) => pixels.slice((y * SCREEN_WIDTH + column) * 4, (y * SCREEN_WIDTH + column) * 4 + 3).join();
+  let count = 0;
+  for (let y = EMPTY_SPACE_BELOW_THE_SCORE; y < BOTTOM; y++) if (colorAt(x, y) === colorAt(x + 1, y) && colorAt(x, y) !== colorAt(x + 2, y)) count++;
+  return count > 25;
+}
+
+function mostCommonColor(game: Console) {
+  const pixels = game.pixels();
+  const counts = new Map<string, number>();
+  for (let i = 0; i < pixels.length; i += 4) {
+    const color = pixels.slice(i, i + 3).join();
+    counts.set(color, (counts.get(color) ?? 0) + 1);
+  }
+  return [...counts].reduce((most, next) => (next[1] > most[1] ? next : most))[0];
+}
+
+const BLACK = "0,0,0";
+
+test("the sky is violet and lines show where the lanes are, until the next route", async () => {
+  const game = await Console.switchOn(await buildRom((source) => withGoalsOf(0)(withShortField(startingWithFlight(4)(source)))));
+  game.leaveTitleScreen(102);
+  const isInSpace = (flight: number) => () => game.u16("probeFlightNumber") === flight - 1 && game.u16("probeMusicTime") > 500 && game.u16("probeMusicTime") < 600;
+  playUntil(game, isInSpace(4));
+  expect(LINES.filter((x) => hasLine(game, x))).toEqual(LINES);
+  expect(mostCommonColor(game)).not.toBe(BLACK);
+  playUntil(game, isInSpace(5));
+  expect(LINES.filter((x) => hasLine(game, x))).toEqual([]);
+  expect(mostCommonColor(game)).toBe(BLACK);
 });

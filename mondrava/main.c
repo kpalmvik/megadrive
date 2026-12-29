@@ -146,6 +146,7 @@ enum { TUNE_PART, HARMONY_PART, BRIDGE_PART, BREAKDOWN_PART, RETURN_PART, CLIMAX
 #define THEME_PART_START(part) (THEME_INTRO_FRAMES + (part) * THEME_FRAMES_PER_PART)
 
 enum { FAR, MIDDLE, NEAR, STAR_DISTANCE_COUNT };
+enum { LINE_BETWEEN_LANES, LINE_TO_ONCOMING, LANE_LINE_KINDS };
 
 enum { SHORT_FLAMES, NORMAL_FLAMES, LONG_FLAMES, FLAME_LENGTH_COUNT };
 
@@ -213,7 +214,8 @@ enum
     PLAYER_TILES = TILE_USER_INDEX,
     PARCEL_TILES = PLAYER_TILES + FLAME_LENGTH_COUNT * TILES_PER_SHIP,
     STAR_TILES = PARCEL_TILES + PARCEL_KIND_COUNT,
-    ROPE_KNOT_TILE = STAR_TILES + STAR_DISTANCE_COUNT,
+    LANE_LINE_TILES = STAR_TILES + STAR_DISTANCE_COUNT,
+    ROPE_KNOT_TILE = LANE_LINE_TILES + LANE_LINE_KINDS,
     ROCK_TILES = ROPE_KNOT_TILE + 1,
     BIG_PARCEL_TILES = ROCK_TILES + OBSTACLE_KINDS * TILES_PER_ROCK,
     SMALL_PARCEL_TILES = BIG_PARCEL_TILES + PARCEL_KIND_COUNT * TILES_PER_BIG_PARCEL,
@@ -704,6 +706,11 @@ static const u32 vehiclePictures[VEHICLE_KINDS][ROCK_SIZE] = {
     }
 };
 
+static const u32 laneLineTiles[LANE_LINE_KINDS][8] = {
+    [LINE_BETWEEN_LANES] = { [0 ... 7] = 0x11000000 },
+    [LINE_TO_ONCOMING] = { [0 ... 7] = 0x88000000 }
+};
+
 static const u32 starTiles[STAR_DISTANCE_COUNT][8] = {
     [FAR] = {
         0x00000000,
@@ -1139,6 +1146,7 @@ static void loadTiles(void)
     loadShipTiles();
     VDP_loadTileData(parcelTiles[0], PARCEL_TILES, PARCEL_KIND_COUNT, DMA);
     VDP_loadTileData(starTiles[0], STAR_TILES, STAR_DISTANCE_COUNT, DMA);
+    VDP_loadTileData(laneLineTiles[0], LANE_LINE_TILES, LANE_LINE_KINDS, DMA);
     VDP_loadTileData(ropeKnotTile, ROPE_KNOT_TILE, 1, DMA);
     loadRockTiles();
     loadVehicleTiles();
@@ -1755,6 +1763,12 @@ static void showNewPower(const Rope* rope, const Power* power, u16 kind)
 
 enum { ASTEROIDS, TRADE_ROUTE };
 
+// Shown wherever nothing is drawn.
+static const u16 backdrops[] = {
+    [ASTEROIDS] = RGB24_TO_VDPCOLOR(0x000000),
+    [TRADE_ROUTE] = RGB24_TO_VDPCOLOR(0x240049)
+};
+
 // A fix16 counts in 1/64 pixels, so a rock can move by less than a whole pixel per frame. It
 // only holds values up to 512, which is enough here because the field never scrolls sideways.
 typedef struct
@@ -1919,7 +1933,7 @@ static void sendRock(Rocks* rocks, const Parcel* falling, const RockGoals* goals
 _Static_assert((SCREEN_HEIGHT + (CONTAINERS_MAX + 1) * ROCK_SIZE) * FIX16(1) / FREIGHT_SPEED <= FRAMES_TO_EMPTY_THE_FIELD, "The longest convoy must be gone when the platform comes");
 
 // Vehicles in the same lane are equally fast, so they never run into each other.
-static bool isLaneOpen(const Rocks* rocks, u16 lane)
+static bool isLaneFree(const Rocks* rocks, u16 lane)
 {
     for (u16 i = 0; i < ROCK_COUNT; i++)
     {
@@ -1951,10 +1965,11 @@ static void sendOvertaker(Rocks* rocks, const Parcel* falling, s16 middleX)
 }
 
 #define LANE_MARGIN 4
-static void sendIntoLane(Rocks* rocks, const Parcel* falling)
+static void sendIntoLane(Rocks* rocks, const Parcel* falling, const RockGoals* goals)
 {
     u16 lane = randomBelow(LANE_COUNT);
-    if (!isLaneOpen(rocks, lane)) return;
+    bool isClosedByDock = goals->isHatchNear && goals->hatchX / LANE_WIDTH == lane;
+    if (isClosedByDock || !isLaneFree(rocks, lane)) return;
     s16 middleX = lane * LANE_WIDTH + LANE_MARGIN + ROCK_SIZE / 2 + randomBelow(LANE_WIDTH - ROCK_SIZE - 2 * LANE_MARGIN + 1);
     if (lane == OVERTAKING_LANE) sendOvertaker(rocks, falling, middleX);
     else if (lane < OVERTAKING_LANE) addRock(rocks, falling, newRock(SHUTTLE, middleX, -ROCK_SIZE, 0, ONCOMING_SPEED));
@@ -1965,7 +1980,7 @@ static void sendIntoLane(Rocks* rocks, const Parcel* falling)
 #define VEHICLES_PER_COURIER 3
 static void sendObstacle(Rocks* rocks, const Parcel* falling, u16 part, const RockGoals* goals)
 {
-    if (rocks->place == TRADE_ROUTE && randomBelow(VEHICLES_PER_COURIER) > 0) sendIntoLane(rocks, falling);
+    if (rocks->place == TRADE_ROUTE && randomBelow(VEHICLES_PER_COURIER) > 0) sendIntoLane(rocks, falling, goals);
     else sendRock(rocks, falling, goals);
     rocks->distanceToNext = gapsBetweenRocks[part] + rocks->extraGap;
 }
@@ -2336,6 +2351,8 @@ typedef struct
 {
     u16 drift[STAR_DISTANCE_COUNT];
     u16 length;
+    bool hasLanes;
+    u16 laneScroll;
 } Stars;
 
 // The VDP can mirror a tile as it draws it. That gives each star four possible places
@@ -2352,11 +2369,46 @@ static void drawStar(u16 scrollColumn)
 
 // Layer A gets scroll columns too, but SGDK has set them all to 0, so PRESS START stays
 // where it is.
+static void drawStars(u16 column)
+{
+    for (u16 i = 0; i < STARS_PER_COLUMN; i++) drawStar(column);
+}
+
 static void setUpStars(void)
 {
     VDP_setScrollingMode(HSCROLL_PLANE, VSCROLL_COLUMN);
+    for (u16 column = 0; column < SCROLL_COLUMNS; column++) drawStars(column);
+}
+
+// On the trade route, the columns where one lane ends and the next begins show a dashed line
+// instead of stars. The line to the oncoming traffic is yellow.
+#define SCROLL_COLUMNS_PER_LANE (LANE_WIDTH / (SCROLL_COLUMN_TILES * BLOCK_SIZE))
+#define ROWS_PER_LANE_LINE 4
+static void drawLaneLine(u16 scrollColumn)
+{
+    u16 lane = scrollColumn / SCROLL_COLUMNS_PER_LANE;
+    u16 tile = LANE_LINE_TILES + (lane == OVERTAKING_LANE ? LINE_TO_ONCOMING : LINE_BETWEEN_LANES);
+    for (u16 row = 0; row < BACKGROUND_ROWS; row += ROWS_PER_LANE_LINE) VDP_setTileMapXY(BG_B, TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, tile), scrollColumn * SCROLL_COLUMN_TILES, row);
+}
+
+static bool isBetweenLanes(u16 scrollColumn)
+{
+    return scrollColumn > 0 && scrollColumn % SCROLL_COLUMNS_PER_LANE == 0;
+}
+
+// This takes several frames, so it's done while the screen is black.
+static void drawPlace(Stars* stars, u16 place)
+{
+    bool hasLanes = place == TRADE_ROUTE;
+    if (stars->hasLanes == hasLanes) return;
+    stars->hasLanes = hasLanes;
     for (u16 column = 0; column < SCROLL_COLUMNS; column++)
-        for (u16 i = 0; i < STARS_PER_COLUMN; i++) drawStar(column);
+    {
+        if (!isBetweenLanes(column)) continue;
+        VDP_clearTileMapRect(BG_B, column * SCROLL_COLUMN_TILES, 0, SCROLL_COLUMN_TILES, BACKGROUND_ROWS);
+        if (hasLanes) drawLaneLine(column);
+        else drawStars(column);
+    }
 }
 
 // At high speed a star is smeared into a streak. Every star on the screen uses one of
@@ -2384,6 +2436,13 @@ static void moveStars(Stars* stars, u16 rush)
     s16 scroll[SCROLL_COLUMNS];
     for (u16 column = 0; column < SCROLL_COLUMNS; column++)
         scroll[column] = -(stars->drift[columnDistances[column]] / SUBPIXELS);
+
+    // The lines roll by as fast as docks and parcels. In the launch they are faster still, but if
+    // they moved by more than half the distance between two, they would seem to go backwards.
+    stars->laneScroll += min(FALL_SPEED * (1 + rush), ROWS_PER_LANE_LINE * BLOCK_SIZE / 2 - 2);
+    if (stars->hasLanes)
+        for (u16 column = SCROLL_COLUMNS_PER_LANE; column < SCROLL_COLUMNS; column += SCROLL_COLUMNS_PER_LANE) scroll[column] = -stars->laneScroll;
+
     // The VDP gets the values at the next vertical blank, when this function has
     // returned and its variables are gone. That's why SGDK has to copy them.
     VDP_setVerticalScrollTile(BG_B, 0, scroll, SCROLL_COLUMNS, DMA_QUEUE_COPY);
@@ -2563,6 +2622,7 @@ typedef struct
     u16 flashFramesLeft, starRush;
     u16 floorRowsLeft;
     bool isInSpace;
+    u16 backdrop;
 } Tunnel;
 
 static const struct { u8 column, row, tile; } floorDamage[] = {
@@ -2900,6 +2960,14 @@ static void blowAwayFloor(Tunnel* tunnel)
     if (tunnel->floorRowsLeft == 0) scrollFloor(0);
 }
 
+// Colours are 0x0BGR, with one hexadecimal digit each for blue, green and red.
+static u16 brightestOf(u16 one, u16 other)
+{
+    u16 brightest = 0;
+    for (u16 channel = 0x00F; channel <= 0xF00; channel <<= 4) brightest |= max(one & channel, other & channel);
+    return brightest;
+}
+
 static void calmDown(Tunnel* tunnel)
 {
     if (tunnel->floorRowsLeft > 0) blowAwayFloor(tunnel);
@@ -2907,7 +2975,7 @@ static void calmDown(Tunnel* tunnel)
     {
         tunnel->flashFramesLeft--;
         u16 level = tunnel->flashFramesLeft * 2;
-        u16 color = level << 8 | level << 4 | level;
+        u16 color = brightestOf(level << 8 | level << 4 | level, tunnel->backdrop);
         PAL_setColors(0, &color, 1, DMA_QUEUE_COPY);
     }
     if (tunnel->starRush > 0) tunnel->starRush--;
@@ -2946,10 +3014,11 @@ static void setUpTunnel(Tunnel* tunnel, const Song* song, u32 titleFrame, bool i
 }
 
 // SGDK moves the colours a step closer in every vertical blank, while the game goes on.
-static void fadeToBayColors(void)
+static void fadeToBayColors(u16 backdrop)
 {
     u16 colors[16 + 32];
     memcpy(colors, gameColors, sizeof(gameColors));
+    colors[0] = backdrop;
     memcpy(&colors[16], bayColors, sizeof(bayColors));
     PAL_fadeTo(paletteColor(PAL0, 0), paletteColor(FLOOR_PALETTE, 15), colors, BAY_SETTLE_FRAMES, TRUE);
 }
@@ -2966,7 +3035,7 @@ static void openTunnel(const Tunnel* tunnel, u16 level, u16 goal)
     drawFloor();
     paintGoalOnFloor(level, goal);
     scrollFloor(0);
-    fadeToBayColors();
+    fadeToBayColors(tunnel->backdrop);
 }
 
 // ---- The handover ----
@@ -3322,7 +3391,7 @@ static void openDepot(Stars* stars)
     for (u16 row = 0; row < DEPOT_ROWS; row++)
         for (u16 column = 0; column < SCREEN_COLUMNS; column++)
             drawFloorTile(column, DEPOT_ROW + row, row == 0 ? FLOOR_STRIPES : plateTile(column, row - 1));
-    fadeToBayColors();
+    fadeToBayColors(backdrops[ASTEROIDS]);
     for (u16 frame = 0; frame <= BAY_SETTLE_FRAMES; frame++) showNextFrame(stars);
     PAL_setPalette(PILE_PALETTE, gameColors, DMA_QUEUE_COPY);
 }
@@ -3557,6 +3626,7 @@ static void setUpFlight(Flight* flight, u16 number, u32 titleFrame, bool isAfter
     placeLostCargo(&flight->lost);
     setUpRocks(&flight->rocks, flight->plan->place, flight->plan->rockGap);
     linkSprites();
+    flight->tunnel.backdrop = backdrops[flight->plan->place];
     openTunnel(&flight->tunnel, number + 1, flight->plan->goal);
     loadWhitePalette();
 }
@@ -3905,6 +3975,7 @@ static bool playFlight(Stars* stars, Pile* pile, u16 number, u32 titleFrame, boo
 {
     // Too big for the stack, which is only 2.5 KB.
     static Flight flight;
+    drawPlace(stars, flightPlans[number].place);
     setUpFlight(&flight, number, titleFrame, isAfterTitle);
     setSparkle(0);
     startSong(flight.plan->song);
