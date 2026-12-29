@@ -83,7 +83,7 @@ If it's still too easy to sit still, change `rockGap` in `flightPlans`. At 6 ins
 
 **The hatches are built on the first flight, and passed.** The owner thinks they're great, but the first ones, about three times as large, were way too big. It isn't too much to watch. Each one had an order of its own, but that didn't matter in the slightest: the owner dropped off whatever was on the rope. That makes it a game of hoarding, like Sonic's rings, not of finding the right key for the right door. So the orders are gone from this flight. How the hatches work:
 
-- **Hatches are hard to reach.** They are small docks, with a hatch of 24x24 pixels, at the edge farthest from the ship, so you have to cross the field with your whole rope. While one is near, about one rock in six is on its way to it, besides those aimed at you. You have three seconds from when it appears until it reaches a ship with a full rope.
+- **Hatches are hard to reach.** They are small docks, with a hatch of 24x24 pixels, at the edge farthest from the ship, so you have to cross the field with your whole rope. While one is near, about one rock in six is on its way to it, besides those aimed at you. A doorbell rings a second and a half before it appears, and then you have two more seconds until the hatch reaches a ship with a full rope.
 - Two hatches come 20 seconds apart, and the big platform at the end works as a third. All three give points.
 - When a hatch has passed, what's left on the rope moves up to close the gaps, and the ship sinks back.
 
@@ -221,7 +221,7 @@ The owner played them on 29 December 2026. [What we do about it](#four-worlds) w
 *New.* Decided on 29 December 2026.
 
 - **A cut hurts.** *Built.* What comes loose no longer bounces up but falls away faster, so you can save one or two parcels if you're quick. The rest are gone. The owner chose this over dented parcels, which are worth less, and over a streak that a cut breaks.
-- **Docks give a warning.** A light blinks at the edge where the dock is coming, early enough that you always have time to get there. We stop trying to make you wait for a longer rope. Delivering as soon as possible is the game, and getting there in time is the exciting part.
+- **Docks give a warning.** *Built.* A doorbell rings and yellow arrows blink at the edge where the dock is coming, a second and a half before it appears. With a full rope at the far edge and 0.7 seconds to react, a simulated pilot now delivers all eight parcels if no rocks are in the way. Before, it was three or four. `DOCK_WARNING_FRAMES` sets how early it comes. We stop trying to make you wait for a longer rope. Delivering as soon as possible is the game, and getting there in time is the exciting part.
 - **The goal is painted on the hangar floor,** in big letters, and the launch rips it apart.
 - **Customs is gone.** *Built.*
 - **Seven levels, four worlds:** space, two new ones with two levels each, and Mondrava's own warehouse as the last level. The rules stay the same everywhere, but each world has its own picture, obstacles and tune, and **does something new to the rope.**

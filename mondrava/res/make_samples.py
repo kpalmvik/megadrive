@@ -73,6 +73,10 @@ def crack(t):
     crunch = rng.uniform(-1, 1) * (math.exp(-60 * t) + 0.5 * math.exp(-60 * abs(t - 0.05)))
     return crunch + 0.6 * drop(t, 120, 300, 40) * math.exp(-25 * t)
 
+def doorbell(t):
+    ding, dong = [math.sin(2 * math.pi * f * t) + 0.35 * math.sin(6 * math.pi * f * t) * math.exp(-8 * t) for f in (659.3, 523.3)]
+    return ding * math.exp(-5 * t) if t < 0.28 else dong * math.exp(-5 * (t - 0.28))
+
 save("kick.wav", 0.20, kick, 1.0)
 save("snare.wav", 0.18, snare, 0.95)
 save("catch.wav", 0.42, catch, 0.55)
@@ -85,3 +89,4 @@ save("deliver.wav", 0.17, deliver, 0.8)
 save("power.wav", 0.50, power, 0.55)
 save("bounce.wav", 0.35, bounce, 0.8)
 save("crack.wav", 0.18, crack, 0.8)
+save("doorbell.wav", 0.75, doorbell, 0.55)

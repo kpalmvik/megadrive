@@ -6,3 +6,4 @@ WAV sfx_deliver "deliver.wav" XGM2
 WAV sfx_power "power.wav" XGM2
 WAV sfx_bounce "bounce.wav" XGM2
 WAV sfx_crack "crack.wav" XGM2
+WAV sfx_doorbell "doorbell.wav" XGM2

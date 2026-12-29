@@ -46,7 +46,7 @@ export const catchingNothing = (source: string) =>
 export const withoutHatches = (source: string) => change(source, /flight->dropOffsReached < DROP_OFF_COUNT/, "FALSE");
 
 export const withShortField = (source: string) =>
-  change(source, /#define HANDOVER_TIME .*/, "#define HANDOVER_TIME (THEME_INTRO_FRAMES + 400)");
+  change(source, /#define HANDOVER_TIME .*/, "#define HANDOVER_TIME (THEME_INTRO_FRAMES + 456)");
 
 export const withGoalsOf = (points: number) => (source: string) => change(source, /\.goal = \d+/g, `.goal = ${points}`);
 

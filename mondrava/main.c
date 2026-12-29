@@ -71,6 +71,9 @@
 #define BUBBLE_SIZE 24
 #define BUBBLE_SIDE_TILES (BUBBLE_SIZE / BLOCK_SIZE)
 #define TILES_PER_BUBBLE (BUBBLE_SIDE_TILES * BUBBLE_SIDE_TILES)
+#define DOCK_SIGN_SIZE 24
+#define DOCK_SIGN_SIDE_TILES (DOCK_SIGN_SIZE / BLOCK_SIZE)
+#define TILES_PER_DOCK_SIGN (DOCK_SIGN_SIDE_TILES * DOCK_SIGN_SIDE_TILES)
 #define FIRE_SIZE 16
 #define FIRE_SIDE_TILES (FIRE_SIZE / BLOCK_SIZE)
 #define TILES_PER_FIRE (FIRE_SIDE_TILES * FIRE_SIDE_TILES)
@@ -156,6 +159,7 @@ enum { FIRE = RED_PARCEL, SHIELD = BLUE_PARCEL, HATCH_CALL = YELLOW_PARCEL, MAGN
 #define DELIVERY_CHANNEL SOUND_PCM_CH2
 #define POWER_CHANNEL SOUND_PCM_CH2
 #define BOUNCE_CHANNEL SOUND_PCM_CH3
+#define DOORBELL_CHANNEL SOUND_PCM_CH3
 
 enum
 {
@@ -177,6 +181,8 @@ enum
     // they can use the same sprites. But parcels also drop into hatches among the rocks.
     ROCK_SPRITES = TUNNEL_PARCEL_SPRITES,
     DROPPED_SPRITES = ROCK_SPRITES + ROCK_COUNT,
+    // The sign is gone when the dock comes, and nothing can drop before that.
+    DOCK_SIGN_SPRITE = DROPPED_SPRITES,
 
     // The pile comes when the journey is over, so it can use any of them.
     RAIN_SPRITES = 0
@@ -197,7 +203,8 @@ enum
     BIG_PARCEL_TILES = ROCK_TILES + ROCK_KINDS * TILES_PER_ROCK,
     SMALL_PARCEL_TILES = BIG_PARCEL_TILES + PARCEL_KIND_COUNT * TILES_PER_BIG_PARCEL,
     BUBBLE_TILES = SMALL_PARCEL_TILES + PARCEL_KIND_COUNT * SMALL_PARCEL_SIZES,
-    FIRE_TILES = BUBBLE_TILES + TILES_PER_BUBBLE,
+    DOCK_SIGN_TILES = BUBBLE_TILES + TILES_PER_BUBBLE,
+    FIRE_TILES = DOCK_SIGN_TILES + TILES_PER_DOCK_SIGN,
     MAGNET_WAVE_TILE = FIRE_TILES + FIRE_PICTURES * TILES_PER_FIRE,
     SPLINTER_TILE = MAGNET_WAVE_TILE + MAGNET_WAVE_TILES,
     POINTS_TILES = SPLINTER_TILE + 1,
@@ -493,6 +500,34 @@ static const u32 bubblePicture[BUBBLE_SIZE][BUBBLE_SIDE_TILES] = {
     { 0x00000222, 0x00000000, 0x22200000 },
     { 0x00000002, 0x22222222, 0x20000000 },
     { 0x00000000, 0x00022000, 0x00000000 }
+};
+
+// Blinks where a dock is about to come.
+static const u32 dockSignPicture[DOCK_SIGN_SIZE][DOCK_SIGN_SIDE_TILES] = {
+    { 0x80000000, 0x00000000, 0x00000008 },
+    { 0x88000000, 0x00000000, 0x00000088 },
+    { 0x83800000, 0x00000000, 0x00000838 },
+    { 0x83388000, 0x00000000, 0x00088338 },
+    { 0x83333800, 0x00000000, 0x00833338 },
+    { 0x83333380, 0x00000000, 0x08333338 },
+    { 0x88333338, 0x80000008, 0x83333388 },
+    { 0x00833333, 0x38000083, 0x33333800 },
+    { 0x00083333, 0x33800833, 0x33338000 },
+    { 0x00008833, 0x33388333, 0x33880000 },
+    { 0x80000083, 0x33333333, 0x38000008 },
+    { 0x88000008, 0x33333333, 0x80000088 },
+    { 0x83800000, 0x88333388, 0x00000838 },
+    { 0x83388000, 0x00833800, 0x00088338 },
+    { 0x83333800, 0x00088000, 0x00833338 },
+    { 0x83333380, 0x00000000, 0x08333338 },
+    { 0x88333338, 0x80000008, 0x83333388 },
+    { 0x00833333, 0x38000083, 0x33333800 },
+    { 0x00083333, 0x33800833, 0x33338000 },
+    { 0x00008833, 0x33388333, 0x33880000 },
+    { 0x00000083, 0x33333333, 0x38000000 },
+    { 0x00000008, 0x33333333, 0x80000000 },
+    { 0x00000000, 0x88333388, 0x00000000 },
+    { 0x00000000, 0x00833800, 0x00000000 }
 };
 
 // A row of a rock is two tiles wide, so it takes two numbers. The light comes from the top
@@ -954,6 +989,7 @@ static void loadTiles(void)
     loadBigParcelTiles();
     loadSmallParcelTiles();
     loadPowerTiles();
+    loadSpritePicture(dockSignPicture[0], DOCK_SIGN_SIDE_TILES, DOCK_SIGN_TILES);
     loadLetterTiles();
     VDP_loadTileData(floorTiles[0], FLOOR_TILES, FLOOR_TILE_COUNT, DMA);
     loadPlateTiles();
@@ -1018,6 +1054,11 @@ static void playDeliverySound(void)
 static void playPowerSound(void)
 {
     XGM2_playPCM((const u8*) sfx_power, sizeof(sfx_power), POWER_CHANNEL);
+}
+
+static void playDoorbell(void)
+{
+    XGM2_playPCM((const u8*) sfx_doorbell, sizeof(sfx_doorbell), DOORBELL_CHANNEL);
 }
 
 static void playBounceSound(void)
@@ -3035,6 +3076,7 @@ typedef struct
     bool isHandover;
     u16 dropOffsReached, hatchesCalled;
     bool isDropOffShowing, isHatchNear;
+    u16 warningFramesLeft;
     Handover handover;
     u8 delivered[HANDOVERS_MAX * TOWED_MAX];
     u16 deliveredCount;
@@ -3241,10 +3283,18 @@ static void moveObstacles(Flight* flight)
     moveRocks(&flight->rocks, flight->falling, flight->musicTime, &goals);
 }
 
-// About 20 seconds apart. The platform at the end comes as long after the last one.
+// It takes 140 frames to cross the screen, but only 120 for the hatch to reach a ship with a full
+// rope. So a doorbell rings and a sign blinks where the dock is coming, long enough ahead that
+// you always have time to get there.
+#define DOCK_WARNING_FRAMES 90
+#define DOCK_SIGN_Y 24
+#define DOCK_SIGN_BLINK_FRAMES 8
+
+// When the warning starts. The docks are about 20 seconds apart, and the platform at the end comes
+// as long after the last one.
 static const u16 dropOffTimes[DROP_OFF_COUNT] = {
-    THEME_PART_START(HARMONY_PART) + 2 * THEME_FRAMES_PER_BAR,
-    THEME_PART_START(BREAKDOWN_PART)
+    THEME_PART_START(HARMONY_PART) + 2 * THEME_FRAMES_PER_BAR - DOCK_WARNING_FRAMES,
+    THEME_PART_START(BREAKDOWN_PART) - DOCK_WARNING_FRAMES
 };
 
 static void rememberDelivered(Flight* flight)
@@ -3285,6 +3335,20 @@ static void openDropOff(Flight* flight)
     flight->isDropOffShowing = TRUE;
     flight->isHatchNear = TRUE;
     setUpDropOff(&flight->handover, flight->shipX);
+    flight->warningFramesLeft = DOCK_WARNING_FRAMES;
+    playDoorbell();
+}
+
+static void warnAboutDock(Flight* flight)
+{
+    flight->warningFramesLeft--;
+    if (flight->warningFramesLeft / DOCK_SIGN_BLINK_FRAMES % 2 == 0)
+    {
+        hideSprites(DOCK_SIGN_SPRITE, 1);
+        return;
+    }
+    u16 tile = TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, DOCK_SIGN_TILES);
+    VDP_setSprite(DOCK_SIGN_SPRITE, hatchPlace(&flight->handover).x, DOCK_SIGN_Y, SPRITE_SIZE(DOCK_SIGN_SIDE_TILES, DOCK_SIGN_SIDE_TILES), tile);
 }
 
 static bool isDropOffDue(const Flight* flight)
@@ -3294,7 +3358,7 @@ static bool isDropOffDue(const Flight* flight)
 
 // Hatches never share the screen, and the last one has to be gone when the platform comes. The
 // music doesn't wait for the short stops after hits and new powers, so there's room for some.
-#define LAST_CALL_TIME (HANDOVER_TIME - 5 * THEME_FRAMES_PER_BAR)
+#define LAST_CALL_TIME (HANDOVER_TIME - 6 * THEME_FRAMES_PER_BAR)
 
 // Three yellow ones only call once, however long you hold on to them.
 static void callHatch(Flight* flight)
@@ -3321,6 +3385,11 @@ static void visitDropOff(Flight* flight)
         if (!isDropOffDue(flight)) return;
         flight->dropOffsReached++;
         openDropOff(flight);
+    }
+    if (flight->warningFramesLeft > 0)
+    {
+        warnAboutDock(flight);
+        return;
     }
     slidePlatform(handover);
     if (flight->isHatchNear)

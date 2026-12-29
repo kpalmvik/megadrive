@@ -55,7 +55,7 @@ The rocks shift: each one has its own speed and direction, and about one in thre
 
 A rock cuts the rope where it hits. The game stops for a moment and shows the rock and everything it takes in white. Then the lost parcels tumble away, still tied together, and the ship sinks back down. If a rock hits the ship, the whole rope is lost, but you fly on. What you lose falls away in about a second. If you're quick, you can catch one or two parcels again before the rest are gone.
 
-Two small docks slide past along the way, always at the edge farthest from you, and some of the rocks are on their way there too. Each dock takes whatever touches its hatch. You can also skip it and keep your rope.
+Two small docks slide past along the way, always at the edge farthest from you, and some of the rocks are on their way there too. A doorbell rings and yellow arrows blink where the next one is coming, early enough that you can always get there. Each dock takes whatever touches its hatch. You can also skip it and keep your rope.
 
 Each parcel you deliver gives points, and each one is worth more than the one before in the same delivery: 100, 200, 300 and so on. So eight at once give 3,600 points, and four twice only 2,000. Your score is in the corner, next to the goal for the level, and turns yellow when you reach it.
 
