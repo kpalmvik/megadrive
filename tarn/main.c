@@ -336,6 +336,24 @@ static void makeWaterSounds(void) {
     PSG_setEnvelope(NOISE, min(min(lapping, rushing), SILENCE));
 }
 
+// The oars knock softly against the boat when they can't go any further, lower at the back than at the front. So you
+// can hear when it's time to turn. The same chip has three plain tones, and a very short one sounds like wood.
+#define WOOD 0
+#define KNOCK_AT_THE_BACK 220 // Hz
+#define KNOCK_AT_THE_FRONT 294
+#define KNOCK_VOLUME 3
+static u16 knockVolume = SILENCE;
+
+static void knock(u16 pitch) {
+    PSG_setFrequency(WOOD, pitch);
+    knockVolume = KNOCK_VOLUME;
+}
+
+static void makeKnocksFade(void) {
+    PSG_setEnvelope(WOOD, knockVolume);
+    knockVolume = min(knockVolume + 2, SILENCE);
+}
+
 // ---- The boat ----
 
 // Positions are in 4096ths of a pixel, and speeds in the same per 300th of a second.
@@ -480,6 +498,7 @@ static void leanBack(void) {
     const u16 before = you.oars;
     you.oars = pullEnded = min(before + leanStep(), FULL_SWEEP);
     if (passes(FULL_SWEEP * 2 / 3, before, you.oars)) playMusicBox(ON_THE_WAY_BACK);
+    if (passes(FULL_SWEEP, before, you.oars)) knock(KNOCK_AT_THE_BACK);
     you.rest = sinceYouRowed = 0;
 }
 
@@ -488,6 +507,7 @@ static void reachForward(void) {
     you.oars = before > step ? before - step : 0;
     if (before == pullEnded && before > FULL_SWEEP / 2) playMusicBox(REACH_BEGINS);
     if (passes(FULL_SWEEP / 3, before, you.oars)) playMusicBox(ON_THE_WAY_FORWARD);
+    if (passes(1, before, you.oars)) knock(KNOCK_AT_THE_FRONT);
 }
 
 static void rowYourBoat(bool leansLeft, bool leansRight) {
@@ -1261,6 +1281,7 @@ int main(bool hard) {
         lightTheLake();
         putOutTheLights();
         makeWaterSounds();
+        makeKnocksFade();
         makeWaves();
         mixSomeColours(5);
         if (isItTimeTo(WORDS_COME)) {

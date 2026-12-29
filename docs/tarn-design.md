@@ -42,6 +42,7 @@ The numbers are in `main.c`, and the tests in `tarn/test/` check most of the rul
 
 - **Left leans forward, right pulls.** The rower sits facing left, so the button, the body and the picture move the same way. No other buttons do anything.
 - **The oars take the time they take.** At first, each half of a stroke takes 1.2 seconds. The oars stay where you leave them.
+- **The oars knock softly** when they can’t go any further, lower at the back than at the front. So you can hear when it’s time to turn.
 - **Only pulling moves the boat,** and you have to lean forward before you can pull again. If you stop, the boat glides for a while and then waits for you.
 - **The boat leads you to a slower pace.** A whole stroke takes 2.4 seconds at first, 3.8 when you have found your pace, and about ten near home, like a slow breath. Both halves are always equally long.
 
