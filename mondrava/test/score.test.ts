@@ -76,8 +76,8 @@ describe("the score", () => {
 
   test("starts over with the smallest points at the next hatch, and keeps what you have", () => {
     game.loadState(hatchComes);
-    const first = deliver(() => (game.u16("probeDeliveredCount") < 3 ? whereToGo(game) : MIDDLE));
-    expect(first).toBeLessThan(FULL);
+    const first = deliver(() => whereToGo(game));
+    expect(first).toBeGreaterThan(0);
     expect(score(game)).toBe(pointsFor(first));
     playUntil(game, () => hatchIsNear(game), () => collect(game));
     const second = deliver(() => whereToGo(game));

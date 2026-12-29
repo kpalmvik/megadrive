@@ -2756,7 +2756,6 @@ static void updateTunnel(Tunnel* tunnel, s16 playerX)
 
 static void setUpTunnel(Tunnel* tunnel, u32 titleFrame, bool isAfterTitle)
 {
-    randomBelow(4);
     memset(tunnel, 0, sizeof(*tunnel));
     tunnel->titleFrame = titleFrame;
     tunnel->settleFramesLeft = isAfterTitle ? BAY_SETTLE_FRAMES : 0;

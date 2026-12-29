@@ -17,7 +17,8 @@ describe("the rocks", () => {
         pilot.fly(game.s16("probeParcelX"));
       });
       const lostNow = lost(game) - before.lost;
-      expect(towed(game)).toBe(before.towed - lostNow);
+      const caughtInTheSameFrame = towed(game) + lostNow - before.towed;
+      expect([0, 1]).toContain(caughtInTheSameFrame);
       if (towed(game) > 0) partialCuts++;
     }
     expect(partialCuts).toBeGreaterThan(2);

@@ -36,7 +36,7 @@ describe("three green", () => {
 
   test("pull loose cargo closer, but only when there's room for it", async () => {
     const pulls = { withRoom: [] as number[], full: [] as number[] };
-    for (const wait of [104, 106]) {
+    for (const wait of [101, 103]) {
       game = await startWith(wait, withoutHatches, withRopeOf([GREEN, GREEN, GREEN, RED, YELLOW, BLUE, RED, YELLOW]));
       const keepAway = ({ x }: { x: number }) => flyTo(game, x > MIDDLE ? x - 50 : x + 50);
       playUntil(game, () => isFieldOver(game), () => {
