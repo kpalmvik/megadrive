@@ -80,3 +80,15 @@ async function wokenBy(stroke: number) {
 test("what you pass at an even pace wakes up without a rest, and sleeps on if you hurry", async () => {
   expect(await Promise.all([wokenBy(2), wokenBy(2.7), wokenBy(1)])).toEqual([1, 1, 0]);
 });
+
+test.each([
+  ["lilies", 250],
+  ["house", 790],
+  ["fireflies", 1420],
+  ["swans", 2390],
+])("the %s wake up without a sound, because all the music comes from your oars", async (_, x) => {
+  const rower = await rowerAt(x);
+  rower.wait(4);
+  expect(awake(rower)).toBe(1);
+  expect(rower.console.u16("probeNotes")).toBe(0);
+});

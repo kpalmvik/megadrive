@@ -286,6 +286,7 @@ Leaning at the jetty to put out one light at a time was considered. It would kee
 The new ending worked: “The ending is great now!” So we went back to what the evening is for, wrote [the goals](#goals) anew and held each part against them.
 
 - **The boat can't move sideways any more.** It was for steering between reeds and for finding still water. Both had been gone since the fifth playtest, and nothing on the lake cared how far out you were. All that was left was a choice, in a game that shouldn't ask for any. Buttons that do nothing no longer count as having found out how to row, either.
+- **What wakes up is only seen.** “The fireflies add some out of tune notes that I'm not sure belong here.” Their notes were from the right chord, but they came every half second whatever the oars did, rang on into the next bar and went an octave above the tune. The lilies did the same, and the house and the swans each struck a chord in the middle of a stroke. All the music comes from the oars now.
 
 ### Trying it on people
 

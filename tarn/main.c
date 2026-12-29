@@ -253,11 +253,6 @@ static void playChord(u16 quieter) {
     playNote(HIGH, bar->chord[1], quieter);
 }
 
-// Whatever wakes up takes its notes from the chord that the oars are on, so it always fits.
-static u16 noteOfTheChord(u16 which) {
-    return bar->chord[which & 1] + 12 * (which >> 1);
-}
-
 static void comeToRest(void) {
     isAtRest = TRUE;
     bar = HOME;
@@ -634,7 +629,8 @@ static void listenToThePad(void) {
 
 // ---- What sleeps by the lake ----
 
-// When you come near at an even pace, or rest your oars there, it wakes up. If you hurry, it sleeps on.
+// When you come near at an even pace, or rest your oars there, it wakes up. If you hurry, it sleeps on. It never
+// makes a sound: all the music comes from your oars.
 typedef enum { LILIES, HOUSE, FIREFLIES, SWANS, PLACES } Place;
 static const s16 places[] = {LILY_POND, HOUSE_BY_THE_WATER, DEER_BY_THE_WATER, SWANS_ON_THE_LAKE};
 #define ONE_BY_ONE SECONDS(0.5)
@@ -648,25 +644,11 @@ static u16 waking; // time left
 static u16 wakingPlace;
 static bool isAwake[PLACES];
 
-static void wakeUp(u16 which) {
-    // Each lily and each firefly has a note.
-    static const u8 rising[IN_A_GROUP] = {0, 1, 2, 3, 2, 3, 4}, dancing[IN_A_GROUP] = {5, 4, 3, 5, 2, 4, 3};
-    static const u8 voices[] = {TUNE, SPARKLE, TUNE_TOO};
-    const u16 before = waking;
-    waking = waking > tick ? waking - tick : 0;
-    const u16 was = divu(WAKING - before, ONE_BY_ONE), now = divu(WAKING - waking, ONE_BY_ONE);
-    if ((which != LILIES && which != FIREFLIES) || now == was || !now || now > IN_A_GROUP) return;
-    playNote(isAtRest ? voices[modu(now, 3)] : SPARKLE, noteOfTheChord((which == LILIES ? rising : dancing)[now - 1]), SOFTLY);
-}
-
 static void beginToWake(u16 which) {
     waking = WAKING;
     wakingPlace = which;
     isAwake[which] = TRUE;
     awake++;
-    if (which != HOUSE && which != SWANS) return;
-    playChord(SOFTLY);
-    playNote(SPARKLE, noteOfTheChord(4), SOFTLY);
 }
 
 static bool isNear(s16 place) {
@@ -678,10 +660,8 @@ static bool areYouCalm(void) {
 }
 
 static void wakeWhatIsNear(void) {
-    if (waking) {
-        wakeUp(wakingPlace);
-        return;
-    }
+    waking -= min(waking, tick);
+    if (waking) return;
     for (u16 which = 0; which < PLACES; which++)
         if (!isAwake[which] && isNear(places[which]) && areYouCalm()) beginToWake(which);
 }
