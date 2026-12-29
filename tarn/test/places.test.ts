@@ -71,14 +71,15 @@ test("they swim at their own pace but never leave their young one, and fall asle
   expect(onTheLake()).toBeGreaterThan(from + 60);
 });
 
-async function wokenBy(stroke: number) {
+async function wokenBy(row: (rower: Rower) => void) {
   const rower = await rowerAt(640);
-  while (rower.x < 880) rower.stroke(right, stroke);
+  while (rower.x < 880) row(rower);
   return awake(rower);
 }
 
-test("what you pass at an even pace wakes up without a rest, and sleeps on if you hurry", async () => {
-  expect(await Promise.all([wokenBy(2), wokenBy(2.7), wokenBy(1)])).toEqual([1, 1, 0]);
+test("what you pass wakes up without a rest if you follow the oars, and sleeps on if you hurry", async () => {
+  expect(await wokenBy((rower) => rower.follow())).toBe(1);
+  expect(await wokenBy((rower) => rower.stroke(right, 1))).toBe(0);
 });
 
 test.each([

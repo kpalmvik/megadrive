@@ -15,12 +15,10 @@
 #define SLOWER_PER_HARMONY SECONDS(0.06)
 #define BITE SECONDS(0.15) // before the blade has a proper grip of the water
 
-// Harmony is what you get for keeping an even pace. It makes the leaning slower, so that the boat leads you
-// to a calmer pace, adds notes, and brings out the stars.
+// Harmony is what you get for following the oars all the way, back and forward. It makes the leaning slower, so that
+// the boat leads you to a calmer pace, adds notes, and brings out the stars.
 #define FULL_HARMONY 12
 #define FIRST_HARMONY 0
-#define SOONEST_BEAT SECONDS(1.5)
-#define LATEST_BEAT SECONDS(12) // the slowest strokes near home take ten
 #define LOOKS_AROUND_FOR SECONDS(8) // which isn't a mistake, so harmony stays that long
 #define FADES_EVERY SECONDS(3)
 
@@ -278,9 +276,9 @@ static const Bar *whereToBegin(u16 strokesLeft) {
     return &song[BARS - clamp(strokesLeft, 2, BARS / 2)];
 }
 
-static void nextBar(bool wasFullStroke, u16 strokesLeft) {
+static void nextBar(bool wasWholeStroke, u16 strokesLeft) {
     if (isAtRest) bar = whereToBegin(strokesLeft);
-    else if (wasFullStroke) bar = bar == HOME ? whereToBegin(strokesLeft) : bar + 1;
+    else if (wasWholeStroke) bar = bar == HOME ? whereToBegin(strokesLeft) : bar + 1;
     isAtRest = FALSE;
 }
 
@@ -433,22 +431,7 @@ static void addSwirl(void) {
 static u16 sinceYouRowed;
 static bool isAlone = TRUE; // nobody has rowed for so long that the lake goes dark
 
-// An even pace is one stroke that takes about as long as the last one. It doesn't matter which pace it is.
-static void listenForAnEvenPace(u16 time, bool wasFull) {
-    static u16 lastTime;
-    if (!wasFull) {
-        harmony = harmony > 2 ? harmony - 2 : 0;
-        lastTime = 0;
-        return;
-    }
-    if (time < SOONEST_BEAT || time > LATEST_BEAT) return;
-    if (!lastTime) harmony = max(harmony, 1);
-    else if (abs((s16)(time - lastTime)) < time / 5) harmony = min(harmony + 1, FULL_HARMONY);
-    lastTime = time;
-}
-
 static u16 pullTime;
-static u16 leanedFor; // during the whole stroke, even if you let go in between
 static u16 pullEnded; // where the oars were
 
 static u16 leanStep(void) {
@@ -467,18 +450,19 @@ static u16 strokesLeft(void) {
     return divu(MOORING - beganAt, max(gained, 4));
 }
 
+// The tune and the harmony only go on when you have followed the oars. If you turn too early, you hear the same bar
+// again, but nothing is taken away.
+#define ALMOST_AT_THE_BACK (FULL_SWEEP * 7 / 8)
+#define ALMOST_AT_THE_FRONT (FULL_SWEEP / 8)
+
 static void beginStroke(void) {
-    static u16 lastBegan;
-    static u16 strokes;
-    const u16 now = vtimer;
-    const bool wasFull = leanedFor > QUICKEST_LEAN / 2; // the time counts, not how far such slow oars got
-    leanedFor = 0;
-    if (strokes) listenForAnEvenPace(min(now - lastBegan, 1000) * tick, wasFull || strokes == 1);
-    strokes = min(strokes + 1, 2);
-    lastBegan = now;
+    static bool hasBegunBefore;
+    const bool wasWhole = hasBegunBefore && pullEnded >= ALMOST_AT_THE_BACK && you.oars <= ALMOST_AT_THE_FRONT;
+    hasBegunBefore = TRUE;
+    if (wasWhole) harmony = min(harmony + 1, FULL_HARMONY);
     isAlone = FALSE;
     addSwirl();
-    nextBar(wasFull, strokesLeft());
+    nextBar(wasWhole, strokesLeft());
     playMusicBox(PULL_BEGINS);
     splash(9);
     rippleReach = 0;
@@ -494,7 +478,6 @@ static void leanBack(void) {
     const u16 grip = pullTime >= BITE ? 256 : divu((u32)pullTime << 8, BITE);
     yourSpeed += times((PULLING_FORCE - (sleepiness >> 3)) * tick, grip) >> 8;
     pullTime += tick;
-    leanedFor += tick;
     const u16 before = you.oars;
     you.oars = pullEnded = min(before + leanStep(), FULL_SWEEP);
     if (passes(FULL_SWEEP * 2 / 3, before, you.oars)) playMusicBox(ON_THE_WAY_BACK);

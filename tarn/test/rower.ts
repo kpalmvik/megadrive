@@ -2,6 +2,8 @@ import { type Buttons, Console } from "./console.ts";
 
 export const right = { right: true };
 export const left = { left: true };
+const READY = 0;
+const FINISH = 256;
 
 /** Someone in the boat, who counts in seconds whatever the console's speed. */
 export class Rower {
@@ -33,6 +35,17 @@ export class Rower {
     this.console.play(lean, buttons);
     this.console.play(lean, { ...buttons, right: false, left: true });
     this.console.play(frames - lean * 2);
+  }
+
+  /** One stroke that follows the oars all the way, back and forward, and turns when they have arrived. */
+  follow() {
+    this.reachForTheFirstStroke();
+    this.leanUntil(right, FINISH);
+    this.leanUntil(left, READY);
+  }
+
+  private leanUntil(buttons: Buttons, there: number) {
+    while (this.console.u16("probeOars") !== there && !this.isHome) this.console.play(1, buttons);
   }
 
   get x() {

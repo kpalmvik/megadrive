@@ -16,11 +16,9 @@ const MOON = 30;
 const HOME_NOTE = 62;
 const LINES = 224;
 let game: Awaited<ReturnType<typeof buildRom>>;
-let furtherOut: typeof game;
 
 beforeAll(async () => {
   game = await buildRom((source) => source.replace("#define START_X 42", `#define START_X ${CLOSE_TO_HOME}`).replace("#define FIRST_HARMONY 0", "#define FIRST_HARMONY 12"));
-  furtherOut = await buildRom((source) => source.replace("#define START_X 42", `#define START_X ${MOORING - 770}`));
 });
 
 const rowerCloseToHome = async () => new Rower(await Console.switchOn(game));
@@ -141,13 +139,14 @@ test("the dark falls while you row the last strokes, but the cabin stays lit", a
 
 const [SECOND_HALF, ALMOST_HOME, LAST_BAR] = [4, 6, 7];
 
-test.each([1.9, 2.3, 2.8, 3.3])("the tune never stops in the middle of a sentence, at %f seconds per stroke", async (pace) => {
+test.each([2200, 2280, 2360, 2440])("the tune never stops in the middle of a sentence, from %i pixels away", async (away) => {
+  const furtherOut = await buildRom((source) => source.replace("#define START_X 42", `#define START_X ${MOORING - away}`).replace("#define FIRST_HARMONY 0", "#define FIRST_HARMONY 12"));
   const rower = new Rower(await Console.switchOn(furtherOut));
   const bar = () => rower.console.u16("probeBar");
   const [whileRowing, afterwards] = [[] as number[], [] as number[]];
   const hear = (bars: number[]) => bars.at(-1) !== bar() && bars.push(bar());
   for (let i = 0; i < 100 && !rower.isHome; i++) {
-    rower.stroke(right, pace);
+    rower.follow();
     if (!rower.isHome) hear(whileRowing);
   }
   rower.wait(0.1);

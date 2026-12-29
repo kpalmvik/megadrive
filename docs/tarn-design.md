@@ -50,8 +50,8 @@ The numbers are in `main.c`, and the tests in `tarn/test/` check most of the rul
 
 Harmony is the game’s word for how well you have found your pace. It goes from 0 to 12 and is never shown as a number. It decides how much light, how many stars and how many voices you get.
 
-- **A stroke counts if it takes about as long as the last one,** within a fifth, and at least 1.5 seconds. It doesn’t matter which pace that is.
-- **Uneven strokes give nothing, but take nothing away.** So in practice it’s enough not to hurry. A simulated rower with quite uneven strokes reached full harmony in about a minute.
+- **The oars keep the pace.** A stroke counts when they have gone almost all the way, back and forward. So there is a right pace, and you find it by listening for the knocks.
+- **Turning too early gives nothing, but takes nothing away.** You hear the same bar of the tune again.
 - **Looking around is free** for eight seconds. After that, harmony fades slowly.
 - **What sleeps wakes up** when you pass with a little harmony, or when you rest beside it.
 
@@ -59,8 +59,8 @@ Harmony is the game’s word for how well you have found your pace. It goes from
 
 Hurrying works, only worse. This is on purpose.
 
-- Very short strokes take harmony away. The lake stays dark, nothing wakes up, and the boat moves at about two thirds of the speed.
-- The tune doesn’t rush along with you. A hurried little stroke repeats the first notes of the bar, and the tune only goes on after a longer one.
+- If you hurry from the start, the lake stays dark, nothing wakes up, and the boat moves at about two thirds of the speed.
+- The tune doesn’t rush along with you. The next bar only comes when you have followed the oars all the way.
 
 ### Music
 
@@ -98,6 +98,7 @@ Kristofer has played it thirteen times. This is what those playtests taught us.
 ### Nothing should interrupt
 
 - **Light that follows each stroke flashes.** The picture’s brightness jumped by up to 7% of full white. Now the largest step is about 1.5%.
+- **The pace needs something to hold on to.** For a while any even pace counted, and nothing told anyone when to turn. You could row very fast and still hear the whole tune, up to six times too quickly.
 - **Notes that don’t come from the oars sound out of tune,** even when they are in the right chord.
 - **Notes that can’t clash aren’t a tune.** The first music picked its notes from one scale where nothing could be wrong, so nothing led anywhere. “A bit atonal and experimental.”
 - **Moving sideways was a choice without a purpose,** so it’s gone.

@@ -17,11 +17,10 @@ async function listener() {
   const rower = new Rower(await Console.switchOn(game));
   rower.reachForTheFirstStroke();
   const ear = new Ear(rower.console);
-  /** Pulls, reaches forward again, and returns what the beginning of the pull sounded like. */
+  /** Follows the oars all the way, and returns what the beginning of the pull sounded like. */
   const stroke = () => {
     const heard = ear.listen(0.6, right);
-    ear.listen(LEAN - 0.6, right);
-    ear.listen(LEAN, left);
+    rower.follow();
     return heard;
   };
   return { rower, ear, stroke };

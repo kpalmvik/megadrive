@@ -88,15 +88,21 @@ test("when you keep an even pace, harmony grows, and the boat leads you to a slo
   expect(Math.max(...changes)).toBeLessThan(0.25);
 });
 
-test("an uneven pace gives no harmony, but takes none away", async () => {
+test("turning before the oars have gone all the way gives no harmony, but takes none away", async () => {
   const rower = await newRower();
   for (let i = 0; i < 5; i++) rowWithTheOars(rower);
   const before = harmony(rower);
-  for (const rest of [2.5, 0, 3, 0.3, 2.8]) {
-    rowWithTheOars(rower);
-    rower.wait(rest);
+  expect(before).toBeGreaterThan(2);
+  for (const enough of [0.7, 0.5, 0.2, 0.7, 0.5]) {
+    secondsUntil(rower, right, () => oars(rower) >= FINISH * enough);
+    reach(rower);
   }
-  expect(Math.abs(harmony(rower) - before)).toBeLessThanOrEqual(1);
+  for (let i = 0; i < 5; i++) {
+    pull(rower);
+    secondsUntil(rower, left, () => oars(rower) <= FINISH * 0.4);
+  }
+  expect(harmony(rower) - before).toBeLessThanOrEqual(1);
+  expect(harmony(rower)).toBeGreaterThanOrEqual(before);
 });
 
 test("harmony outlasts a look around, and fades slowly after that", async () => {
