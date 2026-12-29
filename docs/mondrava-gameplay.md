@@ -79,7 +79,7 @@ If it's still too easy to sit still, change `rockGap` in `flightPlans`. At 6 ins
 *New.* A hatch slides past every 20 seconds or so. Each time you choose: hand over what you have, or go for a longer rope and risk it all.
 
 - Parcels keep coming, because you keep handing them over.
-- A cut isn't the end. The loose parcels drift away slowly enough that you have a couple of seconds to swing back and catch them.
+- A cut isn't the end. If you're quick, you can catch a parcel or two before they're gone.
 
 **The hatches are built on the first flight, and passed.** The owner thinks they're great, but the first ones, about three times as large, were way too big. It isn't too much to watch. Each one had an order of its own, but that didn't matter in the slightest: the owner dropped off whatever was on the rope. That makes it a game of hoarding, like Sonic's rings, not of finding the right key for the right door. So the orders are gone from this flight. How the hatches work:
 
@@ -89,13 +89,17 @@ If it's still too easy to sit still, change `rockGap` in `flightPlans`. At 6 ins
 
 A simulated pilot who dodges rocks on the way got about 70% of its parcels into the hatches and was hit 0-2 times per flight. One who flies straight there lost most of its cargo first, with one or two hits per visit. When half of the rocks went for the hatch, that failed almost every time. `ROCKS_PER_ROCK_TO_HATCH` sets how many do.
 
-**Saving loose cargo is built too,** on the same flight. What a rock cuts off pops up and aside, and then drifts down. After half a second, the ship and the end of the rope can catch it again, one parcel at a time.
+**Saving loose cargo is built too,** but it has been too hard, too easy and then changed again on 29 December 2026. What a rock cuts off is shoved aside and falls out of sight in about a second. After half a second, the ship and the end of the rope can catch it again, one parcel at a time. *Not playtested.*
 
-The first version was hard, and measuring showed why. The simulated pilot reacted at once and saved about 60%. One who dodges rocks, but needs 0.7 seconds to react, only saved 37%. The rope is mostly cut close to the bottom of the screen, so the cargo was gone by then. Some of it also left by the sides, where the ship can't follow. Now it pops up first and bounces softly off the sides, and it can be caught from a little further away. In two rounds over nine different flights, that pilot saved 80% and 89%, and one who sat still 17% and 15%.
+| Saved of what was cut off, 16 cuts, simulated pilots | Before | Now |
+|---|---|---|
+| Goes after it within a quarter of a second | 92% | 50% |
+| Goes after it within 0.7 seconds | 94% | 15% |
+| Never moves | 10% | 8% |
 
-**A full rope can't save anything, so loose cargo bounces off it.** Before, it just slipped past, and nothing showed why. In six flights, that was the most common reason for losing a parcel that the ship had been above: 24 of 54. The whole rope bounces it, since a full rope hangs so far down that the cargo rarely gets as high as the ship. If you stay under it, you can keep it in the air for as long as you like. If you sit still, it's gone in 2-4 seconds. Not playtested yet.
+The earlier version popped up before it fell, to give people time to react. With that, hitting a rock on purpose was a free way to reshuffle the rope. Four parcels come loose in an average cut, so now you save about two if you're quick. If that's too hard, lower `DRIFT_PUSH`. If too much comes back by itself, raise `SHOVE_SPEED`.
 
-If saving is too easy, lower `POP_SPEED`. If too much comes back by itself, raise `SHOVE_SPEED`.
+**A full rope can't save anything,** so the parcel that a ninth one pushes out is gone. It used to bounce off the rope, and you could keep it in the air, take a new power and catch it again.
 
 ### Powers
 
@@ -107,7 +111,7 @@ If saving is too easy, lower `POP_SPEED`. If too much comes back by itself, rais
 
 - **Blue is a shield** around the ship. Rocks crack against it into two splinters that fly out sideways. It never wears out, but it doesn't protect the rope, and the splinters can cut it.
 - **Red is fire** around the rope. Rocks bounce off it. It burns from the ship to the last of the red ones, so what you catch after that hangs unprotected. It doesn't protect the ship.
-- **Green is a magnet.** Falling parcels and loose cargo within 96 pixels are pulled towards you, but stop about a ship's width away, so you have to steer the last bit yourself. Loose cargo is only pulled when there's room for it. Otherwise it bounced off the full rope and was pulled back, until up to eleven parcels hung in the air and the game slowed down.
+- **Green is a magnet.** Falling parcels and loose cargo within 96 pixels are pulled towards you, but stop about a ship's width away, so you have to steer the last bit yourself. Loose cargo is only pulled when there's room for it.
 - **Yellow calls a hatch.** A dock comes at the edge farthest from you when you catch the third one, or as soon as another dock has passed. The hatch takes the yellow ones too, so they're usually used up. Three yellow only call once, however long you hold on to them. There's room for three calls per flight on the delivery note, and none towards the end, when the platform is on its way. At first, a blinking A in the corner told you to press a button. The owner saw it in time, but it stuck out.
 
 **Three in a row have to be likely enough to go for.** If every colour is random, only 28% of full ropes have three alike in a row. So one parcel in three matches the end of the rope, and the others are random. A simulated pilot who goes for what matches then gets about three powers per flight. `PARCELS_PER_MATCH` sets how many match. It's the first thing to change if powers are too rare or too common.
@@ -216,10 +220,10 @@ The owner played them on 29 December 2026. [What we do about it](#four-worlds) w
 
 *New.* Decided on 29 December 2026.
 
-- **A cut hurts.** What comes loose no longer bounces up but falls away faster, so you can save one or two parcels if you're quick. The rest are gone. The owner chose this over dented parcels, which are worth less, and over a streak that a cut breaks.
+- **A cut hurts.** *Built.* What comes loose no longer bounces up but falls away faster, so you can save one or two parcels if you're quick. The rest are gone. The owner chose this over dented parcels, which are worth less, and over a streak that a cut breaks.
 - **Docks give a warning.** A light blinks at the edge where the dock is coming, early enough that you always have time to get there. We stop trying to make you wait for a longer rope. Delivering as soon as possible is the game, and getting there in time is the exciting part.
 - **The goal is painted on the hangar floor,** in big letters, and the launch rips it apart.
-- **Customs is gone.**
+- **Customs is gone.** *Built.*
 - **Seven levels, four worlds:** space, two new ones with two levels each, and Mondrava's own warehouse as the last level. The rules stay the same everywhere, but each world has its own picture, obstacles and tune, and **does something new to the rope.**
 - **The first new world is a city at night.** Streets seen from above, with cars instead of rocks. They keep to their lanes, some come from behind, and the music is funky. One world is finished and played before the next one is started.
 - **The ending is the pile, a job title and the next shift.** You get an absurd title based on what you lost, and then the journey starts again, harder, with your best score to beat.
@@ -254,7 +258,7 @@ Next, on a single flight, with the journey, customs, music and ending left alone
 
 Next, still on the first flight:
 
-11. **Better powers.** Mostly passed on 28 December 2026: the owner thinks someone new might understand them. The parcel that a ninth one pushes out bounces up, so you can lose it, take a new power and catch it again. That takes skill, so it stays. The oldest parcel gives way on a full rope. Getting a power is as clear as getting cut. The third yellow one calls the hatch by itself. *Someone new can tell which power they have, and why.*
+11. **Better powers.** Mostly passed on 28 December 2026: the owner thinks someone new might understand them. The parcel that a ninth one pushes out bounces up, so you can lose it, take a new power and catch it again. It stayed for a day, and then turned out to make the game too easy. The oldest parcel gives way on a full rope. Getting a power is as clear as getting cut. The third yellow one calls the hatch by itself. *Someone new can tell which power they have, and why.*
 12. **Score,** where each parcel in a delivery is worth more than the one before. Half passed on 28 December 2026: delivering means something, but there was never a reason to wait. *You wait for a longer rope, and regret it now and then.*
 13. **Levels with a goal,** and no delivery note. Mostly passed on 29 December 2026: "We are really getting somewhere now!" But [the levels are too alike and too easy](#what-the-playtest-of-the-levels-showed). *You want another go when you miss, and full ropes feel precious later on.*
 

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { rocksInField } from "./pilot.ts";
-import { BLUE, collect, GREEN, hasPower, isFieldOver, playUntil, powerEnd, RED, startWith, sweep, towed, withoutHatches, withRopeOf, YELLOW } from "./play.ts";
+import { BLUE, collect, GREEN, hasPower, isFieldOver, playUntil, powerEnd, RED, startWith, sweep, towed, withManyRocks, withoutHatches, withRopeOf, YELLOW } from "./play.ts";
 
 const SHIP_REACH = 12;
 
@@ -29,10 +29,10 @@ describe("three blue", () => {
 describe("three red", () => {
   async function sweepOnFire(wait: number, kinds: number[]) {
     const kept: { count: number; burning: number }[] = [];
-    const game = await startWith(wait, withoutHatches, withRopeOf(kinds));
+    const game = await startWith(wait, withoutHatches, withManyRocks, withRopeOf(kinds));
     playUntil(game, () => isFieldOver(game), () => {
       const [burning, hits] = [powerEnd(game, RED), game.u16("probeHitCount")];
-      if (burning > 0) sweep(game);
+      if (burning > 0 && towed(game) > burning + 1) sweep(game);
       else collect(game);
       if (burning > 0 && game.u16("probeHitCount") > hits) kept.push({ count: towed(game), burning });
     });

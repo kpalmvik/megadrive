@@ -8,7 +8,8 @@ const FIRST_FLIGHT = 0;
 const CUTS_PER_FLIGHT = 4;
 const FRAMES_TO_SAVE = 300;
 const [SCREEN_WIDTH, PARCEL_SIZE] = [320, 8];
-const FRAMES_TO_REACT = 40;
+const QUICK = 15;
+const NORMAL = 40;
 
 type Cut = { game: Console; state: Uint8Array; lost: number };
 
@@ -50,22 +51,23 @@ describe("cargo that came loose", () => {
     const distance = ({ x, y }: { x: number; y: number }) => Math.hypot(x - shipX, y - shipY);
     return looseParcels(game).sort((a, b) => distance(a) - distance(b))[0]?.x ?? shipX;
   };
-  function chaseAfterReacting() {
+  function chaseAfter(framesToReact: number) {
     let pilot: Pilot | undefined;
     return (game: Console, frame: number) => {
-      if (frame < FRAMES_TO_REACT) return game.play(1);
+      if (frame < framesToReact) return game.play(1);
       pilot ??= new Pilot(game, { protectsRope: true });
       pilot.fly(closestLooseParcel(game));
     };
   }
 
-  test("can be saved if you go after it, but not by sitting still", () => {
+  test("is mostly gone, but you can save some of it if you're quick", () => {
     const lostInAll = total(cuts.map((cut) => cut.lost));
-    const byChasing = total(cuts.map((cut) => savedAfter(cut, chaseAfterReacting())));
-    const bySitting = total(cuts.map((cut) => savedAfter(cut, sitStill)));
-    expect(byChasing).toBeGreaterThan(lostInAll * 0.7);
-    expect(byChasing).toBeLessThanOrEqual(lostInAll);
-    expect(bySitting).toBeLessThan(lostInAll * 0.25);
+    const shareSavedBy = (playFrame: () => (game: Console, frame: number) => void) => total(cuts.map((cut) => savedAfter(cut, playFrame()))) / lostInAll;
+    const quickly = shareSavedBy(() => chaseAfter(QUICK));
+    expect(quickly).toBeGreaterThan(0.3);
+    expect(quickly).toBeLessThan(0.75);
+    expect(shareSavedBy(() => chaseAfter(NORMAL))).toBeLessThan(0.4);
+    expect(shareSavedBy(() => sitStill)).toBeLessThan(0.2);
   });
 
   test("never leaves by the sides, where the ship can't follow", () => {
@@ -83,12 +85,12 @@ describe("cargo that came loose", () => {
   });
 
   test("is back on the rope when it's saved, and no longer loose", () => {
-    const cut = cuts.find((candidate) => savedAfter(candidate, chaseAfterReacting()) > 0)!;
+    const cut = cuts.find((candidate) => savedAfter(candidate, chaseAfter(QUICK)) > 0)!;
     const { game } = cut;
     game.loadState(cut.state);
     const savedBefore = game.u16("probeSavedCount");
     let before = { towed: 0, loose: 0 };
-    const playFrame = chaseAfterReacting();
+    const playFrame = chaseAfter(QUICK);
     let frame = 0;
     playUntil(game, () => game.u16("probeSavedCount") > savedBefore, () => {
       before = { towed: towed(game), loose: looseParcels(game).length };

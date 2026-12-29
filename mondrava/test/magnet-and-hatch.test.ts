@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, test } from "vitest";
 import type { Console } from "./console.ts";
+import { Pilot } from "./pilot.ts";
 import { BLUE, CLIMAX_STARTS, collect, fallingParcels, flyTo, FULL, GREEN, hasPower, hatchIsNear, isFieldOver, LEFT, looseParcels, lost, MIDDLE, playUntil, RED, RIGHT, startWith, towed, whereToCollect, whereToGo, withManyCalledHatches, withoutHatches, withoutRocks, withRopeOf, YELLOW } from "./play.ts";
 
 const SHIP_WIDTH = 16;
@@ -36,14 +37,15 @@ describe("three green", () => {
 
   test("pull loose cargo closer, but only when there's room for it", async () => {
     const pulls = { withRoom: [] as number[], full: [] as number[] };
-    for (const wait of [101, 103]) {
-      game = await startWith(wait, withoutHatches, withRopeOf([GREEN, GREEN, GREEN, RED, YELLOW, BLUE, RED, YELLOW]));
+    for (const { wait, edits } of [{ wait: 105, edits: [] }, { wait: 103, edits: [withoutRocks] }]) {
+      game = await startWith(wait, ...edits, withoutHatches, withRopeOf([GREEN, GREEN, GREEN, RED, YELLOW, BLUE, RED, YELLOW]));
+      const pilot = new Pilot(game, { protectsRope: false });
       const keepAway = ({ x }: { x: number }) => flyTo(game, x > MIDDLE ? x - 50 : x + 50);
       playUntil(game, () => isFieldOver(game), () => {
         const before = looseParcels(game);
         const [wasPulling, wasFull, lostBefore, frame] = [hasPower(game, GREEN), towed(game) === FULL, lost(game), game.u32("probeFrame")];
         if (wasPulling && before.length > 0) keepAway(before[0]);
-        else collect(game);
+        else pilot.fly(whereToCollect(game));
         const now = looseParcels(game);
         const isSamePlace = game.u32("probeFrame") > frame && lost(game) === lostBefore && now.length === before.length;
         if (!wasPulling || !hasPower(game, GREEN) || wasFull !== (towed(game) === FULL) || !isSamePlace) return;

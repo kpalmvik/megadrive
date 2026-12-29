@@ -18,6 +18,8 @@ function change(source: string, from: RegExp, to: string) {
 
 export const withoutRocks = (source: string) => change(source, /flight->falling, flight->musicTime, &goals/, "flight->falling, NO_MORE_ROCKS, &goals");
 
+export const withManyRocks = (source: string) => change(source, /\.rockGap = \d+/g, ".rockGap = 6");
+
 export const withFewParcels = (source: string) => change(source, /\.parcelInterval = \d+/g, ".parcelInterval = 150");
 
 export const withoutPowers = (source: string) =>

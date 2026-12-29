@@ -1015,11 +1015,6 @@ static void playDeliverySound(void)
     XGM2_playPCM((const u8*) sfx_deliver, sizeof(sfx_deliver), DELIVERY_CHANNEL);
 }
 
-static void playBumpSound(void)
-{
-    XGM2_playPCM((const u8*) sfx_dump, sizeof(sfx_dump), CATCH_CHANNEL);
-}
-
 static void playPowerSound(void)
 {
     XGM2_playPCM((const u8*) sfx_power, sizeof(sfx_power), POWER_CHANNEL);
@@ -1824,15 +1819,14 @@ typedef struct
     bool isTiedToPrevious[LOST_MAX];
     u16 count;
     u16 framesUntilCatch;
-    u16 firstToBounce;
 } LostCargo;
 
-// Lost cargo drifts away slower than the ship sinks back, so the ship catches up with it. The wait shows that something was lost before you can have it back.
-#define DRIFT_PUSH FIX32(0.0125)
+// Lost cargo is out of sight after about a second. The wait shows that something was lost before
+// you can have it back, and then there's just time to catch one or two, if you're quick.
+#define DRIFT_PUSH FIX32(0.03)
 #define FRAMES_BEFORE_SAVING 30
 #define FRAMES_BETWEEN_SAVES 4
 #define EXTRA_REACH_WHEN_SAVING 4
-#define BUMP_REACH 12
 
 static void removeLost(LostCargo* lost, u16 number)
 {
@@ -1846,12 +1840,9 @@ static void removeLost(LostCargo* lost, u16 number)
 }
 
 // The knock goes to whatever was hit. All that came loose is also shoved aside as a whole.
-// Otherwise the ship sinks right into it, and half of it comes back by itself. It pops up
-// before it falls, because a rope is mostly cut close to the bottom of the screen, and
-// without the detour the cargo is gone before anyone has had time to react.
+// Otherwise the ship sinks right into it, and half of it comes back by itself.
 #define KNOCK_SPEED FIX32(2.5)
 #define SHOVE_SPEED FIX32(1.5)
-#define POP_SPEED FIX32(1.5)
 
 static void loseParcel(LostCargo* lost, const TowedParcel* parcel, bool isTiedToPrevious, fix32 knockSpeed)
 {
@@ -1860,7 +1851,6 @@ static void loseParcel(LostCargo* lost, const TowedParcel* parcel, bool isTiedTo
     *loose = *parcel;
     loose->slideFramesLeft = 0;
     loose->speedX += knockSpeed > 0 ? SHOVE_SPEED : -SHOVE_SPEED;
-    loose->speedY -= POP_SPEED;
     lost->isTiedToPrevious[lost->count] = isTiedToPrevious;
     lost->count++;
     lost->framesUntilCatch = FRAMES_BEFORE_SAVING;
@@ -1927,35 +1917,13 @@ static void moveLostCargo(LostCargo* lost)
     if (!isAnyVisible) lost->count = 0;
 }
 
-// Only when there's room for it. With a full rope it would bounce off and be pulled back, over and
-// over, until the air was full of it.
+// Only when there's room for it.
 static void attractLostCargo(LostCargo* lost, s16 shipX)
 {
     for (u16 i = 0; i < lost->count; i++) lost->parcels[i].x += FIX32(magnetPull(nearestPixel(&lost->parcels[i]).x, shipX));
 }
 
-// A full rope can't take anything back, or it would knock off one parcel after another. So the
-// cargo bounces, and you can keep it in the air until there's room. The whole rope counts here:
-// it hangs so far down that most of the cargo never gets as high as the ship. That's up to
-// 108 pairs to compare, so every other parcel has to wait for the next frame.
-static void bounceLostCargo(LostCargo* lost, const Rope* rope, Vect2D_s16 ship)
-{
-    Vect2D_s16 places[1 + TOWED_MAX] = { ship };
-    for (u16 i = 0; i < rope->count; i++) places[i + 1] = nearestPixel(&rope->parcels[i]);
-    lost->firstToBounce = 1 - lost->firstToBounce;
-    for (u16 i = lost->firstToBounce; i < lost->count; i += 2)
-    {
-        TowedParcel* parcel = &lost->parcels[i];
-        if (parcel->kind == NO_PARCEL || parcel->speedY <= 0) continue;
-        Vect2D_s16 place = nearestPixel(parcel);
-        u16 touched = 0;
-        while (touched <= rope->count && !isWithinReach(places[touched], place.x, place.y, BUMP_REACH)) touched++;
-        if (touched > rope->count) continue;
-        parcel->speedY = -POP_SPEED;
-        playBumpSound();
-    }
-}
-
+// A full rope can't take anything back, or it would knock off one parcel after another.
 static void saveLostCargo(LostCargo* lost, Rope* rope, Vect2D_s16 ship)
 {
     if (lost->count == 0) return;
@@ -1964,11 +1932,7 @@ static void saveLostCargo(LostCargo* lost, Rope* rope, Vect2D_s16 ship)
         lost->framesUntilCatch--;
         return;
     }
-    if (rope->count == TOWED_MAX)
-    {
-        bounceLostCargo(lost, rope, ship);
-        return;
-    }
+    if (rope->count == TOWED_MAX) return;
     for (u16 i = 0; i < lost->count; i++)
     {
         u16 kind = lost->parcels[i].kind;

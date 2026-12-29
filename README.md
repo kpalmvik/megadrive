@@ -53,7 +53,7 @@ Take whatever you can get, and hang on to it. Parcels get scarcer from level to 
 
 The rocks shift: each one has its own speed and direction, and about one in three heads for where you were when it appeared. A rock never turns, so you can see where it's going. They get closer together from one flight to the next. On every flight, they thin out when the music calms down and close in when it rises.
 
-A rock cuts the rope where it hits. The game stops for a moment and shows the rock and everything it takes in white. Then the lost parcels tumble away, still tied together, and the ship sinks back down. If a rock hits the ship, the whole rope is lost, but you fly on. What you lose pops up and aside before it falls, so you have a couple of seconds to go after it and catch it again. If your rope is full, it bounces off instead, and you can keep it in the air until there's room.
+A rock cuts the rope where it hits. The game stops for a moment and shows the rock and everything it takes in white. Then the lost parcels tumble away, still tied together, and the ship sinks back down. If a rock hits the ship, the whole rope is lost, but you fly on. What you lose falls away in about a second. If you're quick, you can catch one or two parcels again before the rest are gone.
 
 Two small docks slide past along the way, always at the edge farthest from you, and some of the rocks are on their way there too. Each dock takes whatever touches its hatch. You can also skip it and keep your rope.
 

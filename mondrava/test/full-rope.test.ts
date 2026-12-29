@@ -4,9 +4,9 @@ import { Console } from "./console.ts";
 import { looseParcels, playUntil, steer, towed, whereToCollect, withoutHatches, withoutPowers, withoutRocks } from "./play.ts";
 
 const FULL = 8;
-const FRAMES_IN_THE_AIR = 500;
+const FRAMES_UNTIL_GONE = 150;
 
-describe("loose cargo, when the rope is full", () => {
+describe("the parcel that a ninth one pushes out", () => {
   let game: Console;
   let justKnockedOff: Uint8Array;
   beforeAll(async () => {
@@ -18,33 +18,20 @@ describe("loose cargo, when the rope is full", () => {
     justKnockedOff = game.saveState();
   });
 
-  function followFirstParcel(goal: (parcelX: number) => number) {
-    game.loadState(justKnockedOff);
-    let [frames, bounces, wasRising] = [0, 0, true];
-    let [last] = looseParcels(game);
-    while (frames < FRAMES_IN_THE_AIR) {
-      game.play(1, steer(game.s16("probePlayerX"), goal(last.x)));
-      const next = looseParcels(game).find(({ x, y }) => Math.hypot(x - last.x, y - last.y) < 6);
-      if (!next) break;
-      const isRising = next.y < last.y;
-      if (isRising && !wasRising) bounces++;
-      wasRising = isRising;
-      last = next;
-      frames++;
-    }
-    return { frames, bounces };
-  }
+  const loose = () => looseParcels(game).length;
 
-  test("bounces back up when you fly under it, and isn't tied on", () => {
-    const { frames, bounces } = followFirstParcel((parcelX) => parcelX);
-    expect(bounces).toBeGreaterThan(1);
-    expect(frames).toBe(FRAMES_IN_THE_AIR);
+  test.each([
+    { how: "fly under it", offset: 0 },
+    { how: "get out of its way", offset: 100 },
+  ])("falls past the full rope and is gone, even if you $how", ({ offset }) => {
+    game.loadState(justKnockedOff);
+    let x = looseParcels(game)[0].x;
+    for (let frame = 0; frame < FRAMES_UNTIL_GONE && loose() > 0; frame++) {
+      x = looseParcels(game)[0].x;
+      game.play(1, steer(game.s16("probePlayerX"), x > 160 ? x - offset : x + offset));
+    }
+    expect(loose()).toBe(0);
     expect(game.u16("probeSavedCount")).toBe(0);
     expect(towed(game)).toBe(FULL);
-  });
-
-  test("is gone if you let it fall", () => {
-    const { frames } = followFirstParcel((parcelX) => (parcelX > 160 ? 40 : 280));
-    expect(frames).toBeLessThan(FRAMES_IN_THE_AIR);
   });
 });
