@@ -1147,14 +1147,14 @@ static u16 themePart(u16 musicTime)
 // XGM2_play only leaves a message for the Z80. Until the Z80 has read it, its clock
 // still shows how long the title music has played.
 #define CLOCK_JUST_STARTED 4
+static u16 nextSongVersion;
 static void startSong(u16 song)
 {
-    static u16 version;
     u32 titleTime = XGM2_getElapsed();
-    XGM2_play(songs[song].versions[version]);
+    XGM2_play(songs[song].versions[nextSongVersion]);
     probeSong = song;
-    probeSongVersion = version;
-    version = (version + 1) % SONG_VERSIONS;
+    probeSongVersion = nextSongVersion;
+    nextSongVersion = (nextSongVersion + 1) % SONG_VERSIONS;
     while (XGM2_getElapsed() >= titleTime && XGM2_getElapsed() > CLOCK_JUST_STARTED) SYS_doVBlankProcess();
 }
 
@@ -3653,6 +3653,9 @@ static void goOnJourney(Stars* stars)
     static Pile pile;
     memset(&pile, 0, sizeof(pile));
     u32 titleFrame = showTitleScreen(stars);
+    // Memory starts out the same every time the console is switched on, but nobody presses Start
+    // on the same frame.
+    nextSongVersion = titleFrame % SONG_VERSIONS;
     bool isAfterTitle = TRUE;
     for (u16 number = 0; number < JOURNEY_FLIGHTS;)
     {
