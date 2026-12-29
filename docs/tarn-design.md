@@ -53,7 +53,7 @@ So Tarn makes no health claims. It promises an experience, not a treatment.
 
 ## How it plays
 
-Hold right to lean back and pull the oars, and hold left to lean forward for the next stroke. Up and down let the boat drift sideways, without a stroke and without disturbing the water. There are no other controls.
+Hold right to lean back and pull the oars, and hold left to lean forward for the next stroke. There are no other controls.
 
 A stroke moves you forward, sounds one note and breaks up the reflection. You row at a natural pace, a stroke every three seconds or so, and the water never quite clears. When you rest the oars, it’s still again within three seconds of the last stroke, and the boat glides on for another four. The numbers are starting points for testing.
 
@@ -280,6 +280,12 @@ Kristofer turned down a current that would carry a tired rower home. If you stop
 - **The dark arrives with the last chord.** The window goes out three seconds later, and the words come about ten seconds after the touch.
 
 Leaning at the jetty to put out one light at a time was considered. It would keep the rhythm to the very end, but it's a new rule that nobody explains.
+
+### What the thirteenth playtest changed
+
+The new ending worked: “The ending is great now!” So we went back to what the evening is for, wrote [the goals](#goals) anew and held each part against them.
+
+- **The boat can't move sideways any more.** It was for steering between reeds and for finding still water. Both had been gone since the fifth playtest, and nothing on the lake cared how far out you were. All that was left was a choice, in a game that shouldn't ask for any. Buttons that do nothing no longer count as having found out how to row, either.
 
 ### Trying it on people
 

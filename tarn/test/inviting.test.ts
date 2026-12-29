@@ -22,6 +22,15 @@ test("if nobody presses anything, the oars soon show how it's done, once", async
   expect(rower.x).toBe(shown);
 });
 
+test("someone who only tries the other buttons is shown, too", async () => {
+  const rower = await newRower();
+  const start = rower.x;
+  rower.console.play(60, { up: true });
+  rower.console.play(60, { a: true });
+  rower.wait(12);
+  expect(rower.x).toBeGreaterThan(start + 40);
+});
+
 test("someone who rows is never rowed for", async () => {
   const rower = await newRower();
   rower.stroke(right, 8);

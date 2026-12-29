@@ -9,7 +9,7 @@ const rowerIn = async (change: (source: string) => string) => new Rower(await Co
 function expectRoomForSplashing(rower: Rower) {
   const fullest = { count: 0, sprites: 0, pixels: 0 };
   for (let i = 0; i < 40; i++) {
-    rower.stroke([right, { right: true, up: true }, { right: true, down: true }][i % 3], 0.3);
+    rower.stroke(right, 0.3);
     const line = fullestLine(rower.console);
     for (const key of ["count", "sprites", "pixels"] as const) fullest[key] = Math.max(fullest[key], line[key]);
   }

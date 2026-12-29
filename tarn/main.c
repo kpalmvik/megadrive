@@ -349,19 +349,15 @@ static void makeWaterSounds(void) {
 // How the boat gathers speed, and how the water slows it down.
 #define PULLING_FORCE 14
 #define WATER_BITS 10
-#define DRIFT 205 // 15 pixels per second, towards the shore you lean to
 
-#define FAR_SHORE 138
-#define NEAR_SHORE 198
 #define START_X 84
 #define START_X_BY_THE_JETTY 84 // how far from the shore the boat lies, at both ends
-#define START_Y 158
+#define YOUR_LINE 158 // on the screen
 #define MOORING (SHORE_AT_HOME - START_X_BY_THE_JETTY)
 #define YOUR_PLACE 104 // on the screen
 
 typedef struct {
     s32 x;
-    s32 y;
     u16 rest; // since the last stroke
     u16 oars; // from 0, reaching forward, to FULL_SWEEP
     bool isPulling;
@@ -383,7 +379,6 @@ typedef struct {
 
 static u16 tick;
 static Boat you;
-static s16 yourDrift;
 static u16 yourSpeed;
 static u16 glow;
 static u16 rippleReach;
@@ -396,7 +391,6 @@ static s16 firstBankColumn, firstNearColumn; // that are drawn, see Scenery
 // Copies for the tests.
 u16 probeFrame;
 u16 probeX;
-u16 probeY;
 u16 probeCamera;
 u16 probeOars;
 u16 probeSpeed;
@@ -418,7 +412,7 @@ static u16 newestSwirl;
 
 static void addSwirl(void) {
     newestSwirl = newestSwirl + 1 < SWIRLS ? newestSwirl + 1 : 0;
-    swirls[newestSwirl] = (Swirl){pixel(you.x) + 12, pixel(you.y) + 6, 0, TRUE};
+    swirls[newestSwirl] = (Swirl){pixel(you.x) + 12, YOUR_LINE + 6, 0, TRUE};
 }
 
 static u16 sinceYouRowed;
@@ -569,8 +563,7 @@ static void moor(void) {
 
 // You row until the boat touches the jetty. If you let go within the last stroke, it drifts in by itself. It
 // must not slow down on the way: a boat that gets slower the closer it comes feels as if it never arrives.
-#define FINDS_ITS_WAY_FROM 90 // pixels. From here, the boat turns in to the jetty.
-#define DRIFTS_IN_FROM 48
+#define DRIFTS_IN_FROM 48 // pixels
 #define DRIFTING_IN (9 * 218) // 9 pixels per second
 #define SPEED_CHANGE 60
 
@@ -591,18 +584,10 @@ static void lieByTheJetty(void) {
 }
 
 static void glide(void) {
-    if (isNearerHomeThan(FINDS_ITS_WAY_FROM)) you.y += (PIXELS(START_Y) - you.y) >> 6;
     if (isNearerHomeThan(DRIFTS_IN_FROM) && yourSpeed < DRIFTING_IN) yourSpeed = min(yourSpeed + SPEED_CHANGE, DRIFTING_IN);
     else slowDownInTheWater();
     you.x += times(yourSpeed >> PUSH_BITS, tick);
     if (isNearerHomeThan(0)) lieByTheJetty();
-}
-
-// Up and down don't row. They let the boat drift sideways, which leaves the water still.
-static void lean(s16 wanted) {
-    const s16 change = clamp(wanted - yourDrift, -DRIFT / 12, DRIFT / 12);
-    yourDrift += change;
-    you.y = clamp(you.y + (s32)yourDrift * (s16)tick, PIXELS(FAR_SHORE), PIXELS(NEAR_SHORE));
 }
 
 static bool hasRowed;
@@ -634,7 +619,7 @@ static void listenToThePad(void) {
         layDownTheOars();
         return;
     }
-    const u16 pad = JOY_readJoypad(JOY_1);
+    const u16 pad = JOY_readJoypad(JOY_1) & (BUTTON_LEFT | BUTTON_RIGHT);
     const u16 pressed = pad & ~previous;
     previous = pad;
     if (pressed) {
@@ -645,7 +630,6 @@ static void listenToThePad(void) {
     const bool isHelping = helping < HELP, helpPulls = helping >= HELP_PULLS_FROM && helping < HELP_PULLS_TO;
     helping = min(helping + tick, HELP);
     rowYourBoat(pad & BUTTON_LEFT || (isHelping && !helpPulls), pad & BUTTON_RIGHT || (isHelping && helpPulls));
-    if (!isNearerHomeThan(FINDS_ITS_WAY_FROM)) lean(pad & BUTTON_UP ? -DRIFT : pad & BUTTON_DOWN ? DRIFT : 0);
 }
 
 // ---- What sleeps by the lake ----
@@ -735,7 +719,7 @@ static void approach(u16 *level, u16 wanted) {
 // A stroke's ripples start at the boat and spread. The water is restless where they have been.
 static void spreadRipples(u16 restless) {
     rippleReach++;
-    const s16 boatBand = (pixel(you.y) - WATERLINE) / 8;
+    const s16 boatBand = (YOUR_LINE - WATERLINE) / 8;
     for (s16 band = 0; band < BANDS; band++) {
         const bool reached = abs(band - boatBand) <= rippleReach;
         if (bandLevels[band] > restless) bandLevels[band]--;
@@ -1196,7 +1180,7 @@ static void drawCabin(void) {
 // The first sprites are in front.
 static void drawSprites(void) {
     spriteCount = 0;
-    const s16 x = pixel(you.x) - camera, y = pixel(you.y);
+    const s16 x = pixel(you.x) - camera, y = YOUR_LINE;
     drawBoat(x, y);
     drawJetties();
     drawCabin();
@@ -1242,7 +1226,7 @@ static void setUp(void) {
     splashVolume = SILENCE;
     PSG_setNoise(PSG_NOISE_TYPE_WHITE, PSG_NOISE_FREQ_CLOCK8);
     tuneInstruments();
-    you = (Boat){PIXELS(START_X), PIXELS(START_Y), GLIDE, FULL_SWEEP / 2, FALSE};
+    you = (Boat){PIXELS(START_X), GLIDE, FULL_SWEEP / 2, FALSE};
     pullEnded = FULL_SWEEP;
     drawLake();
     followYou();
@@ -1289,7 +1273,6 @@ int main(bool hard) {
 
         probeFrame++;
         probeX = pixel(you.x);
-        probeY = pixel(you.y);
         probeCamera = camera;
         probeOars = you.oars >> SWEEP_BITS;
         probeSpeed = yourSpeed;

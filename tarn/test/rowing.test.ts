@@ -2,6 +2,7 @@ import { beforeAll, expect, test } from "vitest";
 import { buildRom } from "../build.ts";
 import { Console } from "./console.ts";
 import { right, Rower } from "./rower.ts";
+import { spritesOf } from "./sprites.ts";
 
 let game: Awaited<ReturnType<typeof buildRom>>;
 const newRower = async () => new Rower(await Console.switchOn(game));
@@ -23,23 +24,14 @@ test("a stroke moves the boat, and the glide runs out after seven seconds", asyn
   expect(rower.x).toBe(end);
 });
 
-test("up and down let the boat drift towards a shore, without a stroke", async () => {
+test("left and right are the only controls", async () => {
   const rower = await newRower();
-  const { x, y } = rower;
-  rower.console.play(120, { down: true });
-  expect(rower.y).toBeGreaterThan(y + 15);
+  const boat = () => spritesOf(rower.console).filter(({ x, isUpsideDown }) => x > 80 && x < 150 && !isUpsideDown);
+  const [before, { x }] = [boat(), rower];
+  for (const buttons of [{ up: true }, { down: true }, { a: true }, { start: true }]) rower.console.play(60, buttons);
+  expect(before.length).toBeGreaterThan(0);
+  expect(boat()).toEqual(before);
   expect(rower.x).toBe(x);
-  rower.console.play(120, { up: true });
-  expect(Math.abs(rower.y - y)).toBeLessThanOrEqual(5);
-});
-
-test("you can row and drift at the same time", async () => {
-  const straight = await newRower();
-  straight.console.play(90, right);
-  const slanting = await newRower();
-  slanting.console.play(90, { right: true, down: true });
-  expect(slanting.x).toBe(straight.x);
-  expect(slanting.y).toBeGreaterThan(straight.y + 10);
 });
 
 test("holding a button down is still only one stroke", async () => {

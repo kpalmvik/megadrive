@@ -40,17 +40,13 @@ function words({ console }: Rower) {
   return letters.map((letter) => (letter > 0 && letter < 96 ? String.fromCharCode(letter + 32) : " ")).join("").replace(/\s+/g, " ").trim();
 }
 
-test("the boat finds its way to the jetty wherever you come from, and stays there", async () => {
-  for (const lean of [{ up: true }, { down: true }]) {
-    const rower = await rowerCloseToHome();
-    rower.console.play(200, lean);
-    comeHome(rower);
-    const { x, y } = rower;
-    expect(find(rower.console, "CABIN")).toBeDefined();
-    rower.stroke(right, 3);
-    expect([rower.x, rower.y]).toEqual([x, y]);
-    expect(Math.abs(y - 158)).toBeLessThan(3);
-  }
+test("the boat stays by the jetty when you have come home, even if you go on rowing", async () => {
+  const rower = await rowerCloseToHome();
+  comeHome(rower);
+  const { x } = rower;
+  expect(find(rower.console, "CABIN")).toBeDefined();
+  rower.stroke(right, 3);
+  expect(rower.x).toBe(x);
 });
 
 test("if you stop on the way, the boat waits for you", async () => {

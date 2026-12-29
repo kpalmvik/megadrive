@@ -5,6 +5,7 @@ import { Rower } from "./rower.ts";
 
 const WOOD = "5,4,3";
 const RING = "4,7,7";
+const WATERLINE_OF_THE_BOAT = 158;
 const REACHING = 0.1;
 const FINISHING = 1.25;
 let game: Awaited<ReturnType<typeof buildRom>>;
@@ -14,12 +15,12 @@ beforeAll(async () => {
 });
 
 /** Where the wood of the oars and the ring in the water are, in pixels from the middle of the boat. */
-function oars({ console, y }: Rower) {
+function oars({ console }: Rower) {
   const { width, rgba } = console.picture();
   const middle = 104; // the boat stays there while the lake passes
   const find = (colour: string, top: number, bottom: number) => {
     const found: number[] = [];
-    for (let line = y + top; line < y + bottom; line++)
+    for (let line = WATERLINE_OF_THE_BOAT + top; line < WATERLINE_OF_THE_BOAT + bottom; line++)
       for (let dx = -24; dx < 24; dx++) {
         const at = (line * width + middle + dx) * 4;
         if ([...rgba.slice(at, at + 3)].map((part) => part >> 5).join() === colour) found.push(dx);

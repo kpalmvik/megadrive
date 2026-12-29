@@ -45,7 +45,7 @@ The first build after `npm ci` also downloads the browser emulator, so it needs 
 
 Sprillora is built the same way, in `sprillora/`. It plays by itself.
 
-So is Tarn, in `tarn/`. Hold the right arrow key to lean back and pull the oars, and the left one to lean forward again. Up and down let the boat drift sideways. The game explains nothing, on purpose.
+So is Tarn, in `tarn/`. Hold the right arrow key to lean back and pull the oars, and the left one to lean forward again. The game explains nothing, on purpose.
 
 In Mondrava, press Start, which is the Enter key, to leave the title screen. The left and right arrow keys steer the ship. The ship starts in Mondrava's launch tunnel, which hasn't been serviced for a while. It falls apart in time with the drums, in a different way each time, while undelivered parcels tumble towards you. Fly into them, or swing the end of your rope into them, and they're tied on. When the music's intro is over, what's left of the tunnel blows away and you're in space, where the rocks are.
 

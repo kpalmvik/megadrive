@@ -33,9 +33,9 @@ function watch(rower: Rower, seconds: number, buttons = {}) {
 const largestJump = (levels: number[]) => Math.max(...levels.slice(1).map((level, i) => Math.abs(level - levels[i])));
 const deepestDip = (levels: number[]) => Math.max(...levels.map((level, i) => Math.max(...levels.slice(0, i + 1)) - level));
 
-test("the first stroke begins to light up the dark lake, and drifting doesn't", async () => {
+test("the first stroke begins to light up the dark lake, and waiting doesn't", async () => {
   const rower = await rowerWith(game);
-  rower.console.play(120, { down: true });
+  rower.wait(2);
   expect(rower.glow).toBe(0);
   rower.stroke(right, 4);
   expect(rower.glow).toBeGreaterThanOrEqual(4);
