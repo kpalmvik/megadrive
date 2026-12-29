@@ -225,12 +225,32 @@ The owner played them on 29 December 2026. [What we do about it](#four-worlds) w
 - **The goal is painted on the hangar floor,** in big letters, and the launch rips it apart. *Built.* The first version tore the floor from the very first drum hit, and the goal was gone in a second and a half. Now clamps hold the ship for the first half of the intro, about three seconds, and the painted part stays whole until they open. The paint is white, because the worn yellow title outshone it. The score in the corner is also in front of the rocks now.
 - **Customs is gone.** *Built.*
 - **Seven levels, four worlds:** space, two new ones with two levels each, and Mondrava's own warehouse as the last level. The rules stay the same everywhere, but each world has its own picture, obstacles and tune, and **does something new to the rope.**
-- **The first new world is a city at night.** Streets seen from above, with cars instead of rocks. They keep to their lanes, some come from behind, and the music is funky. One world is finished and played before the next one is started.
+- **The first new world is a busy trade route in space.** See [below](#the-trade-route). It was going to be a city at night, but the owner would rather use space more and make it varied. The rope, the docks and the rocks already belong there. One place is finished and played before the next one is started.
 - **The ending is the pile, a job title and the next shift.** You get an absurd title based on what you lost, and then the journey starts again, harder, with your best score to beat.
 
-- **No song is played on more than three levels.** *Built.* The owner found the music extremely repetitive after a few levels. The theme now has levels 1-2, a funk tune that the city can keep has 3-4, and a dark, heavy one has 5-7 until the last worlds are decided. Each song also has a second version with another opening tune, order and lead instruments, but the same chords and feeling. They take turns from flight to flight, so trying a level again doesn't sound the same either. At first, every new game began with the first version, and both had the same intro, so the owner never noticed the second one. Now the moment you press Start decides which comes first, and the second version has its own intro.
+- **No song is played on more than three levels.** *Built.* The owner found the music extremely repetitive after a few levels. The theme now has levels 1-2, a funk tune for the trade route has 3-4, and a dark, heavy one has 5-7 until the last worlds are decided. Each song also has a second version with another opening tune, order and lead instruments, but the same chords and feeling. They take turns from flight to flight, so trying a level again doesn't sound the same either. At first, every new game began with the first version, and both had the same intro, so the owner never noticed the second one. Now the moment you press Start decides which comes first, and the second version has its own intro.
 
 The new tunes have the theme's length: 384 frames of intro and six parts of 768 frames, with the calm in the fourth part and the climax in the sixth. Then nothing in a flight has to be retimed. The tempo is free as long as whole bars fit. There's room for new pictures, since the game uses about 320 of 1,425 tiles.
+
+### The trade route
+
+*New.* Decided on 29 December 2026. It has levels 3 and 4, and the funk song.
+
+- **Traffic instead of rocks,** in five lanes of 64 pixels. You fly on the right: the two lanes to the left are oncoming and fast, the middle one is for overtaking, and the two to the right are slow freight.
+- **Overtakers come from behind.** Rocks reach the ship first, but these reach the end of the rope first. Headlights at the bottom edge give a second's warning.
+- **Freight comes in convoys,** a moving wall. The ship gets across in time, but the rope is still on its way.
+- **Couriers ignore the lanes** and cut across them, aimed at where you were. Without them, the gap between two lanes would be a place that is always safe, and sitting still would be the best way to fly again.
+- **A lane is closed where a dock is.** Getting there is the risk, since you have to cross the others.
+
+### Other ideas from the owner
+
+From 29 December 2026, in the order we'd try them:
+
+1. **Harder.** The owner usually ends up with far more points than needed. A careful simulated pilot gets four times the goal on level 1 and 1.3 times on level 7.
+2. **You can lose what you have stored.** A hit on the ship could knock delivered parcels out into space, where you can catch some of them. Today a hit with an empty rope costs nothing. It needs a cause you can see, or a dock is no relief any more.
+3. **A thief** that grabs the end of the rope. You shake it off by swinging. This changes "no enemies" below.
+4. **Other dangers, one per place:** laser beams in a scrapyard, which cut the rope where they cross it, or a nebula where you only see what's close.
+5. **Cargo with other properties** than a colour. The riskiest one, since neither matching colours nor orders worked. It has to be something you feel in the rope, such as weight or something about to explode.
 
 ## The journey
 
@@ -267,7 +287,7 @@ Next, still on the first flight:
 After that:
 
 14. **Fair and tense.** Cuts that hurt, docks that give a warning, the goal on the hangar floor, and no customs. *You're careful around rocks, and a dock you miss is your own fault.*
-15. **The city at night,** completely finished. *It feels like another place.*
+15. **The trade route,** completely finished. *It feels like another place.*
 16. **The other two worlds,** and goals that fit them.
 17. **The ending,** with job titles and a next shift.
 18. **Polish:** our own lettering, sparks and sound for near misses, and rocks that destroy the hangar.
