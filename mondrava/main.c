@@ -112,6 +112,13 @@
 #define FLOOR_PLATE_ROWS (BACKGROUND_ROWS / FLOOR_PLATE_TILES)
 #define FLOOR_LETTERS_Y (2 * PLATE_SIZE)
 #define STRIPED_ROWS 2
+// The level and the goal, painted in letters of 2x2 tiles. The goal is above the title, because the
+// floor slides down and that part stays in sight the longest.
+#define PAINTED_LEVEL_ROW 14
+#define PAINTED_GOAL_ROW 4
+#define PAINTED_LETTERS_MAX 16
+#define PAINTED_LETTER_TILES 2
+#define TILES_PER_PAINTED_LETTER (PAINTED_LETTER_TILES * PAINTED_LETTER_TILES)
 #define PLATE_TURNS 3
 #define BAY_SETTLE_FRAMES 24
 
@@ -161,9 +168,11 @@ enum { FIRE = RED_PARCEL, SHIELD = BLUE_PARCEL, HATCH_CALL = YELLOW_PARCEL, MAGN
 #define BOUNCE_CHANNEL SOUND_PCM_CH3
 #define DOORBELL_CHANNEL SOUND_PCM_CH3
 
+// When two sprites overlap, the one with the lowest number is in front.
 enum
 {
-    BUBBLE_SPRITE,
+    SCORE_SPRITES,
+    BUBBLE_SPRITE = SCORE_SPRITES + SCORE_SPRITE_COUNT,
     PLAYER_SPRITE,
     FALLING_SPRITES,
     TOWED_SPRITES = FALLING_SPRITES + FALLING_COUNT,
@@ -174,8 +183,7 @@ enum
     PLATE_SPRITES = TUNNEL_PARCEL_SPRITES + TUNNEL_PARCELS,
     LOOSE_LETTER_SPRITES = PLATE_SPRITES + FLYING_PLATES,
     MAGNET_WAVE_SPRITES = LOOSE_LETTER_SPRITES + TITLE_LENGTH,
-    SCORE_SPRITES = MAGNET_WAVE_SPRITES + MAGNET_WAVES,
-    SPRITE_COUNT = SCORE_SPRITES + SCORE_SPRITE_COUNT,
+    SPRITE_COUNT = MAGNET_WAVE_SPRITES + MAGNET_WAVES,
 
     // The rocks come when the tunnel is gone, and the platform when the rocks are gone, so
     // they can use the same sprites. But parcels also drop into hatches among the rocks.
@@ -212,7 +220,8 @@ enum
     FLOOR_TILES = LETTER_TILES + LETTER_COUNT * TILES_PER_LETTER,
     PLATE_TILES = FLOOR_TILES + FLOOR_TILE_COUNT,
     SCORE_TILES = PLATE_TILES + PLATE_TURNS * TILES_PER_PLATE,
-    FIRST_FREE_TILE = SCORE_TILES + SCORE_LETTERS
+    PAINTED_TILES = SCORE_TILES + SCORE_LETTERS,
+    FIRST_FREE_TILE = PAINTED_TILES + PAINTED_LETTERS_MAX * TILES_PER_PAINTED_LETTER
 };
 
 // SGDK works out how much room there is when the game starts, so this number is measured.
@@ -969,12 +978,14 @@ static void loadPointsTiles(const TileSet* font)
     }
 }
 
+// Stays unpacked, because the hangar floor needs it before every launch.
+static const TileSet* font;
+
 static void loadTextTiles(void)
 {
-    TileSet* font = unpackTileSet(&font_default, NULL);
+    font = unpackTileSet(&font_default, NULL);
     loadPointsTiles(font);
     prepareScoreAlphabet(font);
-    MEM_free(font);
 }
 
 // The VDP can only show tiles that are in its own memory. DMA is a fast hardware
@@ -2297,6 +2308,72 @@ static void drawFloor(void)
         drawFloorTile(floorDamage[i].column, floorDamage[i].row, floorDamage[i].tile);
 }
 
+static u16 writePoints(char* text, u16 points)
+{
+    u16 length = uintToStr(points, text, 1);
+    if (points == 0) return length;
+    for (u16 zero = 0; zero < SCORE_ZEROS; zero++) text[length++] = '0';
+    text[length] = 0;
+    return length;
+}
+
+// One of the four tiles of a letter that is twice as big as the font's. The paint covers the floor
+// but not the gaps between its plates, so the tile has to be put together for its place.
+#define FLOOR_GAP_COLOR 1
+#define PAINT_COLOR 4
+static void mixPaintedTile(char letter, u16 column, u16 row, u32* tile)
+{
+    const u32* original = letterPicture(font, letter);
+    const u32* floor = floorTiles[plateTile(column, row)];
+    u16 half = (column % PAINTED_LETTER_TILES) * 4;
+    for (u16 y = 0; y < 8; y++)
+    {
+        u32 letterRow = original[(row % PAINTED_LETTER_TILES) * 4 + y / 2];
+        tile[y] = 0;
+        for (u16 x = 0; x < 8; x++)
+        {
+            u16 shift = 28 - 4 * x;
+            u16 floorColor = (floor[y] >> shift) & 0xF;
+            bool isPainted = (letterRow >> (28 - 4 * (half + x / 2))) & 0xF;
+            tile[y] |= (u32) (isPainted && floorColor != FLOOR_GAP_COLOR ? PAINT_COLOR : floorColor) << shift;
+        }
+    }
+}
+
+// Letters start in even columns and rows, so that the place also tells which part of a letter it is.
+static u16 paintOnFloor(const char* text, u16 row, u16 firstTile)
+{
+    u16 length = strlen(text);
+    u16 firstColumn = (SCREEN_COLUMNS / 2 - length) / 2 * 2;
+    u16 tile = firstTile;
+    for (u16 i = 0; i < length; i++)
+    {
+        if (text[i] == ' ') continue;
+        for (u16 part = 0; part < TILES_PER_PAINTED_LETTER; part++)
+        {
+            u16 column = firstColumn + i * PAINTED_LETTER_TILES + part % PAINTED_LETTER_TILES;
+            u16 partRow = row + part / PAINTED_LETTER_TILES;
+            u32 mixed[8];
+            mixPaintedTile(text[i], column, partRow, mixed);
+            VDP_loadTileData(mixed, tile, 1, DMA);
+            VDP_setTileMapXY(BG_A, TILE_ATTR_FULL(FLOOR_PALETTE, FALSE, FALSE, FALSE, tile), column, partRow);
+            tile++;
+        }
+    }
+    return tile;
+}
+
+static void paintGoalOnFloor(u16 level, u16 goal)
+{
+    char text[PAINTED_LETTERS_MAX] = "LEVEL ";
+    uintToStr(level, &text[strlen(text)], 1);
+    u16 nextTile = paintOnFloor(text, PAINTED_LEVEL_ROW, PAINTED_TILES);
+    strcpy(text, "GOAL ");
+    writePoints(&text[strlen(text)], goal);
+    paintOnFloor(text, PAINTED_GOAL_ROW, nextTile);
+}
+_Static_assert(PAINTED_LEVEL_ROW % 2 == 0 && PAINTED_GOAL_ROW % 2 == 0, "Painted letters start in even rows");
+
 static Flying throwFrom(s16 x, s16 y)
 {
     return (Flying) {
@@ -2587,7 +2664,7 @@ static void fadeToBayColors(void)
 
 // The floor is drawn in black first. Then the colours fade in, and the VDP does the
 // rest: no tile has to change. The title's letters become the paint on the floor.
-static void openTunnel(const Tunnel* tunnel)
+static void openTunnel(const Tunnel* tunnel, u16 level, u16 goal)
 {
     placeTunnel(tunnel);
     sendSprites();
@@ -2595,6 +2672,7 @@ static void openTunnel(const Tunnel* tunnel)
 
     PAL_setPalette(FLOOR_PALETTE, palette_black, CPU);
     drawFloor();
+    paintGoalOnFloor(level, goal);
     scrollFloor(0);
     fadeToBayColors();
 }
@@ -2804,15 +2882,6 @@ static void placeDroppedParcels(const Handover* handover)
 static bool arePointsRising(const Handover* handover)
 {
     return handover->droppedCount > 0 && handover->dropped[handover->droppedCount - 1].age <= GONE_FRAMES + POINTS_FRAMES;
-}
-
-static u16 writePoints(char* text, u16 points)
-{
-    u16 length = uintToStr(points, text, 1);
-    if (points == 0) return length;
-    for (u16 zero = 0; zero < SCORE_ZEROS; zero++) text[length++] = '0';
-    text[length] = 0;
-    return length;
 }
 
 // The sprites always show the same tiles, and this changes what is in them. The VDP fetches the new
@@ -3138,7 +3207,7 @@ static void setUpFlight(Flight* flight, u16 number, u32 titleFrame, bool isAfter
     placeLostCargo(&flight->lost);
     setUpRocks(&flight->rocks, flight->plan->rockGap);
     linkSprites();
-    openTunnel(&flight->tunnel);
+    openTunnel(&flight->tunnel, number + 1, flight->plan->goal);
     loadWhitePalette();
 }
 

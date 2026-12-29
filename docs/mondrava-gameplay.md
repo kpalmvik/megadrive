@@ -222,7 +222,7 @@ The owner played them on 29 December 2026. [What we do about it](#four-worlds) w
 
 - **A cut hurts.** *Built.* What comes loose no longer bounces up but falls away faster, so you can save one or two parcels if you're quick. The rest are gone. The owner chose this over dented parcels, which are worth less, and over a streak that a cut breaks.
 - **Docks give a warning.** *Built.* A doorbell rings and yellow arrows blink at the edge where the dock is coming, a second and a half before it appears. With a full rope at the far edge and 0.7 seconds to react, a simulated pilot now delivers all eight parcels if no rocks are in the way. Before, it was three or four. `DOCK_WARNING_FRAMES` sets how early it comes. We stop trying to make you wait for a longer rope. Delivering as soon as possible is the game, and getting there in time is the exciting part.
-- **The goal is painted on the hangar floor,** in big letters, and the launch rips it apart.
+- **The goal is painted on the hangar floor,** in big letters, and the launch rips it apart. *Built.* It's above the title, because the floor slides down and that part stays in sight the longest. The score in the corner is also in front of the rocks now.
 - **Customs is gone.** *Built.*
 - **Seven levels, four worlds:** space, two new ones with two levels each, and Mondrava's own warehouse as the last level. The rules stay the same everywhere, but each world has its own picture, obstacles and tune, and **does something new to the rope.**
 - **The first new world is a city at night.** Streets seen from above, with cars instead of rocks. They keep to their lanes, some come from behind, and the music is funky. One world is finished and played before the next one is started.

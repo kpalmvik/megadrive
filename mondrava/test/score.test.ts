@@ -49,6 +49,13 @@ describe("the score", () => {
     expect([isWhite(), isYellow()]).toEqual([false, true]);
   });
 
+  test("is in front of the rocks", () => {
+    const [spriteCount, spriteBytes, oneTileHighAndFourWide, rockSize] = [80, 8, 0b1100, 0b0101];
+    const sprites = game.read("vdpSpriteCache", spriteCount * spriteBytes);
+    const ofSize = (size: number) => Array.from({ length: spriteCount }, (_, i) => i).filter((i) => sprites.readUInt8(i * spriteBytes + 2) === size);
+    expect(Math.max(...ofSize(oneTileHighAndFourWide))).toBeLessThan(Math.min(...ofSize(rockSize)));
+  });
+
   test("stays at nothing when you fly past the hatch", () => {
     game.loadState(hatchComes);
     expect(deliver(() => MIDDLE)).toBe(0);

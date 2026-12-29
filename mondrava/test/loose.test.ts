@@ -5,7 +5,7 @@ import { Pilot } from "./pilot.ts";
 import { looseParcels, lost, playUntil, towed, whereToCollect, withoutPowers } from "./play.ts";
 
 const FIRST_FLIGHT = 0;
-const CUTS_PER_FLIGHT = 4;
+const CUTS_PER_FLIGHT = 3;
 const FRAMES_TO_SAVE = 300;
 const [SCREEN_WIDTH, PARCEL_SIZE] = [320, 8];
 const QUICK = 15;
@@ -17,7 +17,7 @@ describe("cargo that came loose", () => {
   const cuts: Cut[] = [];
   beforeAll(async () => {
     const rom = await buildRom(withoutPowers);
-    for (const wait of [101, 104, 107]) {
+    for (const wait of [101, 104, 107, 110]) {
       const game = await Console.switchOn(rom);
       game.leaveTitleScreen(wait);
       game.play(30);

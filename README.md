@@ -8,7 +8,7 @@ There is one game, the beginning and end of another, and one tech demo.
 
 ![The title MONDRAVA in large pink, orange and yellow letters on a starry night sky, with PRESS START below](mondrava/title.png)
 
-![A small patched-up freighter inside a round shield, flying between grey rocks in space. The corner says 1500/1000 in yellow. Six coloured parcels hang on a rope that swings far out to the side, with three blue ones at the end. More parcels fall past](mondrava/screenshot.png)
+![A small patched-up freighter flying between grey rocks in space, with eight coloured parcels on a rope that swings far out to the right. The corner says 0/1000, and below it two large yellow arrows show that a dock is coming on the left](mondrava/screenshot.png)
 
 [Mondrava's gameplay](docs/mondrava-gameplay.md) describes the game it's meant to become, which is quite different from what you can play today.
 
@@ -57,7 +57,7 @@ A rock cuts the rope where it hits. The game stops for a moment and shows the ro
 
 Two small docks slide past along the way, always at the edge farthest from you, and some of the rocks are on their way there too. A doorbell rings and yellow arrows blink where the next one is coming, early enough that you can always get there. Each dock takes whatever touches its hatch. You can also skip it and keep your rope.
 
-Each parcel you deliver gives points, and each one is worth more than the one before in the same delivery: 100, 200, 300 and so on. So eight at once give 3,600 points, and four twice only 2,000. Your score is in the corner, next to the goal for the level, and turns yellow when you reach it.
+Each parcel you deliver gives points, and each one is worth more than the one before in the same delivery: 100, 200, 300 and so on. So eight at once give 3,600 points, and four twice only 2,000. The goal for the level is painted on the floor of the launch tunnel. While you fly, the corner shows your score next to the goal, and both turn yellow when you reach it.
 
 Three parcels of the same colour in a row give the ship a power. It doesn't matter where on the rope they are, but you lose it when fewer than three are left:
 

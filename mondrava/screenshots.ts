@@ -6,7 +6,7 @@ import { whereToCollect } from "./test/play.ts";
 
 const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url));
 
-const FRAMES_OF_FLIGHT = 2302;
+const FRAMES_OF_FLIGHT = 2668;
 
 const game = await Console.switchOn(await buildRom());
 game.play(130);
