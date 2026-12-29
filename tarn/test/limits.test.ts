@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { buildRom } from "../build.ts";
 import { Console } from "./console.ts";
+import { MOORING } from "./lake.ts";
 import { right, Rower } from "./rower.ts";
 import { fullestLine } from "./sprites.ts";
 
@@ -35,6 +36,6 @@ test.each([
   expectRoomForSplashing(rower);
 });
 
-test.each([3700, 3770])("nor does it by the cabin and its reflection, from %i", async (x) => {
-  expectRoomForSplashing(await rowerIn((source) => source.replace("#define START_X 42", `#define START_X ${x}`)));
+test.each([170, 100])("nor does it by the cabin and its reflection, from %i pixels away", async (away) => {
+  expectRoomForSplashing(await rowerIn((source) => source.replace("#define START_X 42", `#define START_X ${MOORING - away}`)));
 });

@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { buildRom } from "../build.ts";
 import { Console } from "./console.ts";
+import { MOORING } from "./lake.ts";
 import { right, Rower } from "./rower.ts";
 
 const HOUSE_WINDOW = 28;
@@ -47,7 +48,7 @@ test.each([
   ["as the console shows it", asItIs],
   ["even in the shades that it usually skips", withEveryShade],
 ])("the lantern and the cabin's window are yellow until they are out, %s", async (_, change) => {
-  const rower = await rowerAt(3620, change);
+  const rower = await rowerAt(MOORING - 250, change);
   const lights = [CABIN_WINDOW, ...LANTERN, ...LANTERN_IN_THE_WATER];
   const tinted = new Set<string>();
   for (let frame = 0; frame < 60 * 40; frame++) {
@@ -59,7 +60,7 @@ test.each([
 });
 
 test("the last words come and go without changing colour", async () => {
-  const rower = await rowerAt(3780);
+  const rower = await rowerAt(MOORING - 90);
   const shades = new Set<string>();
   for (let frame = 0; frame < 60 * 40; frame += 2) {
     rower.console.play(2, frame % 180 < 90 ? right : { left: true });

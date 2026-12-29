@@ -1,12 +1,13 @@
 import { beforeAll, expect, test } from "vitest";
 import { buildRom } from "../build.ts";
 import { Console } from "./console.ts";
+import { MOORING } from "./lake.ts";
 import { left, right, Rower } from "./rower.ts";
 import { find, spritesOf } from "./sprites.ts";
 import { stars } from "./stars.ts";
 
 const MIDDLE = 1700;
-const NEAR_HOME = 3600;
+const NEAR_HOME = MOORING - 270;
 const inHarmonyAt = async (x: number) =>
   new Rower(await Console.switchOn(await buildRom((source) => source.replace("#define START_X 42", `#define START_X ${x}`).replace("#define FIRST_HARMONY 0", "#define FIRST_HARMONY 12"))));
 let middle: Rower;
@@ -56,7 +57,7 @@ test("the last lilies close as you pass", async () => {
 });
 
 test("someone who keeps their own quicker pace doesn't lose their harmony when the oars get slower", async () => {
-  const rower = await inHarmonyAt(3300);
+  const rower = await inHarmonyAt(MOORING - 570);
   for (let i = 0; i < 12; i++) rower.stroke(right, 2);
   expect(rower.console.u16("probeHarmony")).toBeGreaterThanOrEqual(10);
 });

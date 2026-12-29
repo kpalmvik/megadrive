@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { buildRom } from "../build.ts";
 import { Console } from "./console.ts";
+import { MOORING } from "./lake.ts";
 import { right, Rower } from "./rower.ts";
 import { findAll } from "./sprites.ts";
 
@@ -24,7 +25,7 @@ test("the boat lies alongside the jetty when you set out", async () => {
 });
 
 test("and alongside the other one when you have come home", async () => {
-  const rower = new Rower(await Console.switchOn(await buildRom((source) => source.replace(START, "#define START_X 3740"))));
+  const rower = new Rower(await Console.switchOn(await buildRom((source) => source.replace(START, `#define START_X ${MOORING - 130}`))));
   for (let i = 0; i < 30 && !rower.isHome; i++) rower.stroke(right, 3);
   expect(rower.isHome).toBe(true);
   expectToLieAlongside(rower);
