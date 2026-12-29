@@ -48,7 +48,7 @@
 #define ROCK_SIDE_TILES (ROCK_SIZE / BLOCK_SIZE)
 #define TILES_PER_ROCK (ROCK_SIDE_TILES * ROCK_SIDE_TILES)
 #define ROCK_KINDS 3
-enum { SHUTTLE = ROCK_KINDS, COURIER, TUG, CONTAINER, OBSTACLE_KINDS };
+enum { SHUTTLE = ROCK_KINDS, COURIER, TUG, CONTAINER, HEADLIGHTS, OBSTACLE_KINDS };
 #define VEHICLE_KINDS (OBSTACLE_KINDS - ROCK_KINDS)
 #define ROCK_COUNT 16
 #define DROP_OFF_HATCH_COLUMNS 3
@@ -683,6 +683,24 @@ static const u32 vehiclePictures[VEHICLE_KINDS][ROCK_SIZE] = {
         0x12222222,
         0x11111111,
         0x0000000B
+    },
+    [HEADLIGHTS - ROCK_KINDS] = {
+        0x60606060,
+        0x06060600,
+        0x60606060,
+        0x06060600,
+        0x00606060,
+        0x06060600,
+        0x00606000,
+        0x06060600,
+        0x00666000,
+        0x00606000,
+        0x00666000,
+        0x00646000,
+        0x00444000,
+        0x00444000,
+        0x01444100,
+        0x01444100
     }
 };
 
@@ -1774,12 +1792,29 @@ static const u8 gapsBetweenRocks[THEME_PART_COUNT] = {
 #define NO_MORE_ROCKS LAST_ARRIVAL_TIME
 #define LAST_ARRIVAL_TIME (HANDOVER_TIME - FRAMES_TO_EMPTY_THE_FIELD)
 
+static bool comesFromBehind(const Rock* rock)
+{
+    return rock->speedY < 0;
+}
+
+// One that comes from behind waits below the screen before it can be seen.
+static bool isOnItsWay(const Rock* rock)
+{
+    return rock->y < SCREEN_HEIGHT || comesFromBehind(rock);
+}
+
+static void removeRock(Rock* rock)
+{
+    rock->y = SCREEN_HEIGHT;
+    rock->speedY = 0;
+}
+
 static void setUpRocks(Rocks* rocks, u16 place, u16 extraGap)
 {
     memset(rocks, 0, sizeof(*rocks));
     rocks->place = place;
     rocks->extraGap = extraGap;
-    for (u16 i = 0; i < ROCK_COUNT; i++) rocks->rocks[i].y = SCREEN_HEIGHT;
+    for (u16 i = 0; i < ROCK_COUNT; i++) removeRock(&rocks->rocks[i]);
     hideSprites(ROCK_SPRITES, ROCK_COUNT);
 }
 
@@ -1817,7 +1852,7 @@ static void addRock(Rocks* rocks, const Parcel* falling, Rock new)
     if (new.x <= -ROCK_SIZE || new.x >= SCREEN_WIDTH || !isClearOfParcels(&new, falling)) return;
     for (u16 i = 0; i < ROCK_COUNT; i++)
     {
-        if (rocks->rocks[i].y < SCREEN_HEIGHT) continue;
+        if (isOnItsWay(&rocks->rocks[i])) continue;
         rocks->rocks[i] = new;
         return;
     }
@@ -1843,18 +1878,22 @@ typedef struct
     s16 hatchX;
 } RockGoals;
 
-static s16 chooseGoal(const RockGoals* goals)
+static s16 chooseGoal(const RockGoals* goals, u16 rocksPerAimedRock)
 {
-    if (randomBelow(ROCKS_PER_AIMED_ROCK) == 0) return goals->ship.x;
+    if (randomBelow(rocksPerAimedRock) == 0) return goals->ship.x;
     if (goals->isHatchNear && randomBelow(ROCKS_PER_ROCK_TO_HATCH) == 0) return goals->hatchX + randomBelow(DROP_OFF_HATCH_COLUMNS * BLOCK_SIZE);
     return randomBelow(RIGHTMOST_X);
 }
 
+// On the trade route these are couriers. Half of them are aimed, since the rest of the traffic
+// never is.
+#define COURIERS_PER_AIMED_COURIER 2
 static void sendRock(Rocks* rocks, const Parcel* falling, const RockGoals* goals)
 {
+    bool isCourier = rocks->place == TRADE_ROUTE;
     fix16 speedY = SLOWEST_ROCK + randomBelow(FASTEST_ROCK - SLOWEST_ROCK + 1);
     fix16 speedX = (s16) randomBelow(2 * FASTEST_DRIFT + 1) - FASTEST_DRIFT;
-    s16 goalX = chooseGoal(goals) + BLOCK_SIZE / 2;
+    s16 goalX = chooseGoal(goals, isCourier ? COURIERS_PER_AIMED_COURIER : ROCKS_PER_AIMED_ROCK) + BLOCK_SIZE / 2;
     u16 framesToShip = divu(FIX16(goals->ship.y + ROCK_SIZE), speedY);
     s16 driftOnTheWay = speedX * (s16) framesToShip >> FIX16_FRAC_BITS;
     s16 startX = goalX - driftOnTheWay;
@@ -1863,17 +1902,18 @@ static void sendRock(Rocks* rocks, const Parcel* falling, const RockGoals* goals
         speedX = -speedX;
         startX = goalX + driftOnTheWay;
     }
-    u16 kind = rocks->place == TRADE_ROUTE ? COURIER : randomBelow(ROCK_KINDS);
+    u16 kind = isCourier ? COURIER : randomBelow(ROCK_KINDS);
     addRock(rocks, falling, newRock(kind, startX, -ROCK_SIZE, speedX, speedY));
 }
 
 // To the game, a vehicle is a rock with another picture that keeps to its lane. We fly on the right,
 // so the traffic to the left is oncoming and fast. The freight to the right goes the same way as we
-// do, but slower.
+// do, but slower. The lane in the middle is for those who are in a hurry, and they come from behind.
 #define LANE_WIDTH 64
 #define LANE_COUNT (SCREEN_WIDTH / LANE_WIDTH)
-#define ONCOMING_LANES 3
+#define OVERTAKING_LANE 2
 #define ONCOMING_SPEED FIX16(3)
+#define OVERTAKING_SPEED FIX16(2.5)
 #define FREIGHT_SPEED FIX16(1.5)
 #define CONTAINERS_MAX 3
 _Static_assert((SCREEN_HEIGHT + (CONTAINERS_MAX + 1) * ROCK_SIZE) * FIX16(1) / FREIGHT_SPEED <= FRAMES_TO_EMPTY_THE_FIELD, "The longest convoy must be gone when the platform comes");
@@ -1884,7 +1924,8 @@ static bool isLaneOpen(const Rocks* rocks, u16 lane)
     for (u16 i = 0; i < ROCK_COUNT; i++)
     {
         const Rock* vehicle = &rocks->rocks[i];
-        if (vehicle->y < ROCK_SIZE && vehicle->x / LANE_WIDTH == lane) return FALSE;
+        bool hasJustCome = comesFromBehind(vehicle) ? vehicle->y > SCREEN_HEIGHT - ROCK_SIZE : vehicle->y < ROCK_SIZE;
+        if (hasJustCome && vehicle->x / LANE_WIDTH == lane) return FALSE;
     }
     return TRUE;
 }
@@ -1898,18 +1939,30 @@ static void sendConvoy(Rocks* rocks, const Parcel* falling, s16 middleX)
         addRock(rocks, falling, newRock(i == containers ? TUG : CONTAINER, middleX, -(i + 1) * ROCK_SIZE, 0, FREIGHT_SPEED));
 }
 
+// Overtakers reach the end of the rope before the ship. Rocks never do that, so their headlights
+// show at the bottom edge for a second first.
+#define HEADLIGHT_FRAMES 60
+#define OVERTAKER_START_Y (SCREEN_HEIGHT + OVERTAKING_SPEED * HEADLIGHT_FRAMES / FIX16(1))
+_Static_assert(HEADLIGHT_FRAMES + (SCREEN_HEIGHT + ROCK_SIZE) * FIX16(1) / OVERTAKING_SPEED <= FRAMES_TO_EMPTY_THE_FIELD, "The last overtaker must be gone when the platform comes");
+
+static void sendOvertaker(Rocks* rocks, const Parcel* falling, s16 middleX)
+{
+    addRock(rocks, falling, newRock(SHUTTLE, middleX, OVERTAKER_START_Y, 0, -OVERTAKING_SPEED));
+}
+
 #define LANE_MARGIN 4
 static void sendIntoLane(Rocks* rocks, const Parcel* falling)
 {
     u16 lane = randomBelow(LANE_COUNT);
     if (!isLaneOpen(rocks, lane)) return;
     s16 middleX = lane * LANE_WIDTH + LANE_MARGIN + ROCK_SIZE / 2 + randomBelow(LANE_WIDTH - ROCK_SIZE - 2 * LANE_MARGIN + 1);
-    if (lane < ONCOMING_LANES) addRock(rocks, falling, newRock(SHUTTLE, middleX, -ROCK_SIZE, 0, ONCOMING_SPEED));
+    if (lane == OVERTAKING_LANE) sendOvertaker(rocks, falling, middleX);
+    else if (lane < OVERTAKING_LANE) addRock(rocks, falling, newRock(SHUTTLE, middleX, -ROCK_SIZE, 0, ONCOMING_SPEED));
     else sendConvoy(rocks, falling, middleX);
 }
 
 // Couriers don't care about lanes, so there is no safe place between two of them.
-#define VEHICLES_PER_COURIER 4
+#define VEHICLES_PER_COURIER 3
 static void sendObstacle(Rocks* rocks, const Parcel* falling, u16 part, const RockGoals* goals)
 {
     if (rocks->place == TRADE_ROUTE && randomBelow(VEHICLES_PER_COURIER) > 0) sendIntoLane(rocks, falling);
@@ -1919,9 +1972,9 @@ static void sendObstacle(Rocks* rocks, const Parcel* falling, u16 part, const Ro
 
 // A sprite at x = -128 has position 0 to the VDP, which then hides other sprites on the same
 // lines. Rocks are taken away as soon as they are out of sight, long before that.
-static bool hasDriftedAway(const Rock* rock)
+static bool isOutOfSight(const Rock* rock)
 {
-    return rock->x <= -ROCK_SIZE || rock->x >= SCREEN_WIDTH;
+    return rock->x <= -ROCK_SIZE || rock->x >= SCREEN_WIDTH || (comesFromBehind(rock) && rock->y <= -ROCK_SIZE);
 }
 
 static void moveRock(Rock* rock)
@@ -1930,15 +1983,22 @@ static void moveRock(Rock* rock)
     rock->exactY += rock->speedY;
     rock->x = rock->exactX >> FIX16_FRAC_BITS;
     rock->y = rock->exactY >> FIX16_FRAC_BITS;
-    if (hasDriftedAway(rock)) rock->y = SCREEN_HEIGHT;
+    if (isOutOfSight(rock)) removeRock(rock);
 }
 
 static void moveRocks(Rocks* rocks, const Parcel* falling, u16 musicTime, const RockGoals* goals)
 {
-    for (u16 i = 0; i < ROCK_COUNT; i++) if (rocks->rocks[i].y < SCREEN_HEIGHT) moveRock(&rocks->rocks[i]);
+    for (u16 i = 0; i < ROCK_COUNT; i++) if (isOnItsWay(&rocks->rocks[i])) moveRock(&rocks->rocks[i]);
     rocks->distanceToNext -= FALL_SPEED;
     if (rocks->distanceToNext > 0 || musicTime >= LAST_ARRIVAL_TIME) return;
     sendObstacle(rocks, falling, themePart(musicTime), goals);
+}
+
+static void placeObstacle(u16 sprite, s16 x, s16 y, u16 kind, bool isUpsideDown)
+{
+    u16 palette = kind < ROCK_KINDS ? PAL0 : TRAFFIC_PALETTE;
+    u16 tile = ROCK_TILES + kind * TILES_PER_ROCK;
+    VDP_setSprite(sprite, x, y, SPRITE_SIZE(ROCK_SIDE_TILES, ROCK_SIDE_TILES), TILE_ATTR_FULL(palette, TRUE, isUpsideDown, FALSE, tile));
 }
 
 // A sprite can wait far above the screen. The VDP counts lines modulo 512 and starts 128
@@ -1954,8 +2014,9 @@ static void placeRocks(const Rocks* rocks)
             placeSprite(ROCK_SPRITES + i, rock->x + margin, rock->y + margin, SPLINTER_TILE);
             continue;
         }
-        u16 tile = ROCK_TILES + rock->kind * TILES_PER_ROCK;
-        VDP_setSprite(ROCK_SPRITES + i, rock->x, rock->y, SPRITE_SIZE(ROCK_SIDE_TILES, ROCK_SIDE_TILES), TILE_ATTR_FULL(rock->kind < ROCK_KINDS ? PAL0 : TRAFFIC_PALETTE, TRUE, FALSE, FALSE, tile));
+        bool isWaitingBelow = comesFromBehind(rock) && rock->y >= SCREEN_HEIGHT;
+        if (isWaitingBelow) placeObstacle(ROCK_SPRITES + i, rock->x, SCREEN_HEIGHT - ROCK_SIZE, HEADLIGHTS, FALSE);
+        else placeObstacle(ROCK_SPRITES + i, rock->x, rock->y, rock->kind, comesFromBehind(rock));
     }
 }
 
@@ -2008,7 +2069,7 @@ static void crack(Rocks* rocks, Rock* rock)
     playCrackSound();
     for (u16 i = 0; i < ROCK_COUNT; i++)
     {
-        if (rocks->rocks[i].y < SCREEN_HEIGHT) continue;
+        if (isOnItsWay(&rocks->rocks[i])) continue;
         rocks->rocks[i] = other;
         return;
     }
@@ -3408,8 +3469,8 @@ typedef struct
 static const FlightPlan flightPlans[] = {
     { .place = ASTEROIDS, .rockGap = 28, .hatchColumns = 8, .parcelInterval = 40, .goal = 10, .song = THEME },
     { .place = ASTEROIDS, .rockGap = 26, .hatchColumns = 8, .parcelInterval = 50, .goal = 12, .song = THEME },
-    { .place = TRADE_ROUTE, .rockGap = 24, .hatchColumns = 8, .parcelInterval = 60, .goal = 15, .song = NIGHT },
-    { .place = TRADE_ROUTE, .rockGap = 22, .hatchColumns = 8, .parcelInterval = 70, .goal = 18, .song = NIGHT },
+    { .place = TRADE_ROUTE, .rockGap = 12, .hatchColumns = 8, .parcelInterval = 60, .goal = 15, .song = NIGHT },
+    { .place = TRADE_ROUTE, .rockGap = 8, .hatchColumns = 8, .parcelInterval = 70, .goal = 18, .song = NIGHT },
     { .place = ASTEROIDS, .rockGap = 20, .hatchColumns = 6, .parcelInterval = 80, .goal = 20, .song = LATE },
     { .place = ASTEROIDS, .rockGap = 18, .hatchColumns = 6, .parcelInterval = 90, .goal = 22, .song = LATE },
     { .place = ASTEROIDS, .rockGap = 16, .hatchColumns = 6, .parcelInterval = 100, .goal = 25, .song = LATE }

@@ -27,7 +27,7 @@ type Situation = { ship: Thing; rope: Towed[]; rocks: Rock[] };
 export function rocksInField(game: Console): Rock[] {
   const rocks = game.behindPointer("probeRocks", ROCK_COUNT * ROCK_BYTES);
   return Array.from({ length: ROCK_COUNT }, (_, slot) => ({ slot, at: slot * ROCK_BYTES }))
-    .filter(({ at }) => rocks.readUInt8(at + 6) === 0 && rocks.readInt16BE(at + 2) < 224)
+    .filter(({ at }) => rocks.readUInt8(at + 6) === 0 && (rocks.readInt16BE(at + 2) < 224 || rocks.readInt16BE(at + 14) < 0))
     .map(({ slot, at }) => ({
       slot,
       kind: rocks.readUInt16BE(at + 4),

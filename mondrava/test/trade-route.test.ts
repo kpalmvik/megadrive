@@ -48,3 +48,37 @@ test("freight comes in convoys, with no room to slip through", async () => {
   const longest = Math.max(...pictures.map((field) => field.filter((vehicle) => isFreight(vehicle) && isCoupled(vehicle, field)).length));
   expect(longest).toBeGreaterThanOrEqual(2);
 });
+
+const isOvertaking = ({ speedY }: Rock) => speedY < 0;
+const BOTTOM = 224;
+const LIGHTS_FRAMES = 60;
+const AWAY_FROM_THE_MIDDLE_LANE = { left: true };
+const FRAMES_UNTIL_DRAWN = 1;
+const SCREEN_WIDTH = 320;
+const brightness = (game: Console, x: number, y: number) => game.pixels()[(y * SCREEN_WIDTH + x) * 4];
+
+test("overtakers come from behind in the middle lane, after their lights have shown for a second", async () => {
+  const game = await Console.switchOn(await buildRom((source) => catchingNothing(startingWithFlight(3)(source))));
+  game.leaveTitleScreen(102);
+  const framesWithLights: number[] = [];
+  const waiting = new Map<number, number>();
+  for (let frame = 0; frame < MINUTE; frame++) {
+    game.play(1, AWAY_FROM_THE_MIDDLE_LANE);
+    if (game.u32("probeFrame") === 0) continue;
+    const field = rocksInField(game);
+    for (const vehicle of field.filter(isOvertaking)) {
+      expect(lane(vehicle)).toBe(2);
+      const top = vehicle.y - 4;
+      if (top >= BOTTOM) {
+        waiting.set(vehicle.slot, (waiting.get(vehicle.slot) ?? 0) + 1);
+        const isCovered = field.some((other) => other.slot !== vehicle.slot && other.y > BOTTOM - 40 && Math.abs(other.x - vehicle.x) < 20);
+        if (waiting.get(vehicle.slot)! > FRAMES_UNTIL_DRAWN && !isCovered) expect(brightness(game, vehicle.x, BOTTOM - 3)).toBeGreaterThan(200);
+      } else if (waiting.has(vehicle.slot)) {
+        framesWithLights.push(waiting.get(vehicle.slot)!);
+        waiting.delete(vehicle.slot);
+      }
+    }
+  }
+  expect(framesWithLights.length).toBeGreaterThan(5);
+  expect(Math.min(...framesWithLights)).toBeGreaterThanOrEqual(LIGHTS_FRAMES);
+});
