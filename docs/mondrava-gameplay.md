@@ -228,7 +228,7 @@ The owner played them on 29 December 2026. [What we do about it](#four-worlds) w
 - **The first new world is a city at night.** Streets seen from above, with cars instead of rocks. They keep to their lanes, some come from behind, and the music is funky. One world is finished and played before the next one is started.
 - **The ending is the pile, a job title and the next shift.** You get an absurd title based on what you lost, and then the journey starts again, harder, with your best score to beat.
 
-- **No song is played on more than three levels.** *Built.* The owner found the music extremely repetitive after a few levels. The theme now has levels 1-2, a funk tune that the city can keep has 3-4, and a dark, heavy one has 5-7 until the last worlds are decided.
+- **No song is played on more than three levels.** *Built.* The owner found the music extremely repetitive after a few levels. The theme now has levels 1-2, a funk tune that the city can keep has 3-4, and a dark, heavy one has 5-7 until the last worlds are decided. Each song also has a second version with another opening tune, order and lead instruments, but the same chords and feeling. They take turns from flight to flight, so trying a level again doesn't sound the same either.
 
 The new tunes have the theme's length: 384 frames of intro and six parts of 768 frames, with the calm in the fourth part and the climax in the sixth. Then nothing in a flight has to be retimed. The tempo is free as long as whole bars fit. There's room for new pictures, since the game uses about 320 of 1,425 tiles.
 

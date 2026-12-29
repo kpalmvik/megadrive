@@ -1,0 +1,47 @@
+#like theme
+
+; The theme's second version, for every other flight. The chords, sounds and drums are the same, but
+; the tune you know waits until the third part:
+;   V   8  a new, lower tune over the chords of A, on electric piano
+;   B   8  bridge
+;   A'  8  the tune in thirds
+;   C   8  half-time breakdown, now on electric piano
+;   A"  8  the tune a whole tone higher, now on brass
+;   D   8  climax
+
+; ---- the new tune: F G Em Am | F G C C
+*350 o4 a4r8>c8r8d8c4 | <b4r8>d8r8g8d4 | e4.d8<b4g4 | a2r8a8b8>c8
+*351 o4 a4r8>c8r8d8c4 | <b4r8>d8r8e8g4 | e4.c8<g4>c4 | e2^8r8c8e8
+*107 D20 a4b8a8r8a8b4                              ; lighter groove
+*108 D20 a4b8a8r8a8b8c16d16                        ; lighter groove, with a turn
+
+;            intro                                        loop
+A    @4 v13 p3 o4 a4.e8a4b4 >c4.<a8>c4d4 d4.<a8>d4f4 e2r4e8g+8
+     L _0 M1 @3 v15 *350*351  @1 v13 *53*54  *50*52  @3 v15 *55*56  @4 v13 _2*50*51 @1 v13 *57*58 _0*59
+B    @4 v11 p3 o3 a4.e8a4b4 >c4.<a8>c4d4 d4.<a8>d4f4 e2r2
+     L _0 [r1]8  @1 v10 *153*154  *150*152  p3 r1r1r1r1 v9 *56  @4 v11 _2*150*151 *157*158 _0*159
+C    @2 v14 p3 _4*90 _0*90 _-3*91 _-1*65
+     L _0*90 _2*90 _-1*90 _4*90 _0*90 _2*90 _-5*90 _-5*90  *63*64  *66*67
+     _4*90 _0*90 _-5*90 _2*90 _-3*91 _-7*91 _-5*65 _4*65  *68*69 *68 _2*65 _4*65 _5*65 _-5*65
+
+D    @4 v11 p2 o4 a4.a4.a4 a4.a4.a4 a4.a4.a4 g+2^8r8r4
+     L _0 @3 v11 Q6 o4 [r8a8]4 [r8b8]4 [r8g8]4 [r8a8]4  [r8a8]4 [r8b8]4 [r8g8]8
+     [r8a8]4 [r8g8]4 [r8a8]4 [r8g8]4  [r8a8]4 [r8a8]4 [r8b-8]4 [r8b8]4
+     [r8a8]4 [r8b8]4 [r8g8]4 [r8a8]4  [r8a8]4 [r8b8]4 [r8g8]8
+     @5 v12 Q8 a1 a1 g1 b1 a1 b-1 >c1 c+1<
+     @4 v11 Q7 _2*80*81 *80*82 _0*83 Q8
+E    @4 v11 p1 o5 c4.c4.c4 c4.c4.c4 d4.d4.d4 <b2^8r8r4
+     L _0 @3 v11 Q6 o5 [r8e8]4 [r8d8]4 [r8d8]4 [r8c8]4  [r8e8]4 [r8d8]4 [r8e8]8
+     [r8e8]4 [r8d8]4 [r8c8]4 [r8e8]4  [r8f8]4 [r8e8]4 [r8f8]4 [r8d8]4
+     [r8e8]4 [r8d8]4 [r8d8]4 [r8c8]4  [r8e8]4 [r8d8]4 [r8e8]8
+     @5 v12 Q8 c1 c1 e1 d1 f1 d1 e1 e1
+     @4 v11 Q7 _2*180*181 *180*182 _0*183 Q8
+
+F    D20 e4r8e8e4e8e8 e4r8e8e4e8e8 e4e8e8e4e8e8 *103
+     L [*107]7 *108 [*107*100]3 *107*101  [*100]7 *103  [*104]6 *105*106
+     [*102]7 *103 [*102]6 *102 *103
+
+G    @10 v14 *78 L _0 v10 *70*71 v14 *72*73 *70*71  *74*75  _2*70*71 *70*76 _0*77
+H    @11 v14 o4 e1 f1 f1 e1
+     L _0 [r1]8  o5 c1 <b1 >c1 <g1 >d1 c1 d1 <b1  c1 d1 e1 e1 c1 d1 e1 g1  [r1]8
+     _2 >c1 d1 <b1 >c1 c1 d1 e1 e1  c1 d1 <b1 >c1 c1 d1 _0 d1 e1<

@@ -81,6 +81,7 @@ A journey is seven levels, and takes ten minutes if you never miss a goal. It en
 | [res/make_letters.py](mondrava/res/make_letters.py) | Draws those letters from a list of corners |
 | [res/title.mml](mondrava/res/title.mml) | The title screen's music as text: notes, instruments and drum patterns |
 | [res/theme.mml](mondrava/res/theme.mml), [res/night.mml](mondrava/res/night.mml), [res/late.mml](mondrava/res/late.mml) | The songs for levels 1-2, 3-4 and 5-7. Every song has the same length and the same places where it calms down and rises, because the flight follows them |
+| `res/*_2.mml` | A second version of each song. They take turns, so a level never sounds the same twice in a row. The file holds only what differs from the original |
 | `res/*.vgm` | The same music compiled to sound chip commands |
 | [res/make_samples.py](mondrava/res/make_samples.py) | Generates the drum and catch sounds as WAV files |
 | [res/resources.res](mondrava/res/resources.res) | Lists which sounds go into the ROM, and their names in C |
@@ -125,7 +126,7 @@ Tarn has the same `build.ts`, `page.html` and `test/` too, but no sound files, b
 `npm run build` reads the `.vgm` files, not the `.mml` ones. After editing a tune, run both of these from `mondrava/`, then commit both of its files:
 
 ```sh
-npm run music title   # compiles res/title.mml to res/title.vgm. Use theme, night or late for the levels' songs
+npm run music title   # compiles res/title.mml to res/title.vgm. Use theme, night or late for a level's song and its second version
 npm run build
 ```
 

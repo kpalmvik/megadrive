@@ -97,6 +97,7 @@ The same ROM, frames and buttons give the same files, byte for byte. If neither 
 - The build hides compiler warnings unless it fails. Print `result.log` in `buildRom` to see them.
 - `build.ts` has its own small `resources.res` parser that supports only `XGM2` and `WAV`. SGDK's `SPRITE`, `IMAGE` and other types fail until someone adds them.
 - Every song a level can have must have the theme's length: 384 frames before the loop and six parts of 768 after it, with the breakdown in the fourth part and the climax in the sixth. `THEME_INTRO_FRAMES` in `main.c` decides when the launch tunnel blows away, and each song has a table of its drum hits before that. `music.test.ts` checks the lengths and the hits against the `.vgm` files.
+- A file with `#like night` holds only the macros and tracks that differ from `night.mml`, and `music.ts` fills in the rest. Each track or macro it names replaces the whole original one. `npm run music night` compiles both.
 - In MML, `C128` gives a bar 128 frames instead of 96 at `t150`, which is 112.5 BPM. The length of a bar belongs to each track, so every macro needs its own `C128`.
 - Right after `XGM2_play()`, `XGM2_getElapsed()` still returns the previous tune's time. `startSong` waits until it has started over. Test with both short and long waits on the title screen, because the old time can be anything.
 - WAV files must be 16-bit mono at 13300 Hz.

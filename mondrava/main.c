@@ -289,6 +289,7 @@ volatile u16 probeSavedCount;
 volatile u16 probeLooseCount;
 volatile u16 probeMusicTime;
 volatile u16 probeSong;
+volatile u16 probeSongVersion;
 volatile u16 probeBounceCount;
 volatile u16 probeSplitCount;
 volatile u16 probeCalledHatchCount;
@@ -1047,10 +1048,12 @@ static void sendSprites(void)
 // ---- Sound ----
 
 // Every song has the theme's length, so a flight works the same with any of them. The tempo is
-// free: the bars in night.mml are longer, and there are fewer of them.
+// free: the bars in night.mml are longer, and there are fewer of them. The versions take turns, so
+// that no flight sounds quite like the one before it, even when you try the same level again.
+#define SONG_VERSIONS 2
 typedef struct
 {
-    const u8* music;
+    const u8* versions[SONG_VERSIONS];
     const u16* drumHits;
     u16 drumHitCount;
 } Song;
@@ -1075,7 +1078,7 @@ static const u16 lateDrumHits[] = {
     288, 294, 300, 306, 312, 318, 324, 330, 336, 342, 348, 354, 360, 366, 372, 378
 };
 
-#define SONG(name) { music_##name, name##DrumHits, sizeof(name##DrumHits) / sizeof(name##DrumHits[0]) }
+#define SONG(name) { { music_##name, music_##name##_2 }, name##DrumHits, sizeof(name##DrumHits) / sizeof(name##DrumHits[0]) }
 enum { THEME, NIGHT, LATE };
 static const Song songs[] = {
     [THEME] = SONG(theme),
@@ -1146,9 +1149,12 @@ static u16 themePart(u16 musicTime)
 #define CLOCK_JUST_STARTED 4
 static void startSong(u16 song)
 {
+    static u16 version;
     u32 titleTime = XGM2_getElapsed();
-    XGM2_play(songs[song].music);
+    XGM2_play(songs[song].versions[version]);
     probeSong = song;
+    probeSongVersion = version;
+    version = (version + 1) % SONG_VERSIONS;
     while (XGM2_getElapsed() >= titleTime && XGM2_getElapsed() > CLOCK_JUST_STARTED) SYS_doVBlankProcess();
 }
 

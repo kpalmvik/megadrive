@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { playUntil, startingWithFlight, startWith } from "./play.ts";
+import type { Console } from "./console.ts";
+import { playUntil, startingWithFlight, startWith, withGoalsOf } from "./play.ts";
 
 const [SAMPLES_PER_FRAME, INTRO_FRAMES, LOOP_FRAMES] = [735, 384, 6 * 768];
 const LEVELS = 7;
@@ -41,7 +42,7 @@ describe.each(songs)("the song %s", (song) => {
   });
 
   test("hits the drums when the launch tunnel breaks", () => {
-    expect(drumHitsInGame(song)).toEqual(drumHitsInTune(song));
+    expect(drumHitsInGame(song.replace("_2", ""))).toEqual(drumHitsInTune(song));
   });
 });
 
@@ -54,4 +55,18 @@ test("no song is played on more than three levels", async () => {
   const played = await Promise.all(Array.from({ length: LEVELS }, (_, i) => songOnLevel(i + 1)));
   const levelsPerSong = played.map((song) => played.filter((other) => other === song).length);
   expect(Math.max(...levelsPerSong)).toBeLessThanOrEqual(3);
+});
+
+test("trying a level again plays another version of its song", async () => {
+  const game = await startWith(103, withGoalsOf(99));
+  const playing = (game: Console) => [game.u16("probeSong"), game.u16("probeSongVersion")];
+  const heard: number[][] = [];
+  for (let flight = 0; flight < 3; flight++) {
+    playUntil(game, () => game.u16("probeResultCount") === flight && game.u16("probeMusicTime") > INTRO_FRAMES && game.u16("probeMusicTime") < 2 * INTRO_FRAMES, () => game.play(1));
+    heard.push(playing(game));
+  }
+  const [[song, first], [songAgain, second], [, third]] = heard;
+  expect(songAgain).toBe(song);
+  expect(second).not.toBe(first);
+  expect(third).toBe(first);
 });
