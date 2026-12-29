@@ -27,7 +27,7 @@
 // The first half of the lake gives, and the second half takes away. From the middle and on, everything winds down
 // little by little, however well you row: the strokes get slower, the voices leave, and the lake gets darker.
 #define GETS_SLEEPY_AT 1900 // pixels
-#define IS_SLEEPY_AT 3500
+#define IS_SLEEPY_AT 6000
 #define ALL_ASLEEP 32
 #define SLOWER_WHEN_SLEEPY SECONDS(2.9) // for each half of a stroke, which makes a whole one as slow as a slow breath
 #define SLEEPY_VOICES 1 // of what harmony gives

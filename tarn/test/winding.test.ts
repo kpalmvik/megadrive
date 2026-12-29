@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { buildRom } from "../build.ts";
 import { Console } from "./console.ts";
-import { MOORING } from "./lake.ts";
+import { LAST_LILIES, MOORING } from "./lake.ts";
 import { left, right, Rower } from "./rower.ts";
 import { find, spritesOf } from "./sprites.ts";
 import { stars } from "./stars.ts";
@@ -40,11 +40,11 @@ test("and the darker the lake, however well you row, but it doesn't go out", asy
 });
 
 test("the last lilies close as you pass", async () => {
-  const rower = await inHarmonyAt(2860);
+  const rower = await inHarmonyAt(LAST_LILIES - 76);
   const { console } = rower;
   expect(find(console, "LILY_2")).toBeDefined();
   expect(find(console, "LILY_0")).toBeUndefined();
-  for (let i = 0; i < 40 && rower.x < 3200; i++) rower.stroke(right, 3);
+  for (let i = 0; i < 40 && rower.x < LAST_LILIES + 264; i++) rower.stroke(right, 3);
   const buds = spritesOf(console).filter(({ tile }) => tile === find(console, "LILY_0")?.tile);
   expect(buds.length).toBeGreaterThan(0);
   expect(buds.every(({ x }) => x < 180)).toBe(true);

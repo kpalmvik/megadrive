@@ -168,8 +168,10 @@ def bank():
     """The whole shore, all the way round. It passes at half the speed of the boat, so it is half as long as the near water."""
     plain = [segment(seed).rows for seed in (21, 34, 47)]
     mirrored = [[row[::-1] for row in rows] for rows in plain]
-    order = [plain[2], plain[0], mirrored[1], plain[1], with_house().rows, mirrored[0], with_deer().rows, mirrored[2], plain[0], mirrored[1],
-             plain[2], mirrored[0], plain[1], mirrored[2], plain[0], mirrored[1]]
+    order = [plain[2], plain[0], mirrored[1], plain[1], with_house().rows, mirrored[0], with_deer().rows, mirrored[2]]
+    way_home = [plain[0], mirrored[1], plain[2], mirrored[0], plain[1], mirrored[2]]
+    while len(order) < NEAR_COLUMNS * 8 // 2 // SEGMENT:
+        order.append(way_home[(len(order) - 8) % len(way_home)])
     # The stars need three of the colours, so the shore does without its finer details.
     simpler = {TREE_EDGE: TREE_FRONT, HOUSE: TREE_FRONT}
     return [[simpler.get(colour, colour) for part in order for colour in part[y]] for y in range(BANK_HEIGHT)]
@@ -197,13 +199,13 @@ LILY_POND, HOUSE_BY_THE_WATER, DEER_BY_THE_WATER, SWANS = 260, 800, 1430, 2400
 # Where the lilies in the pond are, in pixels from its middle, and from the waterline.
 POND = [(42, 138), (66, 84), (4, 146), (96, 122), (22, 78), (124, 92), (150, 140)]
 PADS = [(LILY_POND + x, y + 3) for x, y in POND] + [(20, 146), (420, 90), (436, 134), (500, 142), (622, 92), (668, 138), (742, 84), (770, 142), (884, 94), (960, 136), (1052, 88), (1090, 140), (1196, 128), (1262, 86), (1350, 142), (1420, 96), (1530, 132), (1640, 90), (1730, 140), (1816, 94)]
-# The far side of the lake has the same pads once more. Whole tiles apart, so that they cost none.
-PADS += [(x + 247 * 8, y) for x, y in PADS if 420 <= x]
-LAST_LILIES = [(x, y - 3) for x, y in PADS if 2900 < x < 3300]
-NEAR_COLUMNS = 512
+NEAR_COLUMNS = 992
 # The land at both ends. The picture is a loop, so what lies to the left of the first jetty is at the end of it.
-SHORE_AT_HOME = 489 * 8
+SHORE_AT_HOME = (NEAR_COLUMNS - 23) * 8
 SHORE_WIDTH = 24
+# The way home has the same pads again and again. Whole tiles apart, so that they cost none.
+PADS += [(x + tiles * 8, y) for tiles in (247, 431, 615, 799) for x, y in PADS if 420 <= x and x + tiles * 8 < SHORE_AT_HOME - 100]
+LAST_LILIES = [(x, y - 3) for x, y in PADS if 4370 < x < 4775]
 
 
 LAND_HEIGHT = 16

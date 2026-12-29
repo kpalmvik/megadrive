@@ -6,8 +6,6 @@ Tarn is a quiet journey by rowing boat for the Mega Drive. You lean left and rig
 
 ![The first screen: a jetty, a rowing boat, and the forest upside down in the water](../tarn/title.png)
 
-It takes a few minutes now. That’s a bit too short, but it works for testing.
-
 ## Goals
 
 Tarn is an evening that takes you from restless to sleepy. Rowing gives your hands and your attention one simple, even thing to follow. The lake answers that rhythm and asks for nothing else. Then it takes itself away, little by little, until all that is left to do is to turn off the TV and go to bed.
@@ -34,7 +32,7 @@ The first half gives, and the second half takes away.
 5. **Coming home.** During the last strokes the stars go out, and the lake and the forest go dark. Only the cabin stays lit. When the boat touches the jetty, the tune comes home, and three seconds later the window goes out.
 6. **The only words.** “Now turn off the TV and go to bed.” They fade, and the screen stays black.
 
-It takes 2 minutes 40 seconds if you follow the oars all the way, and over 4 minutes if you rest four seconds after every third stroke.
+It takes about five and a half minutes if you follow the oars all the way, and over nine if you rest four seconds after every third stroke. The way home from the middle is more than three quarters of that, and nothing new wakes up after the swans.
 
 ## The rules
 
@@ -144,7 +142,7 @@ Wind Down in the Balance app was an inspiration. It combines [eye movement and t
 
 ### The length
 
-It should be longer than it is now. How much is not decided. One suggestion is five to six minutes, with a longer second half and nothing new in it, since most of the dimming now comes in the last 30 seconds. The boat shouldn’t get slower, because that has been frustrating twice.
+It was 2 minutes 40 seconds, which was a bit too short. Now it’s about five and a half minutes, and nobody has played it yet. If it’s too long, take some of the lake away before the last eleven strokes, which are the slowest. If it’s too empty, that may be the point. The boat shouldn’t get slower, because that has been frustrating twice.
 
 ### Softer notes on the way home
 
@@ -159,6 +157,7 @@ Only Kristofer has played it so far, and the goals are newer than most of the pl
 | Does it make you sleepy? | Play the whole journey at bedtime, on a TV | You turn it off and go to bed, instead of playing again |
 | Can people find the pace by themselves? | Hand it over and say nothing | They row left and right within a minute, and the lake has begun to glow after two |
 | Does someone who hurries slow down? | The same, with someone restless | They slow down on their own, and don’t think it’s broken |
+| Do ten-second strokes feel calm, or slow? | Row the last two minutes with the oars all the way | You stop thinking about when to turn |
 | Is the middle too empty? | Watch from the fireflies to the swans, about half a minute | They keep rowing and don’t look for something else to do |
 
 ## Where it came from
