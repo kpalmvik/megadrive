@@ -164,7 +164,7 @@ test.each([2200, 2280, 2360, 2440])("the tune never stops in the middle of a sen
 
 test("someone who touches just as a sentence begins still hears it end", async () => {
   const beginning = await buildRom((source) =>
-    source.replace("#define START_X 42", `#define START_X ${MOORING - 70}`).replace("if (strokesLeft >= BARS) return song;", "return song;"),
+    source.replace("#define START_X 42", `#define START_X ${MOORING - 70}`).replace("#define FIRST_HARMONY 0", "#define FIRST_HARMONY 12").replace("if (strokesLeft >= BARS) return song;", "return song;"),
   );
   const rower = new Rower(await Console.switchOn(beginning));
   const ear = new Ear(rower.console);

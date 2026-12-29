@@ -1,7 +1,7 @@
 import { beforeAll, expect, test } from "vitest";
 import { buildRom } from "../build.ts";
 import { Console } from "./console.ts";
-import { right, Rower } from "./rower.ts";
+import { left, right, Rower } from "./rower.ts";
 import { stars } from "./stars.ts";
 
 const FULL_GLOW = 32;
@@ -44,7 +44,13 @@ test("the first stroke begins to light up the dark lake, and waiting doesn't", a
 test("while you keep the pace, the lake gets brighter without ever pulsing", async () => {
   const rower = await rowerWith(game);
   const levels: number[] = [];
-  for (let i = 0; i < 9; i++) levels.push(...watch(rower, 1.7, { right: true }), ...watch(rower, 1.7, { left: true }));
+  rower.reachForTheFirstStroke();
+  for (let lean = right as object, i = 0; i < 400; i++) {
+    const oars = rower.console.u16("probeOars");
+    if (oars === 256) lean = left;
+    if (oars === 0) lean = right;
+    levels.push(...watch(rower, 0.1, lean));
+  }
   expect(largestJump(levels)).toBeLessThan(NOTICEABLE);
   expect(deepestDip(levels)).toBeLessThan(NOTICEABLE);
   expect(rower.glow).toBe(FULL_GLOW);

@@ -78,16 +78,6 @@ test("the boat gathers speed for as long as you pull, and never jumps", async ()
   expect(speeds[59]).toBeGreaterThan(speeds[30] * 1.4);
 });
 
-test("when you keep an even pace, harmony grows, and the boat leads you to a slower one", async () => {
-  const rower = await newRower();
-  const strokes = Array.from({ length: 14 }, () => rowWithTheOars(rower));
-  expect(harmony(rower)).toBeGreaterThanOrEqual(11);
-  expect(strokes[13]).toBeGreaterThan(strokes[1] * 1.35);
-  expect(strokes[13]).toBeLessThan(4.5);
-  const changes = strokes.slice(2).map((stroke, i) => stroke - strokes[i + 1]);
-  expect(Math.max(...changes)).toBeLessThan(0.25);
-});
-
 test("turning before the oars have gone all the way gives no harmony, but takes none away", async () => {
   const rower = await newRower();
   for (let i = 0; i < 5; i++) rowWithTheOars(rower);

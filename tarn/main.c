@@ -11,24 +11,25 @@
 
 // The rower sits with their back to where the boat is going. Leaning right pulls the oars, and leaning left
 // reaches forward for the next stroke. It takes as long as it takes, and both are equally slow.
-#define QUICKEST_LEAN SECONDS(1.2)
-#define SLOWER_PER_HARMONY SECONDS(0.06)
 #define BITE SECONDS(0.15) // before the blade has a proper grip of the water
 
 // Harmony is what you get for following the oars all the way, back and forward. It makes the leaning slower, so that
-// the boat leads you to a calmer pace, adds notes, and brings out the stars.
+// the boat leads you to a calmer pace, and brings out the stars. When it's full, the song begins.
 #define FULL_HARMONY 12
+static const u16 leanTimes[FULL_HARMONY + 1] = { // each about an eighth longer than the last, up to a slow breath
+    SECONDS(1.2), SECONDS(1.35), SECONDS(1.52), SECONDS(1.71), SECONDS(1.92), SECONDS(2.16), SECONDS(2.43),
+    SECONDS(2.73), SECONDS(3.08), SECONDS(3.46), SECONDS(3.89), SECONDS(4.38), SECONDS(4.82),
+};
 #define FIRST_HARMONY 0
 #define LOOKS_AROUND_FOR SECONDS(8) // which isn't a mistake, so harmony stays that long
 #define FADES_EVERY SECONDS(3)
 
 // The first half of the lake gives, and the second half takes away. From the middle and on, everything winds down
-// little by little, however well you row: the strokes get slower, the voices leave, and the lake gets darker.
-#define GETS_SLEEPY_AT 1900 // pixels
-#define IS_SLEEPY_AT 6000
+// little by little, however well you row: the voices leave, and the lake gets darker.
+#define GETS_SLEEPY_AT 3800 // pixels
+#define IS_SLEEPY_AT 6360
 #define ALL_ASLEEP 32
-#define SLOWER_WHEN_SLEEPY SECONDS(2.9) // for each half of a stroke, which makes a whole one as slow as a slow breath
-#define SLEEPY_VOICES 1 // of what harmony gives
+#define SLEEPY_VOICES 1
 #define SLEEPY_LIGHT 5
 
 // How brightly the lake glows. The console only has eight shades of each primary colour, so a
@@ -162,13 +163,13 @@ static void playNote(Voice voice, u16 note, u16 quieter) {
 static u16 harmony = FIRST_HARMONY;
 static u16 sleepiness; // 0 until the middle of the lake, and ALL_ASLEEP near home
 
-// How much of your harmony is left to hear or see.
-static u16 windDownTo(u16 least) {
-    return min(harmony, FULL_HARMONY - ((FULL_HARMONY - least) * sleepiness >> 5));
+// How much is left to hear or see as the lake falls asleep.
+static u16 windDown(u16 level, u16 least) {
+    return min(level, FULL_HARMONY - ((FULL_HARMONY - least) * sleepiness >> 5));
 }
 
 // The oars are a music box, and each stroke is a bar of 6/8, the old rhythm of rowing songs: long, short,
-// long, short. So the song always keeps your pace, and harmony decides how much of it you hear.
+// long, short. The whole tune is there from the start of the song, and the other voices join as it goes on.
 #define FILL 0x80 // accompaniment, while the tune holds its note
 #define SILENT 0
 typedef struct {
@@ -225,7 +226,11 @@ static const Bar *song = songs[0];
 #define HOME (&song[BARS - 1])
 static const Bar *bar = &songs[0][BARS - 1];
 #define ALMOST_HOME (&song[BARS - 2])
-static bool isAtRest = TRUE; // the song has come home, and starts over with the next stroke
+static bool isAtRest = TRUE; // the oars have been still, and the music has come home
+static bool isSongPlaying; // it waits until you have found the pace, and until then you only hear the note that is home
+#define ONLY_HOME 1
+#define FIRST_VOICES 4
+static u16 voices = FIRST_VOICES;
 static u16 lastNote;
 
 typedef enum { PULL_BEGINS, ON_THE_WAY_BACK, REACH_BEGINS, ON_THE_WAY_FORWARD } Moment;
@@ -255,6 +260,7 @@ static void playChord(u16 quieter) {
 
 static void comeToRest(void) {
     isAtRest = TRUE;
+    isSongPlaying = FALSE;
     bar = HOME;
     letGo(SPARKLE);
     playNote(DEEP, bar->deep, DEEP_VOLUME + 4);
@@ -277,9 +283,17 @@ static const Bar *whereToBegin(u16 strokesLeft) {
 }
 
 static void nextBar(bool wasWholeStroke, u16 strokesLeft) {
-    if (isAtRest) bar = whereToBegin(strokesLeft);
-    else if (wasWholeStroke) bar = bar == HOME ? whereToBegin(strokesLeft) : bar + 1;
+    const bool isPlaying = isSongPlaying;
     isAtRest = FALSE;
+    isSongPlaying = harmony == FULL_HARMONY;
+    if (!isSongPlaying) {
+        bar = HOME;
+    } else if (!isPlaying) {
+        bar = whereToBegin(strokesLeft);
+    } else if (wasWholeStroke) {
+        bar = bar == HOME ? whereToBegin(strokesLeft) : bar + 1;
+        voices = min(voices + 1, FULL_HARMONY);
+    }
 }
 
 #define MOMENTS 4
@@ -295,6 +309,9 @@ static void playMoment(Moment moment, u16 heard) {
         playNote(DEEP, bar->deep, DEEP_VOLUME);
         if (heard >= CHORDS_FROM) playChord(CHORD_VOLUME);
     }
+    // A slow stroke outlasts these. Left to ring, they would end as a faint buzz.
+    if (moment == ON_THE_WAY_FORWARD)
+        for (Voice voice = DEEP; voice <= HIGH; voice++) letGo(voice);
     if (note == SILENT || heard < (isFill ? FILLS_FROM : heardFrom[moment])) return;
     if (isFill) {
         playNote(SPARKLE, note, FILL_VOLUME);
@@ -306,7 +323,7 @@ static void playMoment(Moment moment, u16 heard) {
 }
 
 static void playMusicBox(Moment moment) {
-    playMoment(moment, windDownTo(SLEEPY_VOICES));
+    playMoment(moment, isSongPlaying ? windDown(voices, SLEEPY_VOICES) : ONLY_HOME);
 }
 
 // The other sound chip makes noise, which is what water sounds like. 15 is silent.
@@ -435,7 +452,7 @@ static u16 pullTime;
 static u16 pullEnded; // where the oars were
 
 static u16 leanStep(void) {
-    return divu(times(FULL_SWEEP, tick), QUICKEST_LEAN + harmony * SLOWER_PER_HARMONY + (times(SLOWER_WHEN_SLEEPY, sleepiness) >> 5));
+    return divu(times(FULL_SWEEP, tick), leanTimes[harmony]);
 }
 
 static bool passes(u16 mark, u16 from, u16 to) {
@@ -486,6 +503,7 @@ static void leanBack(void) {
 }
 
 static void reachForward(void) {
+    sinceYouRowed = 0;
     const u16 before = you.oars, step = leanStep();
     you.oars = before > step ? before - step : 0;
     if (before == pullEnded && before > FULL_SWEEP / 2) playMusicBox(REACH_BEGINS);
@@ -730,7 +748,7 @@ static void approachSlowly(u16 *level, u16 wanted, u16 *waited, u16 every) {
 static void lightTheLake(void) {
     static u16 glowWaited, starsWaited, windowWaited;
     loseThePace();
-    const u16 light = windDownTo(SLEEPY_LIGHT);
+    const u16 light = windDown(harmony, SLEEPY_LIGHT);
     approachSlowly(&windowLight, isAwake[HOUSE] ? 32 : 0, &windowWaited, SECONDS(0.12));
     const u16 dark = darkness();
     const u16 wanted = isAlone ? 0 : min(FIRST_GLOW + light * GLOW_PER_HARMONY, FULL_GLOW - dark);
@@ -1244,7 +1262,7 @@ static void letTheNightFall(void) {
     nightfall = clamp((pixel(you.x) - START_X) / ((NIGHT_HAS_FALLEN - START_X) / NIGHTFALL), 0, NIGHTFALL);
 }
 
-static void windDown(void) {
+static void letTheLakeFallAsleep(void) {
     sleepiness = clamp((pixel(you.x) - GETS_SLEEPY_AT) / ((IS_SLEEPY_AT - GETS_SLEEPY_AT) / ALL_ASLEEP), 0, ALL_ASLEEP);
 }
 
@@ -1259,7 +1277,7 @@ int main(bool hard) {
         listenForAPause();
         wakeWhatIsNear();
         letTheNightFall();
-        windDown();
+        letTheLakeFallAsleep();
         followYou();
         lightTheLake();
         putOutTheLights();

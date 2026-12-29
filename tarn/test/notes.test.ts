@@ -6,16 +6,15 @@ import { left, right, Rower } from "./rower.ts";
 
 const [D2, F2] = [38, 41];
 const [A4, C5, D5] = [69, 72, 74];
-const LEAN = 1.35;
 let game: Awaited<ReturnType<typeof buildRom>>;
 
 beforeAll(async () => {
-  game = await buildRom((source) => source.replace("modu(vtimer, TUNES)", "0"));
+  game = await buildRom((source) => source.replace("modu(vtimer, TUNES)", "0").replace("#define FIRST_HARMONY 0", "#define FIRST_HARMONY 12"));
 });
 
 async function listener() {
   const rower = new Rower(await Console.switchOn(game));
-  rower.reachForTheFirstStroke();
+  rower.console.play(300, left);
   const ear = new Ear(rower.console);
   /** Follows the oars all the way, and returns what the beginning of the pull sounded like. */
   const stroke = () => {
@@ -37,9 +36,7 @@ test("each stroke plays the next note of the tune, over a deep one", async () =>
 test("the last note makes room when the next one begins", async () => {
   const { ear, stroke } = await listener();
   stroke();
-  ear.listen(LEAN, right);
-  ear.listen(LEAN - 0.4, left);
-  const before = ear.note(ear.listen(0.4, left), C5);
+  const before = ear.note(stroke(), C5);
   ear.listen(0.6, right);
   expect(decibels(ear.note(ear.listen(0.4, right), C5), before)).toBeLessThan(-15);
 });
@@ -53,6 +50,14 @@ test("when the oars have been still for a while, the music comes home, and then 
   rower.wait(0.3);
   expect(decibels(ear.note(ear.listen(0.6), D2), waiting)).toBeGreaterThan(15);
   expect(tuneNote(ear, stroke())).toBe(A4);
+});
+
+test("the deep note is let go before it gets so weak that it turns into a buzz", async () => {
+  const { rower, ear } = await listener();
+  const first = ear.note(ear.listen(0.5, right), F2);
+  while (rower.console.u16("probeOars") < 256) rower.console.play(1, right);
+  while (rower.console.u16("probeOars") > 20) rower.console.play(1, left);
+  expect(decibels(ear.note(ear.listen(0.3, left), F2), first)).toBeLessThan(-35);
 });
 
 test("the tune goes on undisturbed when something wakes up", async () => {

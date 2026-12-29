@@ -23,7 +23,7 @@ export class Rower {
 
   /** The oars begin in the middle, so a whole first stroke starts with leaning forward. */
   reachForTheFirstStroke() {
-    if (!this.isReady) this.console.play(Math.round(this.framesPerSecond * 0.75), { left: true });
+    if (!this.isReady && this.console.u16("probeOars") !== READY) this.console.play(Math.round(this.framesPerSecond * 0.75), { left: true });
     this.isReady = true;
   }
 
