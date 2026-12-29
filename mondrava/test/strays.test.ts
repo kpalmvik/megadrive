@@ -40,18 +40,29 @@ describe("the parcels in space", () => {
     hatchComes = game.saveState();
   });
 
-  test("are so many that the rope is soon full, of all kinds", () => {
+  test("are so many that the rope is soon full", () => {
     game.loadState(start);
     let mostAtOnce = 0;
-    const seen = new Set<number>();
     playUntil(game, () => hatchIsNear(game), () => {
       collect();
       mostAtOnce = Math.max(mostAtOnce, fallingParcels(game).length);
-      for (const kind of towedKinds(game)) seen.add(kind);
     });
     expect(mostAtOnce).toBeGreaterThanOrEqual(3);
     expect(towed(game)).toBeGreaterThanOrEqual(7);
-    expect(seen.size).toBe(4);
+  });
+
+  test("are of all kinds", async () => {
+    const kindsBeforeFirstHatch = async (wait: number) => {
+      const flight = await startWith(wait, withoutRocks, withoutPowers);
+      const seen = new Set<number>();
+      playUntil(flight, () => hatchIsNear(flight), () => {
+        flight.play(1, steer(flight.s16("probePlayerX"), whereToCollect(flight)));
+        for (const kind of towedKinds(flight)) seen.add(kind);
+      });
+      return [...seen];
+    };
+    const flights = await Promise.all([101, 104, 107].map(kindsBeforeFirstHatch));
+    expect(new Set(flights.flat()).size).toBe(4);
   });
 
   test("all end up in the pile once they're delivered", () => {

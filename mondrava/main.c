@@ -113,7 +113,7 @@
 #define FLOOR_LETTERS_Y (2 * PLATE_SIZE)
 #define STRIPED_ROWS 2
 // The level and the goal, painted in letters of 2x2 tiles. The goal is above the title, because the
-// floor slides down and that part stays in sight the longest.
+// floor slides down when the clamps open and that part stays in sight the longest.
 #define PAINTED_LEVEL_ROW 14
 #define PAINTED_GOAL_ROW 4
 #define PAINTED_LETTERS_MAX 16
@@ -771,6 +771,7 @@ static const u16 bayColors[32] = {
     [16 + 4] = RGB24_TO_VDPCOLOR(0xB69200),
     [16 + 5] = RGB24_TO_VDPCOLOR(0x242424),
     [16 + 6] = RGB24_TO_VDPCOLOR(0x6D4924),
+    [16 + 7] = RGB24_TO_VDPCOLOR(0xFFFFFF),
 };
 
 static u16 paletteColor(u16 palette, u16 color)
@@ -2238,14 +2239,17 @@ static const u16 drumHits[] = {
     288, 300, 306, 312, 318, 324, 330, 336, 342, 348, 354, 360, 372
 };
 #define DRUM_HITS (sizeof(drumHits) / sizeof(drumHits[0]))
-#define SECOND_BAR 96
 
+// For the first half of the intro, clamps hold the ship. The floor jolts and breaks, but the level
+// and the goal are whole for long enough to be read.
+#define CLAMPS_OPEN (THEME_INTRO_FRAMES / 2)
+#define FIRST_ROW_BELOW_PAINT (PAINTED_LEVEL_ROW / FLOOR_PLATE_TILES + 1)
 // A background is 256 pixels high and repeats, so the floor can pass by for ever. Like
 // the stars, it moves in 1/256 pixels, and nothing jumps when the 16-bit number
 // overflows. A hole stays where it is on the background and comes back every lap.
 #define ENGINE_KICK (3 * SUBPIXELS)
 #define ENGINE_KICK_FADE_SHIFT 3
-#define TUNNEL_ACCELERATION 11
+#define TUNNEL_ACCELERATION 16
 #define STAR_RUSH_AFTER_LAUNCH 24
 
 #define PARCEL_SPREAD 72
@@ -2273,6 +2277,7 @@ typedef struct
     u16 nextHit;
     u16 collapse;
     bool isTorn[FLOOR_PLATE_ROWS][FLOOR_PLATE_COLUMNS];
+    bool isReleased;
     bool isLetterLoose[TITLE_LENGTH];
     Flying letters[TITLE_LENGTH];
     Flying plates[FLYING_PLATES];
@@ -2320,7 +2325,7 @@ static u16 writePoints(char* text, u16 points)
 // One of the four tiles of a letter that is twice as big as the font's. The paint covers the floor
 // but not the gaps between its plates, so the tile has to be put together for its place.
 #define FLOOR_GAP_COLOR 1
-#define PAINT_COLOR 4
+#define FRESH_PAINT_COLOR 7
 static void mixPaintedTile(char letter, u16 column, u16 row, u32* tile)
 {
     const u32* original = letterPicture(font, letter);
@@ -2335,7 +2340,7 @@ static void mixPaintedTile(char letter, u16 column, u16 row, u32* tile)
             u16 shift = 28 - 4 * x;
             u16 floorColor = (floor[y] >> shift) & 0xF;
             bool isPainted = (letterRow >> (28 - 4 * (half + x / 2))) & 0xF;
-            tile[y] |= (u32) (isPainted && floorColor != FLOOR_GAP_COLOR ? PAINT_COLOR : floorColor) << shift;
+            tile[y] |= (u32) (isPainted && floorColor != FLOOR_GAP_COLOR ? FRESH_PAINT_COLOR : floorColor) << shift;
         }
     }
 }
@@ -2481,6 +2486,7 @@ static void tearSomePlate(Tunnel* tunnel)
     {
         u16 column = randomBelow(FLOOR_PLATE_COLUMNS);
         u16 row = randomBelow(FLOOR_PLATE_ROWS);
+        if (!tunnel->isReleased && row < FIRST_ROW_BELOW_PAINT) continue;
         bool isVisible = floorToScreen(tunnel, row * PLATE_SIZE) < SCREEN_HEIGHT - PLATE_SIZE;
         if (tunnel->isTorn[row][column] || !isVisible) continue;
         if (bestColumn >= 0 && collapseOrder(tunnel->collapse, column) >= collapseOrder(tunnel->collapse, bestColumn)) continue;
@@ -2490,11 +2496,23 @@ static void tearSomePlate(Tunnel* tunnel)
     if (bestColumn >= 0) tearPlate(tunnel, bestColumn, bestRow);
 }
 
-static void hitDrum(Tunnel* tunnel, u16 time)
+static void hitDrum(Tunnel* tunnel)
 {
     tunnel->engineKick = ENGINE_KICK;
     tearSomePlate(tunnel);
-    if (time >= SECOND_BAR) tearSomePlate(tunnel);
+    if (tunnel->isReleased) tearSomePlate(tunnel);
+}
+
+static void strainAgainstClamps(Tunnel* tunnel)
+{
+    tunnel->floorScroll = tunnel->engineKick;
+}
+
+static void rushForward(Tunnel* tunnel, u16 framesSinceRelease)
+{
+    tunnel->floorSpeed = tunnel->engineKick + framesSinceRelease * TUNNEL_ACCELERATION;
+    tunnel->floorScroll += tunnel->floorSpeed;
+    tunnel->starRush = tunnel->floorSpeed / SUBPIXELS;
 }
 
 static void throwParcel(Tunnel* tunnel, u16 time, s16 playerX)
@@ -2571,19 +2589,19 @@ static void aimParcels(Tunnel* tunnel, s16 playerX)
 
 static void rushThroughTunnel(Tunnel* tunnel, u16 time, s16 playerX)
 {
+    tunnel->isReleased = time >= CLAMPS_OPEN;
     while (tunnel->nextHit < DRUM_HITS && time >= drumHits[tunnel->nextHit])
     {
-        hitDrum(tunnel, time);
+        hitDrum(tunnel);
         tunnel->nextHit++;
     }
     if (time >= tunnel->nextParcelTime && time < PARCELS_END) throwParcel(tunnel, time, playerX);
 
     tunnel->titleFrame++;
     if (tunnel->settleFramesLeft > 0) tunnel->settleFramesLeft--;
-    tunnel->floorSpeed = tunnel->engineKick + (time < SECOND_BAR ? 0 : (time - SECOND_BAR) * TUNNEL_ACCELERATION);
+    if (tunnel->isReleased) rushForward(tunnel, time - CLAMPS_OPEN);
+    else strainAgainstClamps(tunnel);
     tunnel->engineKick -= tunnel->engineKick >> ENGINE_KICK_FADE_SHIFT;
-    tunnel->floorScroll += tunnel->floorSpeed;
-    tunnel->starRush = tunnel->floorSpeed / SUBPIXELS;
     scrollFloor(tunnel->floorScroll / SUBPIXELS);
 }
 

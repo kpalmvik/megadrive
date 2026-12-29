@@ -8,7 +8,7 @@ There is one game, the beginning and end of another, and one tech demo.
 
 ![The title MONDRAVA in large pink, orange and yellow letters on a starry night sky, with PRESS START below](mondrava/title.png)
 
-![A small patched-up freighter flying between grey rocks in space, with eight coloured parcels on a rope that swings far out to the right. The corner says 0/1000, and below it two large yellow arrows show that a dock is coming on the left](mondrava/screenshot.png)
+![A small patched-up freighter flying between grey rocks in space, with coloured parcels on a rope that swings out to the left. The corner says 3600/1000, and two large yellow arrows show that a dock is coming on the right](mondrava/screenshot.png)
 
 [Mondrava's gameplay](docs/mondrava-gameplay.md) describes the game it's meant to become, which is quite different from what you can play today.
 
@@ -47,7 +47,7 @@ Sprillora is built the same way, in `sprillora/`. It plays by itself.
 
 So is Tarn, in `tarn/`. Hold the right arrow key to lean back and pull the oars, and the left one to lean forward again. The game explains nothing, on purpose.
 
-In Mondrava, press Start, which is the Enter key, to leave the title screen. The left and right arrow keys steer the ship. The ship starts in Mondrava's launch tunnel, which hasn't been serviced for a while. It falls apart in time with the drums, in a different way each time, while undelivered parcels tumble towards you. Fly into them, or swing the end of your rope into them, and they're tied on. When the music's intro is over, what's left of the tunnel blows away and you're in space, where the rocks are.
+In Mondrava, press Start, which is the Enter key, to leave the title screen. The left and right arrow keys steer the ship. The ship starts in Mondrava's launch tunnel, which hasn't been serviced for a while. Clamps hold the ship for three seconds, so you have time to read the level and its goal in white on the floor. Then the tunnel falls apart in time with the drums, in a different way each time, while undelivered parcels tumble towards you. Fly into them, or swing the end of your rope into them, and they're tied on. When the music's intro is over, what's left of the tunnel blows away and you're in space, where the rocks are.
 
 Take whatever you can get, and hang on to it. Parcels get scarcer from level to level. They come in four colours, each with its own mark. What the ship catches slides down the rope and is tied to its end. The end of the rope catches things too, so you can save a near miss by swinging at it. The more you tow, the fuller the music gets. The ship climbs to make room for each parcel, and the rope is full at eight, when the ship is halfway up the screen. After that, a new parcel pushes out the oldest one, next to the ship, and the rest move up.
 

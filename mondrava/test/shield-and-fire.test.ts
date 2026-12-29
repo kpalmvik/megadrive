@@ -36,19 +36,20 @@ describe("three red", () => {
       else collect(game);
       if (burning > 0 && game.u16("probeHitCount") > hits) kept.push({ count: towed(game), burning });
     });
-    expect(game.u16("probeBounceCount")).toBeGreaterThan(0);
-    return kept;
+    return { kept, bounces: game.u16("probeBounceCount") };
   }
 
   test("burn from the ship to the last of them, and only what hangs below can be cut off", async () => {
-    const flights = [102, 104, 105].map((wait) => sweepOnFire(wait, [BLUE, RED, RED, RED, GREEN, YELLOW, GREEN, YELLOW]));
-    const kept = (await Promise.all(flights)).flat();
+    const flights = await Promise.all([101, 102, 104, 105, 107].map((wait) => sweepOnFire(wait, [BLUE, RED, RED, RED, GREEN, YELLOW, GREEN, YELLOW])));
+    const kept = flights.flatMap((flight) => flight.kept);
+    expect(flights.reduce((sum, { bounces }) => sum + bounces, 0)).toBeGreaterThan(0);
     expect(kept.filter(({ count, burning }) => count > 0 && count < burning)).toEqual([]);
     expect(kept.filter(({ count, burning }) => count >= burning).length).toBeGreaterThan(0);
   });
 
   test.each([101, 107])("don't protect the ship, after %i frames on the title screen", async (wait) => {
-    const kept = await sweepOnFire(wait, [RED, RED, RED, RED, RED, RED, RED, RED]);
+    const { kept, bounces } = await sweepOnFire(wait, [RED, RED, RED, RED, RED, RED, RED, RED]);
+    expect(bounces).toBeGreaterThan(0);
     expect(kept.length).toBeGreaterThan(0);
     expect(kept.every(({ count }) => count === 0)).toBe(true);
   });

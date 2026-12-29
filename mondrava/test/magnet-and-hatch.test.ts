@@ -37,7 +37,7 @@ describe("three green", () => {
 
   test("pull loose cargo closer, but only when there's room for it", async () => {
     const pulls = { withRoom: [] as number[], full: [] as number[] };
-    for (const { wait, edits } of [{ wait: 105, edits: [] }, { wait: 103, edits: [withoutRocks] }]) {
+    for (const { wait, edits } of [{ wait: 101, edits: [] }, { wait: 105, edits: [] }, { wait: 107, edits: [] }, { wait: 103, edits: [withoutRocks] }]) {
       game = await startWith(wait, ...edits, withoutHatches, withRopeOf([GREEN, GREEN, GREEN, RED, YELLOW, BLUE, RED, YELLOW]));
       const pilot = new Pilot(game, { protectsRope: false });
       const keepAway = ({ x }: { x: number }) => flyTo(game, x > MIDDLE ? x - 50 : x + 50);
