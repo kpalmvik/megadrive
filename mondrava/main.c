@@ -127,7 +127,7 @@
 #define TUNNEL_PARCELS 6
 
 // The Z80 counts music frames, always 60 per second, so this is right on 50 Hz
-// consoles too. It has to match the part before the loop in theme.mml.
+// consoles too. It has to match the part before the loop in every song.
 #define THEME_INTRO_BARS 4
 #define THEME_BEATS_PER_BAR 4
 #define THEME_FRAMES_PER_BEAT 24
@@ -288,6 +288,7 @@ volatile u16 probeEndCatchCount;
 volatile u16 probeSavedCount;
 volatile u16 probeLooseCount;
 volatile u16 probeMusicTime;
+volatile u16 probeSong;
 volatile u16 probeBounceCount;
 volatile u16 probeSplitCount;
 volatile u16 probeCalledHatchCount;
@@ -1045,6 +1046,43 @@ static void sendSprites(void)
 
 // ---- Sound ----
 
+// Every song has the theme's length, so a flight works the same with any of them. The tempo is
+// free: the bars in night.mml are longer, and there are fewer of them.
+typedef struct
+{
+    const u8* music;
+    const u16* drumHits;
+    u16 drumHitCount;
+} Song;
+
+// When the drums hit during the intro, in music frames, because that's when the launch tunnel
+// breaks. music.test.ts checks them against the songs.
+static const u16 themeDrumHits[] = {
+    0, 36, 48, 72, 84,
+    96, 132, 144, 168, 180,
+    192, 216, 228, 240, 264, 276,
+    288, 300, 306, 312, 318, 324, 330, 336, 342, 348, 354, 360, 372
+};
+static const u16 nightDrumHits[] = {
+    0, 24, 48, 56, 80,
+    128, 152, 176, 184, 192, 208, 224, 232, 240,
+    256, 264, 272, 280, 288, 296, 304, 312, 320, 328, 336, 344, 352, 360, 368, 376
+};
+static const u16 lateDrumHits[] = {
+    0, 36, 72,
+    96, 132, 168, 174, 180, 186,
+    192, 204, 216, 228, 240, 252, 264, 276,
+    288, 294, 300, 306, 312, 318, 324, 330, 336, 342, 348, 354, 360, 366, 372, 378
+};
+
+#define SONG(name) { music_##name, name##DrumHits, sizeof(name##DrumHits) / sizeof(name##DrumHits[0]) }
+enum { THEME, NIGHT, LATE };
+static const Song songs[] = {
+    [THEME] = SONG(theme),
+    [NIGHT] = SONG(night),
+    [LATE] = SONG(late)
+};
+
 static void playCatchSound(void)
 {
     XGM2_playPCM((const u8*) sfx_catch, sizeof(sfx_catch), CATCH_CHANNEL);
@@ -1106,10 +1144,11 @@ static u16 themePart(u16 musicTime)
 // XGM2_play only leaves a message for the Z80. Until the Z80 has read it, its clock
 // still shows how long the title music has played.
 #define CLOCK_JUST_STARTED 4
-static void startTheme(void)
+static void startSong(u16 song)
 {
     u32 titleTime = XGM2_getElapsed();
-    XGM2_play(music_theme);
+    XGM2_play(songs[song].music);
+    probeSong = song;
     while (XGM2_getElapsed() >= titleTime && XGM2_getElapsed() > CLOCK_JUST_STARTED) SYS_doVBlankProcess();
 }
 
@@ -2231,15 +2270,6 @@ static u32 showTitleScreen(Stars* stars)
 // company's launch tunnel, which falls apart with every drum hit. Loose cargo tumbles
 // past, so the player gets to steer, collect and tow before the real job begins.
 
-// When the drums hit during the intro, in music frames. It has to match theme.mml.
-static const u16 drumHits[] = {
-    0, 36, 48, 72, 84,
-    96, 132, 144, 168, 180,
-    192, 216, 228, 240, 264, 276,
-    288, 300, 306, 312, 318, 324, 330, 336, 342, 348, 354, 360, 372
-};
-#define DRUM_HITS (sizeof(drumHits) / sizeof(drumHits[0]))
-
 // For the first half of the intro, clamps hold the ship. The floor jolts and breaks, but the level
 // and the goal are whole for long enough to be read.
 #define CLAMPS_OPEN (THEME_INTRO_FRAMES / 2)
@@ -2274,6 +2304,7 @@ typedef struct
     u32 titleFrame;
     u16 settleFramesLeft;
     u16 floorScroll, floorSpeed, engineKick;
+    const Song* song;
     u16 nextHit;
     u16 collapse;
     bool isTorn[FLOOR_PLATE_ROWS][FLOOR_PLATE_COLUMNS];
@@ -2590,7 +2621,7 @@ static void aimParcels(Tunnel* tunnel, s16 playerX)
 static void rushThroughTunnel(Tunnel* tunnel, u16 time, s16 playerX)
 {
     tunnel->isReleased = time >= CLAMPS_OPEN;
-    while (tunnel->nextHit < DRUM_HITS && time >= drumHits[tunnel->nextHit])
+    while (tunnel->nextHit < tunnel->song->drumHitCount && time >= tunnel->song->drumHits[tunnel->nextHit])
     {
         hitDrum(tunnel);
         tunnel->nextHit++;
@@ -2659,9 +2690,10 @@ static void updateTunnel(Tunnel* tunnel, s16 playerX)
     placeTunnel(tunnel);
 }
 
-static void setUpTunnel(Tunnel* tunnel, u32 titleFrame, bool isAfterTitle)
+static void setUpTunnel(Tunnel* tunnel, const Song* song, u32 titleFrame, bool isAfterTitle)
 {
     memset(tunnel, 0, sizeof(*tunnel));
+    tunnel->song = song;
     tunnel->titleFrame = titleFrame;
     tunnel->settleFramesLeft = isAfterTitle ? BAY_SETTLE_FRAMES : 0;
     tunnel->collapse = randomBelow(COLLAPSE_COUNT);
@@ -3133,16 +3165,17 @@ typedef struct
     u8 hatchColumns;
     u8 parcelInterval;
     u8 goal;
+    u8 song;
 } FlightPlan;
 
 static const FlightPlan flightPlans[] = {
-    { .rockGap = 28, .hatchColumns = 8, .parcelInterval = 40, .goal = 10 },
-    { .rockGap = 26, .hatchColumns = 8, .parcelInterval = 50, .goal = 12 },
-    { .rockGap = 24, .hatchColumns = 8, .parcelInterval = 60, .goal = 15 },
-    { .rockGap = 22, .hatchColumns = 8, .parcelInterval = 70, .goal = 18 },
-    { .rockGap = 20, .hatchColumns = 6, .parcelInterval = 80, .goal = 20 },
-    { .rockGap = 18, .hatchColumns = 6, .parcelInterval = 90, .goal = 22 },
-    { .rockGap = 16, .hatchColumns = 6, .parcelInterval = 100, .goal = 25 }
+    { .rockGap = 28, .hatchColumns = 8, .parcelInterval = 40, .goal = 10, .song = THEME },
+    { .rockGap = 26, .hatchColumns = 8, .parcelInterval = 50, .goal = 12, .song = THEME },
+    { .rockGap = 24, .hatchColumns = 8, .parcelInterval = 60, .goal = 15, .song = NIGHT },
+    { .rockGap = 22, .hatchColumns = 8, .parcelInterval = 70, .goal = 18, .song = NIGHT },
+    { .rockGap = 20, .hatchColumns = 6, .parcelInterval = 80, .goal = 20, .song = LATE },
+    { .rockGap = 18, .hatchColumns = 6, .parcelInterval = 90, .goal = 22, .song = LATE },
+    { .rockGap = 16, .hatchColumns = 6, .parcelInterval = 100, .goal = 25, .song = LATE }
 };
 _Static_assert(sizeof(flightPlans) / sizeof(flightPlans[0]) >= JOURNEY_FLIGHTS, "Every flight needs a plan");
 
@@ -3216,7 +3249,7 @@ static void setUpFlight(Flight* flight, u16 number, u32 titleFrame, bool isAfter
     for (u16 i = 0; i < FALLING_COUNT; i++) flight->falling[i] = (Parcel) { .y = SCREEN_HEIGHT };
     flight->framesToNextParcel = FRAMES_BEFORE_FIRST_PARCEL;
     flight->isTunnelShowing = TRUE;
-    setUpTunnel(&flight->tunnel, titleFrame, isAfterTitle);
+    setUpTunnel(&flight->tunnel, &songs[flight->plan->song], titleFrame, isAfterTitle);
     hideSprites(BUBBLE_SPRITE, 1);
     hideSprites(MAGNET_WAVE_SPRITES, MAGNET_WAVES);
     placeScore(0, flight->plan->goal);
@@ -3574,7 +3607,7 @@ static bool playFlight(Stars* stars, Pile* pile, u16 number, u32 titleFrame, boo
     static Flight flight;
     setUpFlight(&flight, number, titleFrame, isAfterTitle);
     setSparkle(0);
-    startTheme();
+    startSong(flight.plan->song);
 
     while (!isFlightOver(&flight))
     {

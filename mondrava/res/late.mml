@@ -1,0 +1,191 @@
+#title Late Shift
+#platform megadrive
+
+; Dark and heavy in C minor, for levels 5 to 7. The same tempo and form as theme.mml, but half of
+; it is half-time, so it feels slower and more dangerous.
+;
+; Intro (4 bars, once), then a 48-bar loop:
+;   A   8  bells over half-time drums                    Cm Ab Cm Db G
+;   B   8  the tune, with a breakbeat                    Cm Ab Fm G
+;   C   8  bridge, climbing                              Ab Bb Cm Cm Ab Bb G G
+;   D   8  breakdown: only bells, strings and a drone    Cm Db Cm Db Ab Fm G G
+;   B'  8  the tune in thirds, a whole tone higher       D minor
+;   C'  8  climax: Bb C Dm Dm Bb C, and G7 leads home
+
+; ---- FM voices:  ALG FB, then AR DR SR RR SL TL KS ML DT SSG per operator
+@1 fm ; hollow lead: a modulator at twice the pitch leaves only the odd overtones
+   4   4
+  24   6   1   6   2  28   0   2   3   0
+  22   4   1   7   1   0   0   1   3   0
+  24   6   1   6   2  34   0   2   7   0
+  22   4   1   7   1   4   0   1   7   0
+@2 fm ; growling bass: two voices, slightly out of tune with each other
+   4   6
+  31   6   1   8   2  22   0   1   3   0
+  31   4   1  10   1   1   0   1   3   0
+  31   7   1   8   2  26   0   1   7   0
+  31   4   1  10   1   3   0   1   7   0
+@4 fm ; brass, as in theme.mml
+   4   5
+  17   8   0   7   2  24   0   1   3   0
+  24   6   0   9   1   0   0   1   3   0
+  16   8   0   7   2  28   0   1   7   0
+  23   6   0   9   1   2   0   1   7   0
+@5 fm ; strings, as in theme.mml
+   4   4
+  14   6   0   5   2  32   0   1   3   0
+  13   4   0   6   1   2   0   1   3   0
+  13   6   0   5   2  36   0   2   7   0
+  12   4   0   6   1   4   0   1   7   0
+@6 fm ; bell
+   4   2
+  31  14   5   5   4  34   0   7   0   0
+  31  10   6   5   4   4   0   2   0   0
+  31  12   5   5   4  36   0   3   3   0
+  31   9   5   5   3   4   0   1   0   0
+
+@M1 0:18 | V0:0.2:4              ; vibrato, only on notes held longer than 18 frames
+
+; ---- PSG envelopes
+@10 psg 15 14 13>7:10 6>0:8      ; arpeggio pluck
+@11 psg 9 11 13 / 13 12>0:10     ; soft harmony
+@40 psg 14>0:4                   ; closed hat
+@42 psg 15>10:4 9>0:12           ; open hat
+@43 psg 15:3 14>0:42             ; crash cymbal
+
+; ---- samples
+@20 pcm "kick.wav"
+@21 pcm "snare.wav"
+@22 pcm "tom_high.wav"
+@23 pcm "tom_low.wav"
+@24 pcm "taiko.wav"
+@25 pcm "snare_big.wav"
+@26 pcm "snare_ghost.wav"
+*20 @20c    ; drum a = kick
+*21 @21c    ; drum b = snare
+*22 @22c    ; drum c = high tom
+*23 @23c    ; drum d = low tom
+*24 @24c    ; drum e = taiko
+*25 @25c    ; drum f = big snare
+*26 @26c    ; drum g = ghost note
+*40 @40o9b  ; hat a = closed
+*41 @42o9b  ; hat b = open
+*42 @43o9b  ; hat c = crash
+
+; Every track plays the intro before L: mmlc drops a loop point at time zero.
+
+; ---- the tune, one bar each
+*50 o5 g4.>c8e-4d4
+*51 o6 c2<g4b-4
+*52 o6 c4.<b-8a-4g4
+*53 o5 a-2e-2
+*54 o5 f4.a-8>c4<b-4
+*55 o5 a-4.g8f4c4
+*56 o5 g4.f8d4g4
+*57 o5 b2>d4<g4
+; the bridge
+*58 o6 c4.<a-8>c4e-4
+*59 o6 d4.<b-8>d4f4
+*60 o6 e-2.^8d8
+*61 o6 c4.<b-8g2
+*62 o6 g2f4e-4
+*63 o6 d2<b2
+; the breakdown, on bells
+*64 o5 g4>c8e-4.d4
+*65 o5 a-4>d-8f4.e-4
+*66 o5 a-4>d-8f4.a-4
+*67 o6 e-4c8<a-4.>c4
+*68 o5 a-4f8>c4.<a-4
+*69 o5 b4g8>d4.<b4
+; the climax
+*70 o6 c8.<a-16>c8e-8^8c8e-4
+*71 o6 d8.<b-16>d8f8^8d8f4
+*72 o6 g4.f8e-8f8e-8c8
+*73 o6 e-4.d8c8d8c8<g8
+*74 o6 d8.<b16>d8g8^8f8d4
+*75 o5 b8>d8f8d8<b8>d8<b8g8
+
+; ---- second voice: the tune's thirds, and brass stabs that are transposed from G
+*150 o5 e-4.g8>c4<b-4
+*151 o5 g2e-4g4
+*152 o5 a-4.g8e-4e-4
+*153 o5 e-2c2
+*154 o5 c4.f8a-4g4
+*155 o5 f4.e-8c4<a-4
+*156 o4 b4.>d8<b4>d4
+*157 o5 g2b4d4
+*158 o4 r4g8.g16r4g8r8
+
+; ---- bass. The first two are riffs on C minor, the rest are written on C and transposed
+*80 o3 c8.c16r8c8r16c16e-8<b-8>c8
+*81 o3 c8.c16r8c8r16g16f8e-8<b-8
+*82 o3 c8c16c16r8c8c16c16g8>c8<g8
+*83 o3 c1
+*84 o3 [c16c16>c16<c16]4
+
+; ---- bells: broken chords in threes, so they drift against the beat
+*90 o5 [g8>c8e-8<]2g8>c8          ; Cm
+*91 o5 [a-8>c8e-8<]2a-8>c8        ; Ab
+*92 o5 [a-8>d-8f8<]2a-8>d-8       ; Db
+*93 o5 [g8b8>d8<]2g8b8            ; G
+*94 o5 [a-8>c8f8<]2a-8>c8         ; Fm
+*95 o5 [b-8>d8f8<]2b-8>d8         ; Bb
+
+; ---- PSG arpeggios
+*100 o5 [g16>c16e-16c16<]4        ; Cm
+*101 o5 [a-16>c16e-16c16<]4       ; Ab
+*102 o5 [g16b16>d16<b16]4         ; G
+*103 o5 [a-16>c16f16c16<]4        ; Fm
+*104 o5 [b-16>d16f16d16<]4        ; Bb
+
+; ---- drum bars. Each needs its own D: letters are resolved per track, not by the caller
+*110 D20 a8.a16r4f4r8a8                            ; half-time
+*111 D20 a8.a16r4f4r16a16c16d16                    ; half-time, with a turn
+*112 D20 a8a8b8.g16r16g16a16a16b8.g16              ; breakbeat
+*113 D20 a8a8b8.g16r16g16a8r8b16g16                ; breakbeat, answer
+*114 D20 b16b16a16b16b16a16b16b16a16c16c16c16d16d16f16f16
+*115 D20 e4.a8f4r8a8                               ; breakdown
+*116 D20 [f16]10 c16c16d16d16e16f16                ; build-up
+*117 D20 a8a16a16b8a16g16a16b16a16a16b8a16b16      ; climax
+; hats: a plain bar, one that opens with a crash, and a busy one
+*120 D40 [a8]7b8
+*121 D40 c4[a8]5b8
+*122 D40 [a16a16a16b16]4
+
+ABCDEFGHJ t150
+
+;            intro                                    loop
+A    @4 v13 p3 o4 g1a-1>c1<b1
+     L _0 M1 @1 v13 r1r1 o6 r2c4<b-4 a-1 r1r1 f4.a-8>d-4<a-4 g1  *50*51*52*53*54*55*56*57
+     *58*59*60*61*58*59*62*63  @6 v15 *64*65*64*66*67*68*69 o6 d4f8g4.f4
+     @1 v13 _2*50*51*52*53*54*55*56*57  *70*71*72*73*70*71 _0*74*75
+B    @4 v12 p1 o4 e-1f1a-1g1
+     L _0 @5 v11 p1 o4 g1g1a-1a-1g1g1a-1g1  @4 v11 *158*158 _1*158*158*158*158 _0*158*158
+     @5 v11 a-1b-1g1g1a-1b-1g1g1  g1a-1g1a-1a-1a-1g1g1
+     @1 v11 _2*150*151*152*153*154*155*156*157  @4 v12 _3*158 _5*158 _2*158*158 _3*158 _5*158 _0*158*158
+C    @2 v13 p3 o3 [c8]8 [d-8]8 [f8]8 <[g8]4[g16]8
+     L _0*80*81 _-4*82*82 _0*80*81 _1*82 _-5*82  _0*80*81 _-4*82*82 _5*82*82 _-5*82*82
+     _-4*82 _-2*82 _0*80*81 _-4*82 _-2*82 _-5*82*82
+     _0*83 _1*83 _0*83 _1*83 _-4*83 _5*83 _-5*83 _-5*84
+     _2*80*81 _-2*82*82 _7*82*82 _-3*82*82  _-2*84 _0*84 _2*84*84 _-2*84 _0*84 _-5*84*84
+
+D    @6 v13 p2 *90*92*94*93
+     L _0 v13 *90*90*91*91*90*90*92*93  v12 *90*90*91*91*94*94*93*93  *91*95*90*90*91*95*93*93
+     v10 r8.*64*65*64*66*67*68*69 o6 d4f8g4.r16
+     v12 _2*90*90*91*91*94*94*93*93  *91*95*90*90*91*95 _0*93*93
+E    @5 v11 p2 o5 c1d-1f1d1
+     L _0 @5 v11 o5 e-1e-1e-1e-1e-1e-1f1d1  e-1e-1e-1e-1c1c1d1d1  e-1f1e-1e-1e-1f1d1d1
+     e-1f1e-1f1e-1c1d1d1  _2 e-1e-1e-1e-1c1c1d1d1  e-1f1e-1e-1e-1f1 _0 d1d1
+
+F    D20 e4.e8r4e4 e4.e8r4f16f16f16f16 f8a8a8a8f8a8a8a8 [a16a16f16a16]2c16c16c16c16d16d16f16f16
+     L [*110*110*110*111]2  [*112*113]3*112*114  [*112*113]3*112*114  [*115]7*116
+     [*112*113]3*112*114  [*117]7*114
+
+G    @10 v12 r1r1 *103*102
+     L _0 [r1]8  v13 *100*100*101*101*103*103*102*102  *101*104*100*100*101*104*102*102
+     [r1]7 *102  _2*100*100*101*101*103*103*102*102  *101*104*100*100*101*104 _0*102*102
+H    @11 v13 r1r1r1r1
+     L _0 [r1]8  o4 e-1e-1c1c1c1c1<b1b1>  >c1d1c1c1c1d1<b1b1  [r1]8
+     _2 e-1e-1c1c1c1c1<b1b1>  >c1d1c1c1c1d1 _0 <b1b1
+J    D40 'mode 1' v13 c1 c1 r1 r2[a16]8
+     L c1[*120]7  *121[*120]7  *121[*120]7  c1 [r1]6 [a8]8  *121[*120]7  [*121*122*122*122]2

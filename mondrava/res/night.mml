@@ -1,0 +1,195 @@
+#title Night Traffic
+#platform megadrive
+
+; Funk in E minor, for levels 3 and 4. It fits the same flight as theme.mml, but isn't as fast:
+; a bar is 128 frames instead of 96 (C128), so a sixteenth is 8 frames, and it runs at 112.5 BPM.
+; The intro is 3 bars where the theme has 4, and each part is 6 bars where the theme has 8.
+;
+; Intro (3 bars, once), then a 36-bar loop:
+;   A   6  the groove, with only scraps of the tune      Em7 A7, Cmaj7 B7
+;   B   6  the tune
+;   C   6  bridge, round the circle of fifths            Am7 D7 Gmaj7 Cmaj7 F#m7b5 B7
+;   D   6  breakdown, half-time
+;   B'  6  the tune in thirds, a minor third higher      G minor
+;   C'  6  climax: the bridge up there too, and B7 leads home
+
+; ---- FM voices:  ALG FB, then AR DR SR RR SL TL KS ML DT SSG per operator
+@1 fm ; reedy lead
+   4   6
+  22   8   2   6   2  26   0   1   3   0
+  24   5   1   8   1   0   0   1   3   0
+  20   9   2   6   2  32   0   2   7   0
+  24   6   1   8   1   5   0   1   7   0
+@2 fm ; slap bass: the modulators are gone in a moment, and that's the slap
+   3   5
+  31  16   8   7   3  26   0   1   0   0
+  31  15   6   7   3  32   0   3   0   0
+  31  16   6   7   3  30   0   1   0   0
+  31   9   4   9   2   0   0   1   0   0
+@3 fm ; electric piano, as in theme.mml
+   4   3
+  31  12   4   6   4  34   0   4   0   0
+  31  10   5   8   3   3   0   1   0   0
+  31  12   4   6   4  38   0   1   3   0
+  31  10   5   8   3   5   0   1   3   0
+@4 fm ; brass, as in theme.mml
+   4   5
+  17   8   0   7   2  24   0   1   3   0
+  24   6   0   9   1   0   0   1   3   0
+  16   8   0   7   2  28   0   1   7   0
+  23   6   0   9   1   2   0   1   7   0
+@5 fm ; strings, as in theme.mml
+   4   4
+  14   6   0   5   2  32   0   1   3   0
+  13   4   0   6   1   2   0   1   3   0
+  13   6   0   5   2  36   0   2   7   0
+  12   4   0   6   1   4   0   1   7   0
+@6 fm ; clavinet
+   4   6
+  31  13   6   8   4  26   0   3   0   0
+  31  13   8  10   3   2   0   1   0   0
+  31  15   8   8   4  32   0   5   3   0
+  31  14   8  10   3   6   0   1   3   0
+
+@M1 0:18 | V0:0.18:3             ; vibrato, only on notes held longer than 18 frames
+
+; ---- PSG envelopes
+@10 psg 15 14 13>7:10 6>0:8      ; arpeggio pluck
+@11 psg 9 11 13 / 13 12>0:10     ; soft harmony
+@12 psg 14 11 6 2 0              ; a damped guitar string
+@40 psg 14>0:4                   ; closed hat
+@42 psg 15>10:4 9>0:10           ; open hat
+@43 psg 15:3 14>0:42             ; crash cymbal
+
+; ---- samples
+@20 pcm "kick.wav"
+@21 pcm "snare.wav"
+@22 pcm "tom_high.wav"
+@23 pcm "tom_low.wav"
+@24 pcm "taiko.wav"
+@25 pcm "snare_big.wav"
+@26 pcm "snare_ghost.wav"
+*20 @20c    ; drum a = kick
+*21 @21c    ; drum b = snare
+*22 @22c    ; drum c = high tom
+*23 @23c    ; drum d = low tom
+*24 @24c    ; drum e = taiko
+*25 @25c    ; drum f = big snare
+*26 @26c    ; drum g = ghost note
+*40 @40o9b  ; hat a = closed
+*41 @42o9b  ; hat b = open
+*42 @43o9b  ; hat c = crash
+
+; Every track plays the intro before L: mmlc drops a loop point at time zero.
+; Lengths are resolved per track, so every macro needs its own C128.
+
+; ---- the tune, one bar each
+*50 C128 o5 r8b8>d16e8d16r16<b16a8g8a16r16
+*51 C128 o5 b4^16a16g16e16r4r8e16g16
+*52 C128 o5 a8b8>d16e8g16r16e16d8<b8a16r16
+*53 C128 o6 e4.^16d16<b8a8g8e16r16
+*54 C128 o6 e16r16e16r8d16r8<b16r16b16r8a16r8
+*55 C128 o5 g16a16b-16b16>d8d+8^4r4
+; scraps of it
+*56 C128 o5 r2r8e16g16a16b16r8
+*57 C128 o6 r2e8d16<b16r16a16g8
+; the bridge
+*58 C128 o6 c4.<b16>c16e4d8c8
+*59 C128 o5 a4.f+8a4>c4
+*60 C128 o5 b4.a16b16>d4c8<b8
+*61 C128 o5 g4.e8g4b4
+*62 C128 o5 a4.g16a16>c4<b8a8
+*63 C128 o5 b4d+8f+8a8b8>d+8f+8
+; the breakdown
+*64 C128 o5 r4b8.>d16e2
+*65 C128 o6 r4d8.<b16a2
+*66 C128 o5 r4g8.a16b2
+*67 C128 o5 r4e8.g16a4b4
+*68 C128 o6 c4.<b16>c16<a2
+; the climax
+*69 C128 o6 c8<b16>c16r8e8r16d16c8<b8a8
+*70 C128 o5 a8.f+16r8a8r8>c8d8<a8
+*71 C128 o5 b8a16b16r8>d8r16c16<b8a8g8
+*72 C128 o5 g8.e16r8g8r8b8>e8<b8
+*73 C128 o5 a8g16a16r8>c8r16<b16a8>c8e8
+*74 C128 o6 d+8<b16>d+16r8f+8r16e16d+8<b8a8
+
+; ---- second voice: the tune's thirds, and brass answers in its gaps
+*150 C128 o5 r8g8b16>c+8<b16r16g16f+8e8f+16r16
+*151 C128 o5 g4^16f+16e16<b16r4r8b16>d16
+*152 C128 o5 f+8g8b16>c+8e16r16c+16<b8g8f+16r16
+*153 C128 o6 c+4.^16<b16g8f+8e8<b16r16
+*154 C128 o6 c16r16c16r8<b16r8g16r16g16r8f+16r8
+*155 C128 o5 d+16f+16g16g16a8b8^4r4
+*156 C128 o5 r2r16c+16r16c+16r4
+*157 C128 o5 g8r16g16r8g8r8g8g8r8
+
+; ---- bass. The first two are riffs on E and A, the rest are written on E and transposed
+*80 C128 o3 e8r16e16r8g16a16r8>e16r16d8<b16r16
+*81 C128 o3 a8r16a16r8>c16c+16r8e16r16d8<b16g16
+*82 C128 o3 e8r16e16r8>e16r8<b16r16b16>e8<b8
+*83 C128 o3 e8r16e16r8>e16r8<b-16r16b-16>e8<b-8
+*84 C128 o3 [e16e16>e16<e16]4
+*85 C128 o3 e2r8.b16>d8<b8
+*86 C128 o3 e2r8.b16>e8<b8
+
+; ---- clavinet: the third and the seventh of each chord, transposed from G and D
+*90 C128 o4 r8g16r8g16r4g16r8g16r8
+*91 C128 o5 r8d16r8d16r4d16r8d16r8
+
+; ---- PSG: damped guitar on two notes, and broken chords
+*95 C128 o5 r16b16r16b16b16r16>d16<r16b16r8b16b16>d16<r16b16
+*96 C128 o5 r16a16r16a16a16r16>c+16<r16a16r8a16a16>c+16<r16a16
+*97 C128 o5 [a16>c16e16g16<]4
+*98 C128 o5 [f+16a16>c16d16<]4
+*99 C128 o5 [f+16g16b16>d16<]4
+*100 C128 o5 [e16g16b16>e16<]4
+*101 C128 o5 [e16a16>c16e16<]4
+*102 C128 o5 [d+16f+16a16b16]4
+
+; ---- drum bars. Each needs its own D: letters are resolved per track, not by the caller
+*110 C128 D20 a8a8b8.g16r16g16a8b8.g16                    ; groove
+*111 C128 D20 a8.a16b8.g16r16a16a8b8.g16                  ; groove with a skip
+*112 C128 D20 a8a8b8b16g16a16b16b16b16c16c16d16d16        ; fill
+*113 C128 D20 e4r4f4r8a16a16                              ; half-time
+*114 C128 D20 [f16]8 f16f16c16c16d16d16e16f16             ; build-up
+*115 C128 D20 a8a16a16b8g16a16g16a16a8b8b16b16            ; climax
+; hats: a plain bar, one that opens with a crash, and a busy one
+*120 C128 D40 [a8a16a16a8b8]2
+*121 C128 D40 c4a8b8a8a16a16a8b8
+*122 C128 D40 [a16a16b8]4
+
+ABCDEFGHJ t150 C128
+
+;            intro                                                    loop
+A    @4 v13 p3 o4 b8.b16r8b16>d16r8e16d16<b8r8 b8.b16r8b16>d16e8r8r4 d+1
+     L _0 M1 @1 v14 r1*56 r1*57 *54*55  *50*51*52*53*54*55  *58*59*60*61*62*63
+     @3 v15 *64*65*66*67*68 @1 v13 *63  v14 _3*50*51*52*53*54*55  *69*70*71*72*73 _0*74
+B    @4 v12 p1 o4 e8.e16r8e16g16r8a16b-16b8r8 e8.e16r8e16g16b8r8r4 a1
+     L _0 @4 v12 p1 r1r1r1r1 *154*155  r1*156r1*156 *154*155  @5 v11 p3 o5 g1f+1f+1e1e1d+1
+     @3 v9 p1 r8.*64*65*66 o5r4e8.g16a4r16 r1r1  @1 v12 _3*150*151*152*153*154*155
+     @4 v12 *157 _2*157*157 _0*157*157 _-4*157
+C    @2 v15 p3 o3 e8.e16r8e16g16r8a16b-16b8r8 e8.e16r8e16g16>e8r8<e8g16a16 [<b16>]16
+     L *80*81*80*81 _-4*82 _-5*82  _0*80*81*80*81 _-4*82 _-5*82
+     _5*82 _-2*82 _3*82 _-4*82 _2*83 _-5*82  _0*85*85 _-4*86*86 _5*85 _-5*84
+     _3*80*81*80*81 _-1*82 _-2*82  _-4*82 _1*82 _6*82 _-1*82 _5*83 _-5*84
+
+D    @6 v14 p2 r1r1 o4 [a16]16
+     L _0 *90*90*90*90 _-3*90 _-4*90  _0*90*90*90*90 _-3*90 _-4*90
+     _0*90 _-1*90*90 _-3*90*90 _-4*90  @5 v12 _0 o4 g1g1e1e1g1d+1
+     @6 v14 _3*90*90*90*90 _0*90 _-1*90  _3*90 _2*90*90 _0*90*90 _-4*90
+E    @6 v14 p1 r1r1 o5 [d+16]16
+     L _0*91 _-1*91 _0*91 _-1*91 _-3*91 _-5*91  _0*91 _-1*91 _0*91 _-1*91 _-3*91 _-5*91
+     _-2*91*91 _-3*91*91 _-5*91*91  @5 v12 _0 o5 d1d1<b1b1>c1<a1
+     @6 v14 _3*91 _2*91 _3*91 _2*91 _0*91 _-2*91  _1*91*91 _0*91*91 _-2*91 _-5*91
+
+F    D20 e8.a16r8a16a16r8f8r4 e8.a16r8a16a16e8f8a16a16f8 a16a16f16a16a16f16a16a16f16c16c16c16d16d16f16f16
+     L [*110]5*112  [*110*111]2*110*112  [*111]5*112  [*113]5*114  [*110*111]2*111*112  [*115]5*112
+
+G    @12 v15 r1r1 *102
+     L _0 *95*96*95*96*100*102  *95*96*95*96*100*102  @10 v13 *97*98*99*100*101*102
+     v12 r1r1*100*100*97*102  @12 v15 _3*95*96*95*96*100*102  @10 v13 *97*98*99*100*101 _0*102
+H    @11 v14 r1r1 o4 f+1
+     L _0 [r1]6  o4 b1a1b1a1g1f+1  [r1]6  o4 b1b1g1g1>c1<b1  _3 b1a1b1a1g1f+1  >c1c1<b1b1a1 _0 f+1
+J    D40 'mode 1' v15 c2r2 r2c2 r1
+     L [*120]6  *121[*120]5  *121[*120]5  c1 [[r8a8]4]4 [a16]16  *121[*120]5  *121[*122]5

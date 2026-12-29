@@ -91,13 +91,13 @@ A simulated pilot who dodges rocks on the way got about 70% of its parcels into 
 
 **Saving loose cargo is built too,** but it has been too hard, too easy and then changed again on 29 December 2026. What a rock cuts off is shoved aside and falls out of sight in about a second. After half a second, the ship and the end of the rope can catch it again, one parcel at a time. *Not playtested.*
 
-| Saved of what was cut off, 16 cuts, simulated pilots | Before | Now |
+| Saved of what was cut off, simulated pilots: 16 cuts before, 36 now | Before | Now |
 |---|---|---|
-| Goes after it within a quarter of a second | 92% | 50% |
-| Goes after it within 0.7 seconds | 94% | 15% |
-| Never moves | 10% | 8% |
+| Goes after it within a quarter of a second | 92% | 34% |
+| Goes after it within 0.7 seconds | 94% | 19% |
+| Never moves | 10% | 14% |
 
-The earlier version popped up before it fell, to give people time to react. With that, hitting a rock on purpose was a free way to reshuffle the rope. Four parcels come loose in an average cut, so now you save about two if you're quick. If that's too hard, lower `DRIFT_PUSH`. If too much comes back by itself, raise `SHOVE_SPEED`.
+The earlier version popped up before it fell, to give people time to react. With that, hitting a rock on purpose was a free way to reshuffle the rope. Four parcels come loose in an average cut, so now you save one or two if you're quick. If that's too hard, lower `DRIFT_PUSH`. If too much comes back by itself, raise `SHOVE_SPEED`.
 
 **A full rope can't save anything,** so the parcel that a ninth one pushes out is gone. It used to bounce off the rope, and you could keep it in the air, take a new power and catch it again.
 
@@ -228,7 +228,9 @@ The owner played them on 29 December 2026. [What we do about it](#four-worlds) w
 - **The first new world is a city at night.** Streets seen from above, with cars instead of rocks. They keep to their lanes, some come from behind, and the music is funky. One world is finished and played before the next one is started.
 - **The ending is the pile, a job title and the next shift.** You get an absurd title based on what you lost, and then the journey starts again, harder, with your best score to beat.
 
-The new tunes should have the theme's tempo and length: four bars of intro and six parts of eight bars. Then nothing in a flight has to be retimed. There's room for new pictures, since the game uses about 320 of 1,425 tiles.
+- **No song is played on more than three levels.** *Built.* The owner found the music extremely repetitive after a few levels. The theme now has levels 1-2, a funk tune that the city can keep has 3-4, and a dark, heavy one has 5-7 until the last worlds are decided.
+
+The new tunes have the theme's length: 384 frames of intro and six parts of 768 frames, with the calm in the fourth part and the climax in the sixth. Then nothing in a flight has to be retimed. The tempo is free as long as whole bars fit. There's room for new pictures, since the game uses about 320 of 1,425 tiles.
 
 ## The journey
 

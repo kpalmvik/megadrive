@@ -79,8 +79,9 @@ A journey is seven levels, and takes ten minutes if you never miss a goal. It en
 | [main.c](mondrava/main.c) | The whole game, with all graphics except the title's letters. It's annotated, so start here |
 | [letters.h](mondrava/letters.h) | The title's letters as hex digits, 32x32 pixels each |
 | [res/make_letters.py](mondrava/res/make_letters.py) | Draws those letters from a list of corners |
-| [res/title.mml](mondrava/res/title.mml), [res/theme.mml](mondrava/res/theme.mml) | The music for the title screen and the game as text: notes, instruments and drum patterns |
-| [res/title.vgm](mondrava/res/title.vgm), [res/theme.vgm](mondrava/res/theme.vgm) | The same music compiled to sound chip commands |
+| [res/title.mml](mondrava/res/title.mml) | The title screen's music as text: notes, instruments and drum patterns |
+| [res/theme.mml](mondrava/res/theme.mml), [res/night.mml](mondrava/res/night.mml), [res/late.mml](mondrava/res/late.mml) | The songs for levels 1-2, 3-4 and 5-7. Every song has the same length and the same places where it calms down and rises, because the flight follows them |
+| `res/*.vgm` | The same music compiled to sound chip commands |
 | [res/make_samples.py](mondrava/res/make_samples.py) | Generates the drum and catch sounds as WAV files |
 | [res/resources.res](mondrava/res/resources.res) | Lists which sounds go into the ROM, and their names in C |
 | [page.html](mondrava/page.html) | Template for the browser page |
@@ -124,7 +125,7 @@ Tarn has the same `build.ts`, `page.html` and `test/` too, but no sound files, b
 `npm run build` reads the `.vgm` files, not the `.mml` ones. After editing a tune, run both of these from `mondrava/`, then commit both of its files:
 
 ```sh
-npm run music title   # compiles res/title.mml to res/title.vgm. Use theme for the game's music
+npm run music title   # compiles res/title.mml to res/title.vgm. Use theme, night or late for the levels' songs
 npm run build
 ```
 
@@ -140,7 +141,7 @@ unzip genesis_plus_gx_libretro.dylib.zip
 python3 tools/record_music.py ./genesis_plus_gx_libretro.dylib mondrava/mondrava.bin mondrava/res/title.vgm recordings
 ```
 
-That records the title music. For the game's music, add `--press-start` after the script's name and use `theme.vgm`.
+That records the title music. For the first level's song, add `--press-start` after the script's name and use `theme.vgm`. For another song, change `.song` on the first line of `flightPlans` in `main.c` first.
 
 Keep the core and the recordings outside the repo, or delete them afterwards.
 
@@ -177,6 +178,7 @@ Keep the core and the recordings outside the repo, or delete them afterwards.
 - **Mixed colours take detours.** Each colour has eight steps of red, green and blue. Darkening a grey can turn it green, because the three don't step down together. Yellow light fading into blue water also passes through green, unless it's sent another way.
 - **The limits shape the design.** There is 64 KB of RAM and no floating point hardware. The screen shows at most 80 sprites, 20 on any one line, and only about 7 KB of graphics can be sent per frame. [Designing a game](docs/designing-a-game.md) has the full list, with measured costs.
 
+- **The same time can hold different tempos.** A flight counts frames, not bars. 384 frames of intro is four bars at 150 BPM, but also exactly three at 112.5. That's how slow funk and a fast theme can fit the same rocks, docks and launch.
 - **Two tunes can be one story.** The title music ends on E major, which wants to move to A minor, and the game's theme starts there. Pressing Start gives the answer the title was waiting for.
 - **Epic is arrangement, not more channels.** The theme already used every channel we can, so it grows by changing what they play: a quiet breakdown, a key change and denser drums. Drum samples share one channel, so each hit cuts off the last. The crash cymbal is therefore noise from the PSG chip, which can ring while the drums play.
 
