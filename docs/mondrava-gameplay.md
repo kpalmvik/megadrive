@@ -250,7 +250,7 @@ From 29 December 2026, in the order we'd try them:
 2. **You can lose what you have stored.** A hit on the ship could knock delivered parcels out into space, where you can catch some of them. Today a hit with an empty rope costs nothing. It needs a cause you can see, or a dock is no relief any more.
 3. **A thief** that grabs the end of the rope. You shake it off by swinging. This changes "no enemies" below.
 4. **Other dangers, one per place:** laser beams in a scrapyard, which cut the rope where they cross it, or a nebula where you only see what's close.
-5. **Cargo with other properties** than a colour. The riskiest one, since neither matching colours nor orders worked. It has to be something you feel in the rope, such as weight or something about to explode.
+5. **Something other than parcels,** with different properties, that you collect in space. Neither matching colours nor orders worked, so the difference has to be felt in the rope. Suggestions, none of them decided: ice that melts and is worth less the longer you tow it, scrap metal that is heavy and swings wide, and a fuel tank that explodes when hit and takes its neighbours with it. The trade route could introduce them, as cargo that freighters drop. It's last because it's the riskiest, not because it matters least.
 
 ## The journey
 
