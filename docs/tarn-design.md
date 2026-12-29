@@ -18,13 +18,16 @@ Above the mist line, there is only a faint glow. In the water, you can see the l
 
 ## Goals
 
-Tarn succeeds if a player who starts out pressing buttons ends up choosing not to.
+Tarn is an evening that takes you from restless to sleepy. Rowing gives your hands and your attention one simple, even thing to follow. The lake answers that rhythm and asks for nothing else. Then it takes itself away, little by little, until all that is left to do is to turn off the TV and go to bed.
 
-- **As a game:** it has somewhere to go, someone to follow and a skill to learn. Most games ask how much you can do. This one asks how little you need to.
-- **As art:** the controls, the picture and the story say the same thing. A stroke disturbs the water, and stillness clears it.
-- **As an experience:** you finish quieter and more awake than you began, and you notice the room when the screen goes dark.
+**The test for every part: does it follow your rhythm, or does it interrupt it?** Something that calls for attention, asks for a choice or makes you wait works against the goal, however beautiful it is.
 
-It isn’t a relaxation tool, a lesson or a screensaver. If nothing would be lost by putting the controller down, the design has failed.
+- **You always know what to do,** because there is only one thing to do.
+- **What you do is answered at once,** by a note, a ring on the water or some light.
+- **Nothing is demanded or judged.** You can stop, hurry or miss things.
+- **It ends.** The last thing it does is to let you go.
+
+These goals are from after the twelfth playtest. The first ones said that Tarn isn’t a relaxation tool, and that a player who starts out pressing buttons should end up choosing not to. That belonged to a game where every stroke took something away.
 
 ## Mindfulness, played instead of taught
 
