@@ -6,7 +6,7 @@ Mega Drive games in C on SGDK, one folder per game. [README.md](README.md) expla
 
 **Changing how Mondrava plays?** Read [docs/mondrava-gameplay.md](docs/mondrava-gameplay.md) first. It has the goals, what the game should not become, the build order and the ideas that were dropped. Update it when a decision changes.
 
-**Changing Tarn?** Read [docs/tarn-design.md](docs/tarn-design.md) first. "What is built" says how the design became rules, and what must be playtested before more is built.
+**Changing Tarn?** Read [docs/tarn-design.md](docs/tarn-design.md) first. "The rules" says how it works now, "Ideas we dropped" what not to bring back, and "What is still open" what to playtest before more is built. Update it when a decision changes.
 
 **Refactoring, or adding a file or module?** Follow "Structure" below. [docs/structuring-code.md](docs/structuring-code.md) has the reasons and the measurements.
 

@@ -18,7 +18,7 @@ There is one game, the beginning and end of another, and one tech demo.
 
 ![The same lake further on, now a deep blue and full of stars. A swirl glows behind the boat, and the windows of a house by the shore are lit](tarn/screenshot.png)
 
-[Tarn's design](docs/tarn-design.md) describes the idea behind it, and what each playtest has changed.
+[Tarn's design](docs/tarn-design.md) describes what it is for, how it works and why it became that way.
 
 **[Sprillora](sprillora/)** isn't a game but a firework show over a harbour town, about 90 seconds long, that loops for ever. It's there to find out how much the console can do with colours alone.
 
