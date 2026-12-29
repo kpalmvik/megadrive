@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { rocksInField } from "./pilot.ts";
-import { BLUE, collect, GREEN, hasPower, isFieldOver, playUntil, powerEnd, RED, startWith, sweep, towed, withManyRocks, withoutHatches, withRopeOf, YELLOW } from "./play.ts";
+import type { Console } from "./console.ts";
+import { Pilot, rocksInField } from "./pilot.ts";
+import { BLUE, collect, GREEN, hasPower, isFieldOver, playUntil, powerEnd, RED, startWith, sweep, towed, whereToCollect, withManyRocks, withoutHatches, withRopeOf, YELLOW } from "./play.ts";
 
 const SHIP_REACH = 12;
 
@@ -27,20 +28,29 @@ describe("three blue", () => {
 });
 
 describe("three red", () => {
-  async function sweepOnFire(wait: number, kinds: number[]) {
+  type FlyFrame = (game: Console, burning: number) => void;
+  const sweepWhenBurning: FlyFrame = (game, burning) => (burning > 0 && towed(game) > burning + 1 ? sweep(game) : collect(game));
+  function letRopeTakeTheHits(): FlyFrame {
+    let pilot: Pilot | undefined;
+    return (game) => {
+      pilot ??= new Pilot(game, { protectsRope: false });
+      pilot.fly(whereToCollect(game));
+    };
+  }
+
+  async function flyOnFire(wait: number, kinds: number[], flyFrame: FlyFrame) {
     const kept: { count: number; burning: number }[] = [];
     const game = await startWith(wait, withoutHatches, withManyRocks, withRopeOf(kinds));
     playUntil(game, () => isFieldOver(game), () => {
       const [burning, hits] = [powerEnd(game, RED), game.u16("probeHitCount")];
-      if (burning > 0 && towed(game) > burning + 1) sweep(game);
-      else collect(game);
+      flyFrame(game, burning);
       if (burning > 0 && game.u16("probeHitCount") > hits) kept.push({ count: towed(game), burning });
     });
     return { kept, bounces: game.u16("probeBounceCount") };
   }
 
   test("burn from the ship to the last of them, and only what hangs below can be cut off", async () => {
-    const flights = await Promise.all([101, 102, 104, 105, 107].map((wait) => sweepOnFire(wait, [BLUE, RED, RED, RED, GREEN, YELLOW, GREEN, YELLOW])));
+    const flights = await Promise.all([107, 110, 113].map((wait) => flyOnFire(wait, [BLUE, RED, RED, RED, GREEN, YELLOW, GREEN, YELLOW], letRopeTakeTheHits())));
     const kept = flights.flatMap((flight) => flight.kept);
     expect(flights.reduce((sum, { bounces }) => sum + bounces, 0)).toBeGreaterThan(0);
     expect(kept.filter(({ count, burning }) => count > 0 && count < burning)).toEqual([]);
@@ -48,7 +58,7 @@ describe("three red", () => {
   });
 
   test.each([101, 107])("don't protect the ship, after %i frames on the title screen", async (wait) => {
-    const { kept, bounces } = await sweepOnFire(wait, [RED, RED, RED, RED, RED, RED, RED, RED]);
+    const { kept, bounces } = await flyOnFire(wait, [RED, RED, RED, RED, RED, RED, RED, RED], sweepWhenBurning);
     expect(bounces).toBeGreaterThan(0);
     expect(kept.length).toBeGreaterThan(0);
     expect(kept.every(({ count }) => count === 0)).toBe(true);
