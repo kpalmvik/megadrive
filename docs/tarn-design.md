@@ -45,7 +45,7 @@ The numbers are in `main.c`, and the tests in `tarn/test/` check most of the rul
 - **Left leans forward, right pulls.** The rower sits facing left, so the button, the body and the picture move the same way. No other buttons do anything.
 - **The oars take the time they take.** At first, each half of a stroke takes 1.2 seconds. The oars stay where you leave them.
 - **Only pulling moves the boat,** and you have to lean forward before you can pull again. If you stop, the boat glides for a while and then waits for you.
-- **The boat leads you to a slower pace.** A whole stroke takes 2.4 seconds at first, 3.8 when you have found your pace, and almost 6 near home.
+- **The boat leads you to a slower pace.** A whole stroke takes 2.4 seconds at first, 3.8 when you have found your pace, and about ten near home, like a slow breath. Both halves are always equally long.
 
 ### The pace
 
@@ -93,7 +93,7 @@ Kristofer has played it thirteen times. This is what those playtests taught us.
 - **A rule that takes something away gives nobody a reason to row.** At first, each stroke broke up the reflection you were steering by, and resting gave it back. The best moment came before the first press. Now rowing gives something.
 - **Hurrying must not look broken.** Quick strokes used to brake the boat until it hardly moved. Someone who gets nowhere doesn’t conclude that they should row less.
 - **The hands need something to follow all the time.** When one press gave a whole stroke, everything happened at once, and then there was nothing to do but wait. Two phases, like a breath, solved it.
-- **Nobody waits ten seconds between strokes.** That number came from breathing exercises, not from rowing.
+- **Nobody waits ten seconds between strokes.** That number came from breathing exercises, not from rowing. The strokes near home take ten seconds again, but now the oars move the whole time. Whether that is enough remains to be played.
 - **A boat that slows down on its way in never seems to arrive.** So the oars work until it touches the jetty.
 
 ### Nothing should interrupt
@@ -120,7 +120,7 @@ Kristofer has played it thirteen times. This is what those playtests taught us.
 
 Wind Down in the Balance app was an inspiration. It combines [eye movement and tapping](https://themindcompany.com/blog/bilateral-stimulation) with controlled breathing. The side-to-side rhythm for the thumb comes from there.
 
-- **Slow breathing** is often studied at [about six breaths a minute](https://doi.org/10.1007/s12671-023-02294-2). A review of 31 studies found small to moderate immediate effects on blood pressure and heart rate variability, but only a marginal one on negative emotion. Our slowest strokes are about ten a minute, and whether anyone breathes along is a guess.
+- **Slow breathing** is often studied at [about six breaths a minute](https://doi.org/10.1007/s12671-023-02294-2). A review of 31 studies found small to moderate immediate effects on blood pressure and heart rate variability, but only a marginal one on negative emotion. Our slowest strokes are as slow as that, and whether anyone breathes along is a guess.
 - **Length:** in a [review of breathing exercises](https://www.mdpi.com/2076-3425/13/12/1612), sessions under five minutes were more often ineffective, and going beyond five made no clear difference. Rowing isn’t a breathing exercise, so this is only a hint.
 - **Music for sleep** is [softer and slower](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0278813) than other music, and the difference in loudness is the larger one. That shows what people choose, not what makes them fall asleep.
 - **Games:** in a [trial of Tenacity](https://pmc.ncbi.nlm.nih.gov/articles/PMC6904443), a research game about counting breaths, the players did not do significantly better on an attention task than those who played Fruit Ninja.

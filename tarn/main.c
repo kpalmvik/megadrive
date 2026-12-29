@@ -20,7 +20,8 @@
 #define FULL_HARMONY 12
 #define FIRST_HARMONY 0
 #define SOONEST_BEAT SECONDS(1.5)
-#define LATEST_BEAT SECONDS(8) // after this you are looking around, which isn't a mistake
+#define LATEST_BEAT SECONDS(12) // the slowest strokes near home take ten
+#define LOOKS_AROUND_FOR SECONDS(8) // which isn't a mistake, so harmony stays that long
 #define FADES_EVERY SECONDS(3)
 
 // The first half of the lake gives, and the second half takes away. From the middle and on, everything winds down
@@ -28,7 +29,7 @@
 #define GETS_SLEEPY_AT 1900 // pixels
 #define IS_SLEEPY_AT 3500
 #define ALL_ASLEEP 32
-#define SLOWER_WHEN_SLEEPY SECONDS(1) // for each half of a stroke
+#define SLOWER_WHEN_SLEEPY SECONDS(2.9) // for each half of a stroke, which makes a whole one as slow as a slow breath
 #define SLEEPY_VOICES 1 // of what harmony gives
 #define SLEEPY_LIGHT 5
 
@@ -710,7 +711,7 @@ static void spreadRipples(u16 restless) {
 
 static void loseThePace(void) {
     sinceYouRowed += tick;
-    if (sinceYouRowed <= LATEST_BEAT) return;
+    if (sinceYouRowed <= LOOKS_AROUND_FOR) return;
     sinceYouRowed -= FADES_EVERY;
     if (harmony) harmony--;
     else isAlone = TRUE;
